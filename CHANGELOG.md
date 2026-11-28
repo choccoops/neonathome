@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.1
+
+- **Generating a NET Architecture failed** with "floors: index: may not be null". Cyberpunk RED's NET Architecture
+  item needs every floor numbered, and the Deep Dive's generator didn't number them. It does now, so generating an
+  architecture and saving a changed layout both work.
+
 ## 1.15.0
 
 - **Give Inspiration macro.** The *Neon At Home: Macros* compendium has a GM macro, with its own

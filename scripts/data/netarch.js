@@ -198,10 +198,12 @@ const CPR_CONTENT = { password: "CPR.netArchitecture.floor.options.password", fi
 
 /**
  * The floors as Cyberpunk RED's NET Architecture item keeps them (its sheet and its scene tiles):
- * one row per floor, the first Black ICE named (the rest in the description).
+ * one row per floor, numbered in order, the first Black ICE named (the rest in the description).
  */
 export function cprFloors(arch) {
-  return arch.floors.filter((f) => f.kind !== "empty").map((f) => ({
+  // index: the row's place in the list. Cyberpunk RED's data model requires it (its sheet moves and deletes floors by it).
+  return arch.floors.filter((f) => f.kind !== "empty").map((f, index) => ({
+    index,
     floor: String(Math.min(18, f.depth)),
     branch: f.branch,
     content: CPR_CONTENT[f.kind],

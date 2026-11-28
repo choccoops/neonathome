@@ -66,6 +66,9 @@ test("as a Cyberpunk RED NET Architecture item's floors, and back", () => {
   const a = arch.generate({ difficulty: "standard" });
   const rows = arch.cprFloors(a);
   assert.ok(rows.every((r) => Number(r.floor) >= 1 && Number(r.floor) <= 18 && /^[a-h]$/.test(r.branch)));
+  assert.deepEqual(rows.map((r) => r.index), rows.map((_, i) => i), "every row carries its index: Cyberpunk RED's data model refuses a floor without one");
+  const DVS = ["N/A", ...Array.from({ length: 17 }, (_, i) => String(i + 4))];
+  assert.ok(rows.every((r) => DVS.includes(r.dv) && typeof r.description === "string"), "and only values its sheet offers");
   const back = arch.fromCprFloors(rows, { name: "x" });
   const kinds = (fl) => fl.filter((f) => f.kind !== "empty").map((f) => `${f.key}:${f.kind}`).sort();
   assert.deepEqual(kinds(back.floors), kinds(a.floors));
