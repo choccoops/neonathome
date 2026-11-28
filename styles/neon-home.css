@@ -760,6 +760,12 @@
 .neon-home-chat header { margin-bottom: 4px; font-family: var(--nah-display); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; }
 .neon-home-chat header i { color: var(--nah-pink); }
 .neon-home-chat p { margin: 0; }
+.neon-home-chat .nah-check { display: block; margin-bottom: 4px; padding: 3px 6px; border-left: 3px solid var(--nah-cyan, #05d9e8); background: rgba(5, 217, 232, 0.08); font-size: 0.92em; }
+.neon-home-chat .nah-check.is-ok { border-left-color: #39ff88; background: rgba(57, 255, 136, 0.08); }
+.neon-home-chat .nah-check.is-fail { border-left-color: var(--nah-pink, #ff2a6d); background: rgba(255, 42, 109, 0.08); }
+.neon-home-chat .nah-check-verdict { text-transform: uppercase; letter-spacing: 0.06em; }
+.neon-home-chat .nah-check.is-ok .nah-check-verdict { color: #39ff88; }
+.neon-home-chat .nah-check.is-fail .nah-check-verdict { color: var(--nah-pink, #ff2a6d); }
 .neon-home-chat b { color: var(--nah-cyan); }
 
 /* ---------- sidebar button ---------- */

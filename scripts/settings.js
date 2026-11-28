@@ -176,6 +176,14 @@ export const Settings = {
       default: true,
       onChange: changed
     });
+    reg("suiteDeck", {
+      name: "NEONHOME.Settings.SuiteDeck.Name",
+      hint: "NEONHOME.Settings.SuiteDeck.Hint",
+      scope: "world",
+      config: true,
+      type: Boolean,
+      default: true
+    });
     reg("perks", {
       name: "NEONHOME.Settings.Perks.Name",
       hint: "NEONHOME.Settings.Perks.Hint",

@@ -112,6 +112,10 @@
         "Name": "Perk Tree",
         "Hint": "The Perk System from Cyberpunk: The Unification Era (Chapter 16): a Perk Tree window for each character, Perk Points, and each perk an effect on the character sheet."
       },
+      "SuiteDeck": {
+        "Name": "A Cybersuite comes with a deck",
+        "Hint": "A character who installs a Cybersuite and owns no cyberdeck gets a basic one (7 slots) inside it, running, so Programs can be slotted straight away. Off: a deck has to be bought and run for the Cybersuite to hold. Either way, a Cybersuite's built-in quickhacks are put in the deck it holds."
+      },
       "DeckTab": {
         "Name": "Cyberdeck tab",
         "Hint": "The netrunner's quickhack suite (Cyberpunk: The Unification Era, Chapter 10): the deck they run, how it connects, and the Programs, quickhacks and Hardware slotted in it, Program-only and Hardware-only slots kept apart."
@@ -1870,6 +1874,8 @@
       "Already": "{item} is already slotted.",
       "NoRoom": "No room for {item}: the deck's {kind} slots are full.",
       "SuiteInstalled": "Cybersuite, installed in the Neuroport",
+      "SuiteDeck": "{suite} deck",
+      "BuiltInStays": "{item} is built in to the Cybersuite: it can't be taken out.",
       "SuiteLoose": "Cybersuite, not installed",
       "SuiteBuiltIn": "Built-in quickhacks: {list}.",
       "SuiteHow": "Cybersuites are neuralware (Hospital, HL 7, one Neural Link slot): installed or swapped like any cyberware, from the character sheet, with its Humanity Loss. One holds the deck at a time.",
@@ -2040,6 +2046,14 @@
         "won": "<b>{name}</b> is faster than <b>{ice}</b> ({me} vs {them}): they act first.",
         "lost": "<b>{ice}</b> is faster than <b>{name}</b> ({them} vs {me}): it acts first."
       },
+      "Check": {
+        "plain": "{what}: rolled <b>{total}</b>.",
+        "versus": "{what}: rolled <b>{total}</b> against {against}.",
+        "their": "{who}'s {total}",
+        "speed": "Speed",
+        "ok": "Success",
+        "fail": "Failure"
+      },
       "Operate": "<b>{name}</b> operates the Control Node: {text}",
       "Result": {
         "breach": {
@@ -2110,6 +2124,9 @@
       "DevicesUnknown": "Something is wired to this node ({count}). Take it to see what.",
       "DeviceOff": "off",
       "Look": "Look through it",
+      "DeviceSwitch": "Switch it on / off",
+      "DeviceTurn": "Reprogram it: it goes for everyone but you and yours",
+      "DeviceUnturn": "Set it back: it guards the site again",
       "FileHere": "File",
       "Download": "Download",
       "Taken": "Downloaded: it's in your gear.",

@@ -142,6 +142,7 @@ test("down the elevator: a Password bars the way until Backdoored; Black ICE is 
   const res = await DiveOps.act(a, "breach");
   assert.equal(res.ok, true);
   assert.equal(DiveOps.dive(a).floors.a1.breached, true);
+  assert.match(chat.at(-1).content, /nah-check is-ok[^>]*>Backdoor: rolled <b>9<\/b> against DV6\. <b[^>]*>Success/, "the roll and how it went, in the card");
   // the Hellhound's door: Speed 4 + 8 = 12 vs its 3: the runner's faster, it's in Initiative
   dice.next = [8, 3];
   await DiveOps.move(a, "a2");
@@ -155,6 +156,7 @@ test("down the elevator: a Password bars the way until Backdoored; Black ICE is 
   await DiveOps.act(a, "zap", { target: 0 });
   d = DiveOps.dive(a);
   assert.equal(d.floors.a2.ice[0].rez, 15);
+  assert.match(chat.at(-1).content, /Zap: rolled <b>13<\/b> against Hellhound\S+ \d+\. <b[^>]*>Success/);
   assert.equal(d.turn.used, 3);
   // Slide down past it: 4 + 9 vs 1
   dice.next = [9, 1];

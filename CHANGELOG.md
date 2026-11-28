@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.18.0
+
+- **Deep Dive cards say what was rolled.** Every NET Action's card now leads with the roll itself:
+  the ability or Program, the total, what it had to beat (the DV, or what the Black ICE or Demon
+  rolled), and Success or Failure. Jacking in quietly and meeting Black ICE do the same.
+- **A Cybersuite works as a deck.**
+  - Its built-in quickhacks are now real Programs in the deck it holds: they take no slot, can't be
+    taken out, and show on the sheet and on Neon Combat Manager's Action HUD. They go when the
+    deck leaves the Cybersuite and come back when it returns.
+  - A character who installs a Cybersuite and owns no cyberdeck gets a basic one (7 slots) inside
+    it, running, so Programs can be slotted at once. The setting **A Cybersuite comes with a deck**
+    turns that off.
+  - `api.syncSuite(actor)` brings a character up to date on demand.
+- **Work the security a Control Node runs from the Deep Dive.** With Neon Combat Manager 1.60.0,
+  each device you hold has buttons to switch it on or off and (turrets, blades, traps) to reprogram it.
+
 ## 1.17.0
 
 - **A Control Node shows the security it runs.** With Neon Combat Manager 1.59.0 or later, a Control Node floor that

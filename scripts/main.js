@@ -84,6 +84,8 @@ Hooks.once("init", () => {
     biomonitor: (actor = null) => BiomonitorApp.open(actor),
     /** A character's rig: the deck they run, how it connects, its slots and what's slotted (see home/deck-ops.js). */
     rig: (actor) => DeckOps.rig(actor),
+    /** Bring a character's Cybersuite up to date: a deck to hold if they have none, and its built-in quickhacks as Programs in it. */
+    syncSuite: (actor) => DeckOps.syncSuite(actor),
     /** Slot a Program, quickhack or Hardware item into the character's running deck. */
     slotIntoDeck: (actor, itemId) => DeckOps.slot(actor, itemId),
     /** Open the Deep Dive for a character on this client (an Actor or uuid; default: your own character). */
@@ -240,11 +242,30 @@ function queueLimbSync(actor) {
   }, 300));
 }
 
+/** Whoever changed a character's chrome or deck keeps their Cybersuite's deck and built-in quickhacks in step. */
+const suitePending = new Map();
+function queueSuiteSync(actor) {
+  if (!actor?.isOwner || Settings.get("deckTab") === false) return;
+  clearTimeout(suitePending.get(actor.id));
+  suitePending.set(actor.id, setTimeout(async () => {
+    suitePending.delete(actor.id);
+    try {
+      await DeckOps.syncSuite(actor);
+    } catch (err) {
+      console.warn(`${MODULE_ID} | Cybersuite sync failed for ${actor.name}`, err);
+    }
+  }, 300));
+}
+Hooks.on("updateActor", (actor, changes, options, userId) => {
+  if (userId === game.user.id && changes?.system?.installedItems) queueSuiteSync(actor);
+});
+
 const onItem = (item, userId) => {
   HomeApp.refreshFor(item);
   if (!(item.parent instanceof Actor)) return;
   if (userId === game.user.id) queueEffectSync(item.parent);
   if (item.type === "cyberware" || item.getFlag?.(MODULE_ID, "cyberLimb")) queueLimbSync(item.parent);
+  if (userId === game.user.id && (item.type === "cyberware" || item.type === "cyberdeck")) queueSuiteSync(item.parent);
 };
 Hooks.on("createItem", (item, options, userId) => onItem(item, userId));
 Hooks.on("updateItem", (item, changes, options, userId) => onItem(item, userId));
@@ -257,6 +278,7 @@ const syncAll = () => {
     if (actor.type !== "character") continue;
     queueEffectSync(actor);
     queueLimbSync(actor);
+    queueSuiteSync(actor);
   }
 };
 Hooks.on(`${MODULE_ID}.rulesChanged`, syncAll);
@@ -488,6 +510,8 @@ async function announceDowntime(label, actors) {
     flags: { [MODULE_ID]: { homeCard: true } }
   });
 }
+// Neon Combat Manager changed a security device (switched, reprogrammed, taken): the Deep Dive shows it.
+Hooks.on(`${NCM_ID}.fxChanged`, () => HomeApp.refresh());
 Hooks.on(`${NEON_HUB_ID}.downtimeStarted`, (call) => {
   if (!HomeOps.isLeadGM) return;
   const actors = (call?.participants ?? []).map((uuid) => fromUuidSync(uuid)).filter((a) => a?.type === "character");

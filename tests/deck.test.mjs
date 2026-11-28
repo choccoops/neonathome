@@ -131,6 +131,37 @@ test("out of combat only; a Cybersuite's deck changes at a clinic (an hour of do
   asUser(true);
 });
 
+test("a Cybersuite works as a deck: one to hold when there's none, and its built-in quickhacks slotted in it for free", async () => {
+  asUser(true);
+  const a = runner([SUITE("Kang Tao Circuit Breaker", "suite")]);
+  assert.equal(DeckOps.rig(a).deck, null);
+  let res = await DeckOps.syncSuite(a);
+  assert.deepEqual([res.deck, res.added], [true, ["Short Circuit", "System Reset"]]);
+  let rig = DeckOps.rig(a);
+  assert.ok(rig.deck && rig.deck.system.equipped === "equipped" && /Kang Tao Circuit Breaker deck/.test(rig.deck.name));
+  assert.equal(rig.link, "suite");
+  const built = [...a.items].filter((i) => i.flags?.[M]?.builtIn);
+  assert.deepEqual(built.map((i) => [i.name, i.type, i.system.size, i.flags[M].quickhack.dv]), [["Short Circuit", "program", 0, 8], ["System Reset", "program", 0, 12]]);
+  assert.ok(built.every((i) => rig.deck.system.installedItems.list.includes(i.id)), "in the deck, where the sheet and the Action HUD find them");
+  assert.deepEqual(rig.slotted, [], "and they take no slot");
+  assert.deepEqual(await DeckOps.syncSuite(a), { deck: false, added: [], removed: [] }, "nothing to do the second time");
+  await assert.rejects(DeckOps.unslot(a, built[0].id), /built in/);
+
+  // Out of the Cybersuite (hand-held): the built-ins go; back in, they return.
+  await DeckOps.setLink(a, "hand");
+  assert.equal([...a.items].some((i) => i.flags?.[M]?.builtIn), false);
+  assert.deepEqual(DeckOps.rig(a).deck.system.installedItems.list, []);
+  await DeckOps.setLink(a, "suite");
+  assert.equal([...a.items].filter((i) => i.flags?.[M]?.builtIn).length, 2);
+
+  // With the setting off, a Cybersuite waits for a deck of the character's own.
+  await game.settings.set(M, "suiteDeck", false);
+  const b = runner([SUITE("Zetatech Poolshark", "suite")]);
+  res = await DeckOps.syncSuite(b);
+  assert.deepEqual([res.deck, res.added, DeckOps.rig(b).deck], [false, [], null]);
+  await game.settings.set(M, "suiteDeck", true);
+});
+
 test("the Cyberdeck tab renders: the strip, the slot board, the library", async () => {
   asUser(true);
   const a = runner([
