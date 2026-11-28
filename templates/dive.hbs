@@ -136,6 +136,13 @@
         {{#if can.zap}}<select name="diveTarget" aria-label="{{localize 'NEONHOME.Dive.Target'}}">{{#each targets}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select><button type="button" data-action="diveAct" data-act="zap"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Act.zap"}}</button>{{/if}}
       </div>
 
+      {{#if feeds.length}}
+      <h3 class="nah-kicker"><i class="fa-solid fa-video"></i> {{localize "NEONHOME.Dive.Feeds"}}</h3>
+      <div class="nah-dive-acts">
+        {{#each feeds}}<button type="button" data-action="diveFeed" data-scene="{{scene}}" data-tile="{{tile}}" data-tooltip="{{localize 'NEONHOME.Dive.FeedHint' scene=sceneName}}"><i class="fa-solid fa-eye"></i> {{name}}</button>{{/each}}
+      </div>
+      {{/if}}
+
       {{#if here.ice.length}}
       <h3 class="nah-kicker"><i class="fa-solid fa-skull"></i> {{localize "NEONHOME.Dive.IceHere"}}</h3>
       <ul class="nah-dive-icelist">
