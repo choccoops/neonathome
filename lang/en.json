@@ -114,7 +114,7 @@
       },
       "SuiteDeck": {
         "Name": "A Cybersuite comes with a deck",
-        "Hint": "A character who installs a Cybersuite and owns no cyberdeck gets a basic one (7 slots) inside it, running, so Programs can be slotted straight away. Off: a deck has to be bought and run for the Cybersuite to hold. Either way, a Cybersuite's built-in quickhacks are put in the deck it holds."
+        "Hint": "House rule, off by default. By the book a Cybersuite holds a cyberdeck bought separately (Core Rules, Chapter 10). On: a character who installs a Cybersuite and owns no cyberdeck gets a basic one (7 slots) inside it, running. Either way, a Cybersuite's built-in quickhacks are put in the deck it holds."
       },
       "DeckTab": {
         "Name": "Cyberdeck tab",
