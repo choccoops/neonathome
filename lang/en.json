@@ -2100,7 +2100,9 @@
         "safe": "<b>{name}</b> jacks out of <b>{arch}</b>.",
         "unsafe": "<b>{name}</b> is ejected from <b>{arch}</b>."
       },
-      "RunLog": "Run log"
+      "RunLog": "Run log",
+      "Feeds": "Security feeds",
+      "FeedHint": "Look through it ({scene}). Leaving the feed brings you back."
     },
     "Medtech": {
       "Field": {

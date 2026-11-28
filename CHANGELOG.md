@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0
+
+- **Security feeds on the Deep Dive screen.** With Neon Combat Manager 1.58.0 or later, the cameras a netrunner holds
+  (from a Control Node taken in the dive, or a pass they carry) are listed under **Security feeds**. A click looks
+  through one: you are taken to the camera's scene, and leaving the feed brings you back.
+
 ## 1.15.1
 
 - **Generating a NET Architecture failed** with "floors: index: may not be null". Cyberpunk RED's NET Architecture

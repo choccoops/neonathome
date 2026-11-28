@@ -1,4 +1,4 @@
-import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
+import { MODULE_ID, TEMPLATE_PATH, NCM_ID } from "../constants.js";
 import { Settings } from "../settings.js";
 import { CPR } from "../cpr.js";
 import { Compat } from "../compat.js";
@@ -9,6 +9,17 @@ import {
 } from "../data/netarch.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+
+/** The security cameras a runner can look through, from Neon Combat Manager (none without it, or before its 1.58). */
+function feedsOf(actor) {
+  try {
+    const list = game.modules.get(NCM_ID)?.active ? game.modules.get(NCM_ID).api?.security?.feeds?.(actor) : null;
+    return Array.isArray(list) ? list.map((f) => ({ scene: f.scene, tile: f.tile, name: f.name, sceneName: f.sceneName })) : [];
+  } catch (err) {
+    console.warn(`${MODULE_ID} | couldn't read the security feeds`, err);
+    return [];
+  }
+}
 
 const KIND_ICON = { password: "fa-solid fa-lock", file: "fa-solid fa-file-code", node: "fa-solid fa-tower-broadcast", ice: "fa-solid fa-skull", empty: "fa-solid fa-square" };
 
@@ -177,6 +188,8 @@ export const Dive = {
         },
         targets,
         programs,
+        // the cameras the runner holds (Neon Combat Manager's security): a feed each
+        feeds: feedsOf(actor),
         demon: dive.demon ? { name: DEMONS[arch.demon.type].name, rez: dive.demon.rez, max: DEMONS[arch.demon.type].rez, derezzed: dive.demon.derezzed } : null,
         log: [...dive.log].reverse().map((l) => l.text)
       }
@@ -282,6 +295,13 @@ export const Dive = {
         });
         await DiveOps.save(item, { ...arch, floors });
         ui.flash = "saved";
+      });
+    },
+    // look through a camera held from a Control Node (Neon Combat Manager takes this client to its scene and back)
+    diveFeed(event, target) {
+      const security = game.modules.get(NCM_ID)?.api?.security;
+      return this.act(async () => {
+        await security?.watch?.(target.dataset.scene, target.dataset.tile);
       });
     },
     diveSend(event, target) {
