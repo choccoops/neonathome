@@ -110,6 +110,29 @@ export const DiveOps = {
     return ChatMessage.create({ content: HomeOps._card(icon, html), speaker: ChatMessage.getSpeaker({ actor }), rolls });
   },
 
+  /**
+   * The roll, said in the card itself: what was rolled, what it had to beat, how it went.
+   * @param {string} what - the Interface ability or Program rolled
+   * @param {number} total
+   * @param {string|number|null} against - "DV8", or what the other side rolled; null when there's nothing to beat
+   * @param {boolean|null} ok
+   */
+  _check(what, total, against = null, ok = null) {
+    const text = against === null || against === undefined || against === ""
+      ? L("NEONHOME.Dive.Check.plain", { what: esc(what), total })
+      : L("NEONHOME.Dive.Check.versus", { what: esc(what), total, against: esc(against) });
+    const tone = ok === null ? "" : ok ? " is-ok" : " is-fail";
+    const verdict = ok === null ? "" : ` <b class="nah-check-verdict">${L(`NEONHOME.Dive.Check.${ok ? "ok" : "fail"}`)}</b>`;
+    return `<span class="nah-check${tone}">${text}${verdict}</span>`;
+  },
+
+  /** An Interface ability's name, as Cyberpunk RED has it. */
+  _ability(key) {
+    const k = `CPR.global.role.netrunner.interfaceAbility.${key}`;
+    const name = game.i18n.localize(k);
+    return name === k ? key.charAt(0).toUpperCase() + key.slice(1) : name;
+  },
+
   /** NET Actions a Turn for this runner now. */
   actions(actor, dive) {
     const { deck, rank } = CPR.netrunning(actor);
@@ -167,6 +190,7 @@ export const DiveOps = {
     this._spend(dive, quiet ? 2 : 1);
     let verdict = L("NEONHOME.Dive.In", { name: esc(actor.name), arch: esc(arch.name) });
     let html = "";
+    let check = "";
     if (quiet) {
       dive.stealth = "unseen";
       if (arch.demon) {
@@ -175,12 +199,13 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${DEMONS[arch.demon.type].iface}`);
         html = me.html;
         if (me.total <= them.total) dive.stealth = "seen";
+        check = this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: them.total }), dive.stealth !== "seen");
         verdict = L(`NEONHOME.Dive.Quiet.${dive.stealth}`, { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: them.total });
       } else verdict = L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" });
     }
     this._log(dive, verdict);
     await this._save(actor, dive);
-    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
+    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
     return dive;
   },
 
@@ -250,7 +275,7 @@ export const DiveOps = {
       }
       await this._save(actor, dive);
       await ChatMessage.create({
-        content: `${me.html}${HomeOps._card("fa-solid fa-skull", L(`NEONHOME.Dive.Meet.${unseen ? (won ? "unseen" : "spotted") : won ? "won" : "lost"}`, { name: esc(actor.name), ice: def.name, me: me.total, them: them.total }))}`,
+        content: `${me.html}${HomeOps._card("fa-solid fa-skull", this._check(unseen ? this._ability("cloak") : L("NEONHOME.Dive.Check.speed"), me.total, L("NEONHOME.Dive.Check.their", { who: def.name, total: them.total }), won) + L(`NEONHOME.Dive.Meet.${unseen ? (won ? "unseen" : "spotted") : won ? "won" : "lost"}`, { name: esc(actor.name), ice: def.name, me: me.total, them: them.total }))}`,
         speaker: ChatMessage.getSpeaker({ actor }), rolls: [them]
       });
       if (!won) await this.applyIce(actor, floor.key, i);
@@ -304,6 +329,7 @@ export const DiveOps = {
     }
     let ok = false;
     let verdict = "";
+    let against = here?.dv !== null && here?.dv !== undefined ? `DV${here.dv}` : null;
     const rolls = [];
     switch (action) {
       case "breach":
@@ -337,6 +363,7 @@ export const DiveOps = {
         walk(dive.at);
         dive.mapped = [...new Set([...dive.mapped, ...found])];
         ok = true;
+        against = null;
         verdict = L("NEONHOME.Dive.Result.pathfinder", { name: esc(actor.name), n: found.length });
         break;
       }
@@ -345,6 +372,7 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${Math.max(...active.map((i) => BLACK_ICE[i.id].per))}`);
         rolls.push(them);
         ok = me.total > them.total;
+        against = L("NEONHOME.Dive.Check.their", { who: L("NEONHOME.Dive.Kind.ice"), total: them.total });
         dive.turn.slid = true;
         if (ok) {
           st.passed = true;
@@ -361,6 +389,7 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${def}`);
         rolls.push(them);
         ok = me.total > them.total;
+        against = L("NEONHOME.Dive.Check.their", { who: isDemon ? DEMONS[arch.demon.type].name : BLACK_ICE[st.ice[target].id].name, total: them.total });
         if (ok) {
           const dmg = await roll("1d6");
           rolls.push(dmg);
@@ -374,11 +403,13 @@ export const DiveOps = {
       case "cloak":
         dive.cloak = me.total;
         ok = true;
+        against = null;
         verdict = L("NEONHOME.Dive.Result.cloak", { name: esc(actor.name), n: me.total });
         break;
       case "virus": {
         const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
         ok = me.total > target;
+        against = `DV${target}`;
         if (ok) dive.virus = { text: String(text ?? ""), total: me.total };
         verdict = L(`NEONHOME.Dive.Result.virus.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, text: esc(text) });
         break;
@@ -386,7 +417,8 @@ export const DiveOps = {
     }
     this._log(dive, verdict.replace(/<[^>]+>/g, ""));
     await this._save(actor, dive);
-    await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-network-wired", verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    const check = this._check(this._ability(ability), me.total, against, against === null ? null : ok);
+    await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-network-wired", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     return { ok, total: me.total };
   },
 
@@ -491,7 +523,8 @@ export const DiveOps = {
     if (/attacker/.test(p.system?.class ?? "")) await p.update({ "system.isRezzed": false });
     this._log(dive, verdict.replace(/<[^>]+>/g, ""));
     await this._save(actor, dive);
-    await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-burst", verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    const check = this._check(p.name, me.total, L("NEONHOME.Dive.Check.their", { who: name, total: them.total }), ok);
+    await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-burst", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     return { ok };
   },
 

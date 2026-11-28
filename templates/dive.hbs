@@ -153,7 +153,9 @@
       <h3 class="nah-kicker"><i class="fa-solid fa-plug"></i> {{localize "NEONHOME.Dive.Devices"}}</h3>
       <ul class="nah-dive-devlist">
         {{#each here.devices}}<li class="{{#unless working}}is-off{{/unless}}"><img src="{{img}}" alt=""><b>{{name}}</b><small>{{kindLabel}} &middot; {{sceneName}}{{#unless working}} &middot; {{localize "NEONHOME.Dive.DeviceOff"}}{{/unless}}</small>
-          {{#if held}}{{#if camera}}{{#if working}}<button type="button" data-action="diveFeed" data-scene="{{scene}}" data-tile="{{tile}}"><i class="fa-solid fa-eye"></i> {{localize "NEONHOME.Dive.Look"}}</button>{{/if}}{{/if}}{{/if}}</li>{{/each}}
+          {{#if held}}{{#if camera}}{{#if working}}<button type="button" data-action="diveFeed" data-scene="{{scene}}" data-tile="{{tile}}"><i class="fa-solid fa-eye"></i> {{localize "NEONHOME.Dive.Look"}}</button>{{/if}}{{/if}}
+          {{#if canTurn}}<button type="button" class="{{#if turned}}active{{/if}}" data-action="diveDevice" data-what="turn" data-scene="{{scene}}" data-tile="{{tile}}" data-tooltip="{{#if turned}}{{localize 'NEONHOME.Dive.DeviceUnturn'}}{{else}}{{localize 'NEONHOME.Dive.DeviceTurn'}}{{/if}}" aria-label="{{localize 'NEONHOME.Dive.DeviceTurn'}}"><i class="fa-solid fa-rotate"></i></button>{{/if}}
+          <button type="button" data-action="diveDevice" data-what="toggle" data-scene="{{scene}}" data-tile="{{tile}}" data-tooltip="{{localize 'NEONHOME.Dive.DeviceSwitch'}}" aria-label="{{localize 'NEONHOME.Dive.DeviceSwitch'}}"><i class="fa-solid fa-power-off"></i></button>{{/if}}</li>{{/each}}
       </ul>
       {{/if}}
       {{#if here.deviceCount}}<p class="nah-hint"><i class="fa-solid fa-plug"></i> {{localize "NEONHOME.Dive.DevicesUnknown" count=here.deviceCount}}</p>{{/if}}

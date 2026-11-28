@@ -355,6 +355,13 @@ export const Dive = {
         await security?.watch?.(target.dataset.scene, target.dataset.tile);
       });
     },
+    // switch or reprogram a device held from a Control Node (Neon Combat Manager 1.60+)
+    diveDevice(event, target) {
+      const security = game.modules.get(NCM_ID)?.api?.security;
+      return this.act(async () => {
+        await security?.operate?.(this.actor, target.dataset.scene, target.dataset.tile, target.dataset.what);
+      });
+    },
     diveSend(event, target) {
       const ui = (this.uiState.dive ??= {});
       const root = target.closest(".nah-dive");

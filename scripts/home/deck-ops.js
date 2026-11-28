@@ -1,10 +1,12 @@
 import { MODULE_ID } from "../constants.js";
 import { CPR } from "../cpr.js";
+import { Settings } from "../settings.js";
 import { HomeStore } from "./store.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { Downtime } from "./downtime.js";
 import {
-  LINKS, rigRange, deckBase, deckCapacity, layout, fits, slotKind, slotSize, quickhackOf, cybersuiteOf, QUICKHACK_BY_NAME, narrativeDv
+  LINKS, rigRange, deckBase, deckCapacity, layout, fits, slotKind, slotSize, quickhackOf, cybersuiteOf, QUICKHACK_BY_NAME, narrativeDv,
+  DECKS, deckItem, quickhackItem
 } from "../data/netrun.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -12,6 +14,9 @@ const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
 
 /** Actor flag: the netrunner's rig ({ link }: how the active deck connects). */
 export const RIG_FLAG = "rig";
+/** Program flag: one of a Cybersuite's built-in quickhacks, kept in the deck it holds (no slot, can't be taken out). */
+export const BUILT_IN_FLAG = "builtIn";
+const isBuiltIn = (i) => !!i?.flags?.[MODULE_ID]?.[BUILT_IN_FLAG];
 /** A Clinic job (swapping a Cybersuite's deck): an hour (Chapter 10). */
 export const CLINIC_MINUTES = 60;
 
@@ -45,11 +50,12 @@ export const DeckOps = {
       suit: items.some((i) => i.system?.equipped === "equipped" && /bodyweight suit|netsuit/i.test(i.name ?? ""))
     };
     const list = deck ? (deck.system?.installedItems?.list ?? []).map((id) => actor.items.get(id)).filter(Boolean) : [];
-    const slotted = list.filter((i) => slotKind(i)).map((i) => ({ id: i.id, kind: slotKind(i), size: slotSize(i), item: i }));
+    // a Cybersuite's built-in quickhacks sit in the deck as Programs of their own, but take no slot
+    const slotted = list.filter((i) => slotKind(i) && !isBuiltIn(i)).map((i) => ({ id: i.id, kind: slotKind(i), size: slotSize(i), item: i }));
     const cap = deck ? deckCapacity(deckBase(deck, MODULE_ID), link, extras) : null;
     const hw = slotted.filter((s) => s.kind === "hardware").map((s) => s.item.name);
     return {
-      deck, decks, link, can, cybersuite, extras, cap, slotted,
+      deck, decks, link, can, cybersuite, suiteItem: suiteItem ?? null, extras, cap, slotted,
       layout: cap ? layout(cap, slotted) : null,
       range: rigRange(link, { rangeUpgrade: hw.some((n) => /range upgrade/i.test(n)), sigboosters: hw.filter((n) => /sigbooster/i.test(n)).length }),
       // a Cybersuite's quickhacks are built in: no slots, can't be removed (only while it holds the deck)
@@ -89,6 +95,61 @@ export const DeckOps = {
     if (now !== want) await deck.update({ "system.installedItems.slots": want });
   },
 
+  /**
+   * Keep a Cybersuite working as the deck it is:
+   *  - installed with no cyberdeck on the character at all, it gets a basic one to hold (the
+   *    "suiteDeck" setting), running, so Programs can be slotted and Interface rolled;
+   *  - its built-in quickhacks are real Programs in the deck it holds (no slot, can't be taken
+   *    out), so the sheet and the Action HUD can run them; they go when the suite lets go of the deck.
+   * Run by whoever owns the character, after their chrome or deck changes.
+   * @returns {Promise<{ deck: boolean, added: string[], removed: string[] }|null>}
+   */
+  async syncSuite(actor) {
+    if (!actor?.isOwner || !actor.items) return null;
+    if (this._suiteBusy?.has(actor.id)) return null;
+    (this._suiteBusy ??= new Set()).add(actor.id);
+    const out = { deck: false, added: [], removed: [] };
+    try {
+      let rig = this.rig(actor);
+      if (rig.cybersuite && !rig.decks.length && Settings.get("suiteDeck") !== false) {
+        const base = deckItem(DECKS.find((d) => /standard/i.test(d.name) && d.slots.either) ?? DECKS[0], MODULE_ID);
+        const data = { ...base, name: L("NEONHOME.Deck.SuiteDeck", { suite: rig.cybersuite.name }), system: { ...base.system, equipped: "equipped", price: { market: 0 } }, flags: { [MODULE_ID]: { ...base.flags[MODULE_ID], suiteDeck: true } } };
+        await actor.createEmbeddedDocuments("Item", [data]);
+        out.deck = true;
+        rig = this.rig(actor);
+      }
+      const want = rig.link === "suite" && rig.deck && rig.cybersuite ? rig.cybersuite.builtIn : [];
+      const low = (s) => String(s ?? "").toLowerCase().trim();
+      const inDeck = new Set(rig.deck?.system?.installedItems?.list ?? []);
+      const have = [...actor.items].filter((i) => i.type === "program" && isBuiltIn(i));
+      // gone with the suite, or left behind in another deck
+      const stale = have.filter((i) => !want.some((n) => low(n) === low(i.name)) || !inDeck.has(i.id));
+      if (stale.length) {
+        for (const deck of rig.decks) {
+          const inside = stale.filter((i) => (deck.system?.installedItems?.list ?? []).includes(i.id));
+          if (inside.length) await CPR.uninstall(deck, inside);
+        }
+        await actor.deleteEmbeddedDocuments("Item", stale.map((i) => i.id));
+        out.removed = stale.map((i) => i.name);
+      }
+      const kept = have.filter((i) => !stale.includes(i));
+      const missing = want.filter((n) => !kept.some((i) => low(i.name) === low(n))).map((n) => QUICKHACK_BY_NAME.get(low(n))).filter(Boolean);
+      if (missing.length) {
+        const made = await actor.createEmbeddedDocuments("Item", missing.map((q) => {
+          const d = quickhackItem(q, MODULE_ID);
+          return { ...d, system: { ...d.system, size: 0, price: { market: 0 } }, flags: { [MODULE_ID]: { ...d.flags[MODULE_ID], [BUILT_IN_FLAG]: true } } };
+        }));
+        const items = (made ?? []).map((m) => actor.items.get(m.id ?? m._id)).filter(Boolean);
+        if (items.length) await CPR.install(this.rig(actor).deck, items);
+        out.added = missing.map((q) => q.name);
+      }
+      if (out.deck || out.added.length || out.removed.length) await this.syncSlots(actor);
+    } finally {
+      this._suiteBusy.delete(actor.id);
+    }
+    return out;
+  },
+
   /** Run another deck (a Meat Action), or none. Out of a Cybersuite's deck is a Clinic job. */
   async setDeck(actor, deckId) {
     const rig = this.rig(actor);
@@ -99,6 +160,7 @@ export const DeckOps = {
     if (rig.deck) await CPR.setEquipped(actor, rig.deck, "carried");
     if (next) await CPR.setEquipped(actor, next, "equipped");
     await this.syncSlots(actor);
+    await this.syncSuite(actor);
     await ChatMessage.create({
       content: HomeOps._card("fa-solid fa-microchip", L(`NEONHOME.Deck.Card.${next ? "deck" : "noDeck"}`, { name: esc(actor.name), deck: esc(next?.name ?? "") })),
       speaker: ChatMessage.getSpeaker({ actor })
@@ -113,6 +175,7 @@ export const DeckOps = {
     if (rig.deck && (link === "suite" || rig.link === "suite")) await this._clinic(actor, L("NEONHOME.Deck.ClinicLabel", { deck: rig.deck.name }));
     await actor.setFlag(MODULE_ID, RIG_FLAG, { ...(actor.getFlag(MODULE_ID, RIG_FLAG) ?? {}), link });
     await this.syncSlots(actor);
+    await this.syncSuite(actor);
   },
 
   /**
@@ -150,6 +213,7 @@ export const DeckOps = {
     const rig = this.rig(actor);
     const item = actor.items.get(itemId);
     if (!rig.deck || !item) return;
+    if (isBuiltIn(item)) throw new RuleBlock(L("NEONHOME.Deck.BuiltInStays", { item: item.name }));
     await CPR.uninstall(rig.deck, [item]);
     if (stow) await HomeOps.stow(actor, itemId);
   },
