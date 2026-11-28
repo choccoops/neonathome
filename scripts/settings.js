@@ -182,7 +182,7 @@ export const Settings = {
       scope: "world",
       config: true,
       type: Boolean,
-      default: true
+      default: false
     });
     reg("perks", {
       name: "NEONHOME.Settings.Perks.Name",

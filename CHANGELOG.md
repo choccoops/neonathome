@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.1
+
+- **A Cybersuite no longer comes with a free deck by default.** By the book (Core Rules, Chapter 10)
+  a Cybersuite holds a cyberdeck bought separately, so the setting **A Cybersuite comes with a
+  deck** is now off unless you switch it on. A deck already handed out stays. A Cybersuite's
+  built-in quickhacks still go into whatever deck it holds.
+
 ## 1.18.0
 
 - **Deep Dive cards say what was rolled.** Every NET Action's card now leads with the roll itself:

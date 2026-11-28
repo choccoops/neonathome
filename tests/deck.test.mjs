@@ -135,6 +135,8 @@ test("a Cybersuite works as a deck: one to hold when there's none, and its built
   asUser(true);
   const a = runner([SUITE("Kang Tao Circuit Breaker", "suite")]);
   assert.equal(DeckOps.rig(a).deck, null);
+  assert.deepEqual(await DeckOps.syncSuite(a), { deck: false, added: [], removed: [] }, "by the book: a Cybersuite holds a deck bought separately");
+  await game.settings.set(M, "suiteDeck", true);
   let res = await DeckOps.syncSuite(a);
   assert.deepEqual([res.deck, res.added], [true, ["Short Circuit", "System Reset"]]);
   let rig = DeckOps.rig(a);
@@ -154,12 +156,11 @@ test("a Cybersuite works as a deck: one to hold when there's none, and its built
   await DeckOps.setLink(a, "suite");
   assert.equal([...a.items].filter((i) => i.flags?.[M]?.builtIn).length, 2);
 
-  // With the setting off, a Cybersuite waits for a deck of the character's own.
+  // With the setting off, a Cybersuite waits for a deck of the character's own; running one, it gets its built-ins.
   await game.settings.set(M, "suiteDeck", false);
-  const b = runner([SUITE("Zetatech Poolshark", "suite")]);
+  const b = runner([SUITE("Zetatech Poolshark", "suite"), DECK("Cyberdeck (Standard)", "d1", "equipped")]);
   res = await DeckOps.syncSuite(b);
-  assert.deepEqual([res.deck, res.added, DeckOps.rig(b).deck], [false, [], null]);
-  await game.settings.set(M, "suiteDeck", true);
+  assert.deepEqual([res.deck, res.added], [false, ["Scannerz", "E-Reader"]]);
 });
 
 test("the Cyberdeck tab renders: the strip, the slot board, the library", async () => {

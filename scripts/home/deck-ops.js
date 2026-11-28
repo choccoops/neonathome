@@ -97,8 +97,9 @@ export const DeckOps = {
 
   /**
    * Keep a Cybersuite working as the deck it is:
-   *  - installed with no cyberdeck on the character at all, it gets a basic one to hold (the
-   *    "suiteDeck" setting), running, so Programs can be slotted and Interface rolled;
+   *  - by the book a Cybersuite holds a deck bought separately; with the "suiteDeck" setting on
+   *    (off by default), one installed on a character with no cyberdeck at all gets a basic one
+   *    to hold, running;
    *  - its built-in quickhacks are real Programs in the deck it holds (no slot, can't be taken
    *    out), so the sheet and the Action HUD can run them; they go when the suite lets go of the deck.
    * Run by whoever owns the character, after their chrome or deck changes.
@@ -111,7 +112,7 @@ export const DeckOps = {
     const out = { deck: false, added: [], removed: [] };
     try {
       let rig = this.rig(actor);
-      if (rig.cybersuite && !rig.decks.length && Settings.get("suiteDeck") !== false) {
+      if (rig.cybersuite && !rig.decks.length && Settings.get("suiteDeck") === true) {
         const base = deckItem(DECKS.find((d) => /standard/i.test(d.name) && d.slots.either) ?? DECKS[0], MODULE_ID);
         const data = { ...base, name: L("NEONHOME.Deck.SuiteDeck", { suite: rig.cybersuite.name }), system: { ...base.system, equipped: "equipped", price: { market: 0 } }, flags: { [MODULE_ID]: { ...base.flags[MODULE_ID], suiteDeck: true } } };
         await actor.createEmbeddedDocuments("Item", [data]);
