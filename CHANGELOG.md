@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.0
+
+- **A Control Node shows the security it runs.** With Neon Combat Manager 1.59.0 or later, a Control Node floor that
+  security devices answer to shows them on the Deep Dive's map and, when you stand on it, in a list: what each is,
+  which scene it's on, and whether it's off. A runner who has only found the node sees that something is wired to
+  it; taking it shows what, and each camera they hold gets a **Look through it** button. The GM's Architect always
+  shows them.
+- **Data shards on File floors.** In the Architect's floor table, a File floor can hold a data shard (one of Night
+  City Messenger's, from the Items sidebar; **New data shard** makes one and opens it). Once a runner Eye-Dees the
+  file, the floor shows the shard's name and a **Download** button puts a copy in their gear. It costs no NET
+  Action and works once per dive.
+
 ## 1.16.0
 
 - **Security feeds on the Deep Dive screen.** With Neon Combat Manager 1.58.0 or later, the cameras a netrunner holds

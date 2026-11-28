@@ -2029,7 +2029,10 @@
         "controlled": "Take Control of the Node first.",
         "slide": "There's no Black ICE to Slide away from (or you've Slid this Turn).",
         "bottom": "A Virus goes in on the architecture's bottom floor.",
-        "target": "Pick a target that's still Rezzed."
+        "target": "Pick a target that's still Rezzed.",
+        "eyed": "Eye-Dee the file first.",
+        "untaken": "You already have this file.",
+        "shard": "There's nothing here to download."
       },
       "Meet": {
         "unseen": "<b>{name}</b> stays hidden from <b>{ice}</b> ({me} vs {them}).",
@@ -2102,7 +2105,19 @@
       },
       "RunLog": "Run log",
       "Feeds": "Security feeds",
-      "FeedHint": "Look through it ({scene}). Leaving the feed brings you back."
+      "FeedHint": "Look through it ({scene}). Leaving the feed brings you back.",
+      "Devices": "Security on this node",
+      "DevicesUnknown": "Something is wired to this node ({count}). Take it to see what.",
+      "DeviceOff": "off",
+      "Look": "Look through it",
+      "FileHere": "File",
+      "Download": "Download",
+      "Taken": "Downloaded: it's in your gear.",
+      "Downloaded": "<b>{name}</b> downloads <b>{file}</b>.",
+      "ShardCol": "Data shard",
+      "ShardHint": "A File floor can hold a data shard (one of Night City Messenger's, from the Items sidebar). Its name shows once the file is Eye-Dee'd, and the runner can download a copy.",
+      "NewShard": "New data shard",
+      "NewShardName": "Data shard"
     },
     "Medtech": {
       "Field": {

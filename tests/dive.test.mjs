@@ -334,3 +334,76 @@ test("the GM rolls an architecture as a Cyberpunk RED NET Architecture item", as
   asUser(false);
   await assert.rejects(DiveOps.create({}), /GM/);
 });
+
+test("a File floor's data shard, and the security a Control Node runs", async () => {
+  asUser(true);
+  const shard = await Item.create({ name: "Payroll dump", type: "gear", flags: { "night-city-messenger": { isDataShard: true } } });
+  const item = await newArch({
+    name: "Lab subnet", difficulty: "basic", demon: null, virus: "a2",
+    floors: [
+      { key: "a1", branch: "a", depth: 1, from: null, kind: "file", dv: 6, ice: [], shard: shard.uuid },
+      { key: "a2", branch: "a", depth: 2, from: "a1", kind: "node", dv: 6, ice: [] }
+    ]
+  });
+  assert.equal(DiveOps.arch(item).floors[0].shard, shard.uuid, "the layout keeps it");
+  // Neon Combat Manager's security, as its API gives it
+  const asked = [];
+  game.modules.set("cpr-neon-combat-manager", { active: true, api: { security: {
+    feeds: () => [],
+    devicesOn: (archUuid, key, actor) => (asked.push([archUuid, key]), key === "a2" ? [{ scene: "s1", sceneName: "Lab", tile: "t1", name: "CAM 01", kind: "camera", kindLabel: "Observation Camera", img: "cam.svg", working: true, on: true, held: !!actor && !!DiveOps.dive(actor)?.floors?.a2?.controlled, camera: true }] : [])
+  } } });
+  try {
+    const a = runner("Files");
+    const app = { uiState: {}, actor: a };
+    // the GM's architect: the shard to pick, and what the node runs
+    app.uiState.dive = { mode: "architect", arch: item.uuid };
+    let ctx = await Dive.prepare(app, a);
+    assert.deepEqual(ctx.dive.rows[0].shards.filter((s) => s.selected).map((s) => s.name), ["Payroll dump"]);
+    let html = render("dive.hbs", ctx);
+    assert.ok(html.includes('name="shard"') && html.includes("Payroll dump") && html.includes('data-action="diveNewShard"'));
+    assert.ok(html.includes("CAM 01"), "the GM sees what's wired to the node");
+    app.uiState.dive = { mode: "run" };
+
+    asUser(false);
+    await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+    await DiveOps.move(a, "a1");
+    ctx = await Dive.prepare(app, a);
+    assert.equal(ctx.dive.here.file, null, "not until it's Eye-Dee'd");
+    assert.ok(!render("dive.hbs", ctx).includes("Payroll dump"));
+    await assert.rejects(DiveOps.download(a), /Eye-Dee the file first/);
+    dice.next = [9];
+    assert.equal((await DiveOps.act(a, "eyedee")).ok, true);
+    ctx = await Dive.prepare(app, a);
+    assert.deepEqual([ctx.dive.here.file.name, ctx.dive.here.file.canTake], ["Payroll dump", true]);
+    html = render("dive.hbs", ctx);
+    assert.ok(html.includes("Payroll dump") && html.includes('data-action="diveDownload"'));
+    const before = DiveOps.dive(a).turn.used;
+    assert.deepEqual(await DiveOps.download(a), { ok: true, name: "Payroll dump" });
+    const copy = a.items.find((i) => i.name === "Payroll dump");
+    assert.ok(copy && copy.flags["night-city-messenger"].isDataShard, "a copy, data shard and all");
+    assert.equal(DiveOps.dive(a).turn.used, before, "no NET Action");
+    await assert.rejects(DiveOps.download(a), /already have this file/);
+    ctx = await Dive.prepare(app, a);
+    assert.equal(ctx.dive.here.file.taken, true);
+    assert.ok(!render("dive.hbs", ctx).includes('data-action="diveDownload"'));
+
+    // the Control Node: something's wired to it; taken, it says what, with a way to look
+    await DiveOps.newTurn(a);
+    await DiveOps.move(a, "a2");
+    ctx = await Dive.prepare(app, a);
+    assert.deepEqual([ctx.dive.here.devices.length, ctx.dive.here.deviceCount], [0, 1]);
+    assert.ok(!render("dive.hbs", ctx).includes("CAM 01"));
+    dice.next = [9];
+    assert.equal((await DiveOps.act(a, "control")).ok, true);
+    ctx = await Dive.prepare(app, a);
+    assert.deepEqual(ctx.dive.here.devices.map((d) => [d.name, d.held]), [["CAM 01", true]]);
+    html = render("dive.hbs", ctx);
+    assert.ok(html.includes("CAM 01") && html.includes('data-action="diveFeed"') && html.includes('data-tile="t1"'));
+    assert.ok(asked.some(([u, k]) => u === item.uuid && k === "a2"));
+    await DiveOps.jackOut(a);
+  } finally {
+    game.modules.delete("cpr-neon-combat-manager");
+    asUser(true);
+  }
+  assert.equal(missingKeys.size, 0, [...missingKeys].join(", "));
+});

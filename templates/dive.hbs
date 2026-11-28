@@ -5,6 +5,9 @@
   <b>{{label}}</b>
   {{#if dv}}<small>DV{{dv}}</small>{{/if}}
   {{#each ice}}<span class="nah-dive-ice {{#if derezzed}}is-down{{/if}} {{#if active}}is-active{{/if}}"><em>{{name}}</em><span class="nah-meter"><b style="width:{{pct}}%"></b></span></span>{{/each}}
+  {{#if file}}<small class="nah-dive-file {{#if file.taken}}is-taken{{/if}}" data-tooltip="{{file.name}}"><i class="fa-solid fa-sd-card"></i> {{file.name}}</small>{{/if}}
+  {{#if devices.length}}<span class="nah-dive-devs">{{#each devices}}<img class="{{#if held}}is-held{{/if}} {{#unless working}}is-off{{/unless}}" src="{{img}}" alt="" data-tooltip="{{name}} · {{kindLabel}} · {{sceneName}}">{{/each}}</span>{{/if}}
+  {{#if deviceCount}}<small class="nah-dive-file"><i class="fa-solid fa-plug"></i> {{deviceCount}}</small>{{/if}}
   {{#if virus}}<span class="nah-dive-tag"><i class="fa-solid fa-virus"></i></span>{{/if}}
   {{#if demon}}<span class="nah-dive-tag is-demon"><i class="fa-solid fa-ghost"></i></span>{{/if}}
   {{#if here}}<span class="nah-dive-avatar"><i class="fa-solid fa-user-astronaut"></i></span>{{/if}}
@@ -65,7 +68,7 @@
       <details class="nah-dive-edit">
         <summary><i class="fa-solid fa-pen-to-square"></i> {{localize "NEONHOME.Dive.EditFloors"}}</summary>
         <table>
-          <thead><tr><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.KindCol"}}</th><th>DV</th><th>{{localize "NEONHOME.Dive.IceCol"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.NoteCol"}}</th></tr></thead>
+          <thead><tr><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.KindCol"}}</th><th>DV</th><th>{{localize "NEONHOME.Dive.IceCol"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.NoteCol"}}</th><th>{{localize "NEONHOME.Dive.ShardCol"}}</th></tr></thead>
           <tbody>
           {{#each rows}}
           <tr data-floor-row="{{key}}">
@@ -75,11 +78,13 @@
             <td><input type="text" name="ice" value="{{ice}}"></td>
             <td><input type="text" name="label" value="{{label}}"></td>
             <td><input type="text" name="note" value="{{note}}"></td>
+            <td>{{#if isFile}}<select name="shard">{{#each shards}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>{{/if}}</td>
           </tr>
           {{/each}}
           </tbody>
         </table>
         <p class="nah-hint">{{localize "NEONHOME.Dive.IceHint" list=iceList}}</p>
+        <p class="nah-hint">{{localize "NEONHOME.Dive.ShardHint"}} <button type="button" data-action="diveNewShard"><i class="fa-solid fa-sd-card"></i> {{localize "NEONHOME.Dive.NewShard"}}</button></p>
         <button type="button" data-action="diveSave"><i class="fa-solid fa-floppy-disk"></i> {{localize "NEONHOME.Dive.SaveFloors"}}</button>
       </details>
       {{else}}
@@ -135,6 +140,23 @@
         <button type="button" data-action="diveAct" data-act="cloak"><i class="fa-solid fa-user-secret"></i> {{localize "NEONHOME.Dive.Act.cloak"}}</button>
         {{#if can.zap}}<select name="diveTarget" aria-label="{{localize 'NEONHOME.Dive.Target'}}">{{#each targets}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select><button type="button" data-action="diveAct" data-act="zap"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Act.zap"}}</button>{{/if}}
       </div>
+
+      {{#if here.file}}
+      <h3 class="nah-kicker"><i class="fa-solid fa-sd-card"></i> {{localize "NEONHOME.Dive.FileHere"}}</h3>
+      <div class="nah-dive-acts">
+        <span class="nah-dive-filename"><img src="{{here.file.img}}" alt=""> {{here.file.name}}</span>
+        {{#if here.file.canTake}}<button type="button" class="nah-primary" data-action="diveDownload"><i class="fa-solid fa-download"></i> {{localize "NEONHOME.Dive.Download"}}</button>{{/if}}
+        {{#if here.file.taken}}<small class="nah-hint">{{localize "NEONHOME.Dive.Taken"}}</small>{{/if}}
+      </div>
+      {{/if}}
+      {{#if here.devices.length}}
+      <h3 class="nah-kicker"><i class="fa-solid fa-plug"></i> {{localize "NEONHOME.Dive.Devices"}}</h3>
+      <ul class="nah-dive-devlist">
+        {{#each here.devices}}<li class="{{#unless working}}is-off{{/unless}}"><img src="{{img}}" alt=""><b>{{name}}</b><small>{{kindLabel}} &middot; {{sceneName}}{{#unless working}} &middot; {{localize "NEONHOME.Dive.DeviceOff"}}{{/unless}}</small>
+          {{#if held}}{{#if camera}}{{#if working}}<button type="button" data-action="diveFeed" data-scene="{{scene}}" data-tile="{{tile}}"><i class="fa-solid fa-eye"></i> {{localize "NEONHOME.Dive.Look"}}</button>{{/if}}{{/if}}{{/if}}</li>{{/each}}
+      </ul>
+      {{/if}}
+      {{#if here.deviceCount}}<p class="nah-hint"><i class="fa-solid fa-plug"></i> {{localize "NEONHOME.Dive.DevicesUnknown" count=here.deviceCount}}</p>{{/if}}
 
       {{#if feeds.length}}
       <h3 class="nah-kicker"><i class="fa-solid fa-video"></i> {{localize "NEONHOME.Dive.Feeds"}}</h3>

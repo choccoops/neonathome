@@ -1787,3 +1787,20 @@
   .neon-home .nah-ip-card.is-found { animation: none; box-shadow: 0 0 0 2px var(--nah-yellow); }
   .neon-home .nah-ip-card, .neon-home .nah-ip-chev { transition: none; }
 }
+
+/* Deep Dive: what a Control Node runs, and the file on a File floor */
+.neon-home .nah-dive-devs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.neon-home .nah-dive-devs img { width: 20px; height: 20px; border: 0; opacity: 0.75; }
+.neon-home .nah-dive-devs img.is-held { opacity: 1; filter: drop-shadow(0 0 4px var(--nah-violet)); }
+.neon-home .nah-dive-devs img.is-off { opacity: 0.35; }
+.neon-home .nah-dive-floor .nah-dive-file { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--nah-green); }
+.neon-home .nah-dive-floor .nah-dive-file.is-taken { opacity: 0.6; }
+.neon-home .nah-dive-devlist { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.neon-home .nah-dive-devlist li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border: 1px solid var(--nah-line-2); }
+.neon-home .nah-dive-devlist li.is-off { opacity: 0.6; }
+.neon-home .nah-dive-devlist img { width: 24px; height: 24px; border: 0; }
+.neon-home .nah-dive-devlist b { color: #fff; font-size: 12px; }
+.neon-home .nah-dive-devlist small { flex: 1; color: var(--nah-dim); font-size: 11px; }
+.neon-home .nah-dive-devlist button { width: auto; height: 26px; padding: 0 8px; font-size: 11px; }
+.neon-home .nah-dive-filename { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-size: 12px; }
+.neon-home .nah-dive-filename img { width: 24px; height: 24px; border: 0; }
