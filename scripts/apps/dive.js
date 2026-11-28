@@ -10,6 +10,29 @@ import {
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 
+/** The security a Control Node floor runs, from Neon Combat Manager (none without it, or before its 1.59). */
+function devicesOn(archUuid, key, actor) {
+  try {
+    const list = game.modules.get(NCM_ID)?.active ? game.modules.get(NCM_ID).api?.security?.devicesOn?.(archUuid, key, actor) : null;
+    return Array.isArray(list) ? list : [];
+  } catch (err) {
+    console.warn(`${MODULE_ID} | couldn't read the security on a Control Node`, err);
+    return [];
+  }
+}
+
+const NC_MESSENGER = "night-city-messenger";
+
+/** What can go on a File floor: Night City Messenger's data shards among the world's items (any item, where there are none). */
+function shardChoices(current = "") {
+  const all = game.items?.contents ?? [];
+  const shards = all.filter((i) => i.flags?.[NC_MESSENGER]?.isDataShard);
+  const list = (shards.length ? shards : all.filter((i) => !["netarch", "skill", "role", "criticalInjury"].includes(i.type))).sort((a, b) => a.name.localeCompare(b.name));
+  const out = [{ uuid: "", name: "—", selected: !current }, ...list.map((i) => ({ uuid: i.uuid, name: i.name, selected: i.uuid === current }))];
+  if (current && !out.some((o) => o.selected)) out.push({ uuid: current, name: "?", selected: true });
+  return out;
+}
+
 /** The security cameras a runner can look through, from Neon Combat Manager (none without it, or before its 1.58). */
 function feedsOf(actor) {
   try {
@@ -24,13 +47,18 @@ function feedsOf(actor) {
 const KIND_ICON = { password: "fa-solid fa-lock", file: "fa-solid fa-file-code", node: "fa-solid fa-tower-broadcast", ice: "fa-solid fa-skull", empty: "fa-solid fa-square" };
 
 /** One floor as the map shows it: to the runner, only what they've seen or mapped; to the GM, everything. */
-function floorView(f, { dive, gm, here, runners = [], arch }) {
+function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
   const seen = gm || dive?.seen.includes(f.key);
   const mapped = !seen && dive?.mapped.includes(f.key);
   const st = dive?.floors?.[f.key] ?? {};
   const ice = (st.ice ?? f.ice.map((id) => ({ id, rez: BLACK_ICE[id].rez, derezzed: false, active: false }))).map((i, n) => ({
     n, name: BLACK_ICE[i.id].name, rez: i.rez, max: BLACK_ICE[i.id].rez, pct: Math.round((i.rez / BLACK_ICE[i.id].rez) * 100), derezzed: i.derezzed, active: i.active
   }));
+  // a Control Node: the security it runs (Neon Combat Manager). The GM and whoever holds it see what; a runner who has only found it, how many.
+  const linked = f.kind === "node" && (seen || mapped) ? devicesOn(arch.uuid, f.key, actor) : [];
+  const knows = gm || !!st.controlled;
+  // a File: its data shard, named once it's been Eye-Dee'd
+  const file = f.kind === "file" && (gm || st.eyed) ? DiveOps.fileOf(f) : null;
   const done = (f.kind === "password" && st.breached) || (f.kind === "file" && st.eyed) || (f.kind === "node" && st.controlled) || (f.kind === "ice" && (st.passed || (st.ice ?? []).length && st.ice.every((i) => i.derezzed)));
   return {
     key: f.key,
@@ -47,12 +75,16 @@ function floorView(f, { dive, gm, here, runners = [], arch }) {
     virus: gm && arch.virus === f.key,
     demon: gm && arch.demon?.at === f.key,
     runners,
-    note: gm ? f.note : ""
+    note: gm ? f.note : "",
+    devices: knows ? linked : [],
+    deviceCount: knows ? 0 : linked.length,
+    controlled: !!st.controlled,
+    file: file ? { name: file.name, img: file.img, taken: !!st.taken, canTake: !!st.eyed && !st.taken } : null
   };
 }
 
 /** The map: floors laid out by branch (columns) and depth (rows); a runner sees what they've found and the doors right below them. */
-function mapOf(arch, dive, gm, runnersAt = {}) {
+function mapOf(arch, dive, gm, runnersAt = {}, actor = null) {
   const visible = arch.floors.filter((f) => gm || dive?.seen.includes(f.key) || dive?.mapped.includes(f.key) || below(arch, dive?.at ?? null).some((b) => b.key === f.key));
   const branches = [...new Set(visible.map((f) => f.branch))].sort();
   const rows = deepest({ floors: visible });
@@ -62,7 +94,7 @@ function mapOf(arch, dive, gm, runnersAt = {}) {
       depth: i + 1,
       cells: branches.map((b) => {
         const f = visible.find((x) => x.branch === b && x.depth === i + 1);
-        return f ? floorView(f, { dive, gm, here: dive?.at, runners: runnersAt[f.key] ?? [], arch }) : null;
+        return f ? floorView(f, { dive, gm, here: dive?.at, runners: runnersAt[f.key] ?? [], arch, actor }) : null;
       })
     }))
   };
@@ -119,6 +151,7 @@ export const Dive = {
           map: arch ? mapOf(arch, null, true, runnersAt) : null,
           rows: arch ? arch.floors.map((f) => ({
             key: f.key, branch: f.branch.toUpperCase(), depth: f.depth, dv: f.dv ?? "", ice: f.ice.join(", "), label: f.label, note: f.note,
+            isFile: f.kind === "file", shards: shardChoices(f.shard),
             kinds: FLOOR_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Kind.${k}`), selected: k === f.kind }))
           })) : [],
           iceList: ICE_IDS.join(", "),
@@ -134,7 +167,7 @@ export const Dive = {
     if (!arch) return { dive: { ...base, out: true, lost: true, hasDeck: !!deck, iface: rank } };
     const here = floorOf(arch, dive.at);
     const st = here ? dive.floors[here.key] ?? {} : {};
-    const hereView = here ? floorView(here, { dive, gm, here: dive.at, arch }) : null;
+    const hereView = here ? floorView(here, { dive, gm, here: dive.at, arch, actor }) : null;
     const programs = DiveOps.programs(actor).map((p) => {
       const rez = p.system?.rez ?? {};
       const max = Number(rez.max) || Number(rez.value) || 0;
@@ -170,7 +203,7 @@ export const Dive = {
         cloak: dive.cloak,
         virus: dive.virus,
         locked: dive.turn.locked,
-        map: mapOf(arch, dive, false),
+        map: mapOf(arch, dive, false, {}, actor),
         here: hereView,
         atTop: !here,
         downs: blocked ? [] : downs,
@@ -291,10 +324,28 @@ export const Dive = {
           if (!row) return f;
           const val = (n) => row.querySelector(`[name=${n}]`)?.value ?? "";
           const ice = val("ice").split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => BLACK_ICE[x]);
-          return { ...f, kind: val("kind") || f.kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note") };
+          const kind = val("kind") || f.kind;
+          return { ...f, kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note"), shard: kind === "file" ? (row.querySelector("[name=shard]") ? val("shard") : f.shard) : "" };
         });
         await DiveOps.save(item, { ...arch, floors });
         ui.flash = "saved";
+      });
+    },
+    // take the file on this floor (its data shard) into the runner's gear
+    diveDownload() {
+      return this.act(() => DiveOps.download(this.actor));
+    },
+    // the GM: a new data shard to put on a File floor (Night City Messenger's, when it's running), opened to be written
+    diveNewShard() {
+      return this.act(async () => {
+        const item = await Item.create({ name: L("NEONHOME.Dive.NewShardName"), type: "gear", img: "icons/svg/item-bag.svg" });
+        if (!item) return;
+        try {
+          await game.nightcity?.messenger?.convertToDataShard?.(item, {});
+        } catch (err) {
+          console.warn(`${MODULE_ID} | Night City Messenger didn't make the item a data shard`, err);
+        }
+        item.sheet?.render(true);
       });
     },
     // look through a camera held from a Control Node (Neon Combat Manager takes this client to its scene and back)

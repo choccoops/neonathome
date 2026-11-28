@@ -391,6 +391,45 @@ export const DiveOps = {
   },
 
   /* ---------------------------------------- */
+  /*  Files                                   */
+  /* ---------------------------------------- */
+
+  /** The item on a File floor (a data shard), or null. */
+  fileOf(floor) {
+    if (floor?.kind !== "file" || !floor.shard) return null;
+    try {
+      return fromUuidSync(floor.shard) ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Download the file on this floor: a copy of its item (a data shard) into the runner's gear.
+   * Only once it's been Eye-Dee'd, and once. It costs no NET Action.
+   */
+  async download(actor) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const arch = await this._arch(dive);
+    const here = floorOf(arch, dive.at);
+    const st = here ? this._floorState(dive, here.key) : {};
+    if (here?.kind !== "file" || !st.eyed) throw new RuleBlock(L("NEONHOME.Dive.Need.eyed"));
+    if (st.taken) throw new RuleBlock(L("NEONHOME.Dive.Need.untaken"));
+    const source = here.shard ? await fromUuid(here.shard).catch(() => null) : null;
+    if (!source || source.documentName !== "Item") throw new RuleBlock(L("NEONHOME.Dive.Need.shard"));
+    const data = source.toObject();
+    for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
+    await actor.createEmbeddedDocuments("Item", [data]);
+    st.taken = true;
+    const verdict = L("NEONHOME.Dive.Downloaded", { name: esc(actor.name), file: esc(source.name) });
+    this._log(dive, verdict);
+    await this._save(actor, dive);
+    await this._card(actor, verdict, "fa-solid fa-download");
+    return { ok: true, name: source.name };
+  },
+
+  /* ---------------------------------------- */
   /*  Programs                                */
   /* ---------------------------------------- */
 

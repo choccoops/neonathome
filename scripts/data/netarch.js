@@ -156,7 +156,9 @@ export function normalizeArch(raw = {}) {
     dv: f.dv === undefined || f.dv === null ? null : int(f.dv, 0, 40),
     ice: Array.isArray(f.ice) ? f.ice.filter((i) => BLACK_ICE[i]) : [],
     label: String(f.label ?? ""),
-    note: String(f.note ?? "")
+    note: String(f.note ?? ""),
+    // a File floor: the item (a data shard) a runner downloads once they've Eye-Dee'd it
+    shard: String(f.shard ?? "")
   }));
   const keys = new Set(floors.map((f) => f.key));
   return {
