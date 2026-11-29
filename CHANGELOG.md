@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.18.2
+
+- **Deep Dive cards show every roll.** The other side's rolls (Black ICE, the Demon) were a bare total; each now
+  shows its die and what was added ("11 (7 + 4)"). When Black ICE attacks or the Demon Zaps or searches, the runner's
+  own defense roll is on the card as Cyberpunk RED's roll card, where it used to be thrown away.
+- **A Program's damage is the runner's roll.** On a hit, the damage roll opens Cyberpunk RED's own damage prompt and
+  its roll card is posted with the attack, dice and all (it was rolled silently and only the number shown).
+  Ctrl-click the attack to skip both prompts. The damage still comes off the ICE's REZ by itself.
+
 ## 1.18.1
 
 - **A Cybersuite no longer comes with a free deck by default.** By the book (Core Rules, Chapter 10)
