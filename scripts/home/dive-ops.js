@@ -16,6 +16,8 @@ export const DIVE_EXPIRES = "diveExpires";
 
 const now = () => Number(game.time?.worldTime) || 0;
 const roll = async (f) => (await new Roll(String(f)).evaluate());
+/** A roll made for the other side, with its dice: "11 (7 + 4)". */
+const shown = (r) => (r?.result && String(r.result) !== String(r.total) ? `${r.total} (${esc(r.result)})` : r?.total ?? "—");
 
 /** Fill in a stored dive. */
 export function normalizeDive(raw) {
@@ -106,8 +108,9 @@ export const DiveOps = {
     dive.log = [...dive.log, { t: now(), text: String(text).replace(/<[^>]+>/g, "") }].slice(-40);
   },
 
-  async _card(actor, html, icon = "fa-solid fa-network-wired", rolls = []) {
-    return ChatMessage.create({ content: HomeOps._card(icon, html), speaker: ChatMessage.getSpeaker({ actor }), rolls });
+  /** A card; `before` is the runner's own roll, as Cyberpunk RED's roll card, shown above it. */
+  async _card(actor, html, icon = "fa-solid fa-network-wired", rolls = [], before = "") {
+    return ChatMessage.create({ content: `${before ?? ""}${HomeOps._card(icon, html)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
   },
 
   /**
@@ -199,7 +202,7 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${DEMONS[arch.demon.type].iface}`);
         html = me.html;
         if (me.total <= them.total) dive.stealth = "seen";
-        check = this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: them.total }), dive.stealth !== "seen");
+        check = this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: shown(them) }), dive.stealth !== "seen");
         verdict = L(`NEONHOME.Dive.Quiet.${dive.stealth}`, { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: them.total });
       } else verdict = L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" });
     }
@@ -275,7 +278,7 @@ export const DiveOps = {
       }
       await this._save(actor, dive);
       await ChatMessage.create({
-        content: `${me.html}${HomeOps._card("fa-solid fa-skull", this._check(unseen ? this._ability("cloak") : L("NEONHOME.Dive.Check.speed"), me.total, L("NEONHOME.Dive.Check.their", { who: def.name, total: them.total }), won) + L(`NEONHOME.Dive.Meet.${unseen ? (won ? "unseen" : "spotted") : won ? "won" : "lost"}`, { name: esc(actor.name), ice: def.name, me: me.total, them: them.total }))}`,
+        content: `${me.html}${HomeOps._card("fa-solid fa-skull", this._check(unseen ? this._ability("cloak") : L("NEONHOME.Dive.Check.speed"), me.total, L("NEONHOME.Dive.Check.their", { who: def.name, total: shown(them) }), won) + L(`NEONHOME.Dive.Meet.${unseen ? (won ? "unseen" : "spotted") : won ? "won" : "lost"}`, { name: esc(actor.name), ice: def.name, me: me.total, them: them.total }))}`,
         speaker: ChatMessage.getSpeaker({ actor }), rolls: [them]
       });
       if (!won) await this.applyIce(actor, floor.key, i);
@@ -372,7 +375,7 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${Math.max(...active.map((i) => BLACK_ICE[i.id].per))}`);
         rolls.push(them);
         ok = me.total > them.total;
-        against = L("NEONHOME.Dive.Check.their", { who: L("NEONHOME.Dive.Kind.ice"), total: them.total });
+        against = L("NEONHOME.Dive.Check.their", { who: L("NEONHOME.Dive.Kind.ice"), total: shown(them) });
         dive.turn.slid = true;
         if (ok) {
           st.passed = true;
@@ -389,7 +392,7 @@ export const DiveOps = {
         const them = await roll(`1d10 + ${def}`);
         rolls.push(them);
         ok = me.total > them.total;
-        against = L("NEONHOME.Dive.Check.their", { who: isDemon ? DEMONS[arch.demon.type].name : BLACK_ICE[st.ice[target].id].name, total: them.total });
+        against = L("NEONHOME.Dive.Check.their", { who: isDemon ? DEMONS[arch.demon.type].name : BLACK_ICE[st.ice[target].id].name, total: shown(them) });
         if (ok) {
           const dmg = await roll("1d6");
           rolls.push(dmg);
@@ -511,11 +514,14 @@ export const DiveOps = {
     const rolls = [them];
     const ok = me.total > them.total;
     let verdict;
+    let damageHtml = "";
     const name = isDemon ? DEMONS[arch.demon.type].name : BLACK_ICE[victim.id].name;
     if (ok) {
-      const dmg = await CPR.netCheck(actor, { program: p, executionType: "damage", event: { ctrlKey: true } });
+      // The damage is the runner's roll too: Cyberpunk RED's own prompt and card (Ctrl-click the attack to skip both prompts).
+      const dmg = await CPR.netCheck(actor, { program: p, executionType: "damage", event: event?.ctrlKey ? event : null }) ?? await CPR.netCheck(actor, { program: p, executionType: "damage", event: { ctrlKey: true } });
       const n = dmg?.total ?? 0;
       if (dmg?.roll) rolls.push(dmg.roll);
+      damageHtml = dmg?.html || (dmg?.roll ? `<p class="nah-check">${esc(p.name)}: ${shown(dmg.roll)}</p>` : "");
       victim.rez = Math.max(0, victim.rez - n);
       if (!victim.rez) victim.derezzed = true;
       verdict = L("NEONHOME.Dive.Result.attack.ok", { name: esc(actor.name), program: esc(p.name), target: name, n, rez: victim.rez });
@@ -523,8 +529,8 @@ export const DiveOps = {
     if (/attacker/.test(p.system?.class ?? "")) await p.update({ "system.isRezzed": false });
     this._log(dive, verdict.replace(/<[^>]+>/g, ""));
     await this._save(actor, dive);
-    const check = this._check(p.name, me.total, L("NEONHOME.Dive.Check.their", { who: name, total: them.total }), ok);
-    await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-burst", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    const check = this._check(p.name, me.total, L("NEONHOME.Dive.Check.their", { who: name, total: shown(them) }), ok);
+    await ChatMessage.create({ content: `${me.html}${damageHtml}${HomeOps._card("fa-solid fa-burst", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     return { ok };
   },
 
@@ -547,6 +553,7 @@ export const DiveOps = {
     const atk = await roll(`1d10 + ${def.atk}`);
     let target = null;
     let defense;
+    let mine = "";
     if (def.cls === "antiProgram") {
       const rezzed = this.programs(actor).filter((p) => p.system?.isRezzed);
       target = rezzed.length ? rezzed[Math.floor(Math.random() * rezzed.length)] : null;
@@ -554,9 +561,10 @@ export const DiveOps = {
     } else {
       const me = await CPR.netCheck(actor, { ability: "defense", event: { ctrlKey: true } });
       defense = me ? { total: me.total } : await roll("1d10");
+      mine = me?.html ?? "";
     }
     const hit = !defense || atk.total > defense.total;
-    await this._card(actor, L(`NEONHOME.Dive.IceAttack.${hit ? "hit" : "miss"}`, { ice: def.name, name: esc(actor.name), atk: atk.total, def: defense?.total ?? "—", target: esc(target?.name ?? actor.name) }), "fa-solid fa-skull", [atk]);
+    await this._card(actor, L(`NEONHOME.Dive.IceAttack.${hit ? "hit" : "miss"}`, { ice: def.name, name: esc(actor.name), atk: shown(atk), def: defense ? shown(defense) : "—", target: esc(target?.name ?? actor.name) }), "fa-solid fa-skull", [atk], mine);
     if (hit) await this.applyIce(actor, key, index, { program: target });
     return { hit };
   },
@@ -661,13 +669,13 @@ export const DiveOps = {
     const rolls = [them];
     if (what === "search") {
       if (won) dive.stealth = "seen";
-      text = L(`NEONHOME.Dive.Demon.${won ? "searchFound" : "searchMissed"}`, { demon: dem.name, name: esc(actor.name), them: them.total, me: me?.total ?? 0 });
+      text = L(`NEONHOME.Dive.Demon.${won ? "searchFound" : "searchMissed"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
       await this._save(actor, dive);
     } else {
-      text = L(`NEONHOME.Dive.Demon.${won ? "zapHit" : "zapMiss"}`, { demon: dem.name, name: esc(actor.name), them: them.total, me: me?.total ?? 0 });
+      text = L(`NEONHOME.Dive.Demon.${won ? "zapHit" : "zapMiss"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
       if (won) text += ` ${await this.brain(actor, "1d6", rolls)}`;
     }
-    await this._card(actor, text, "fa-solid fa-ghost", rolls);
+    await this._card(actor, text, "fa-solid fa-ghost", rolls, me?.html ?? "");
     return { won };
   },
 
