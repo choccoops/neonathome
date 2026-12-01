@@ -369,6 +369,12 @@ export const HomeOps = {
     await this.syncLoadoutEffect(actor);
   },
 
+  /** Does Neon Hub take the armor penalty off per STAT itself (1.35.0 and later)? Then it isn't offset here too. */
+  hubArmorPenalty() {
+    const hub = game.modules.get(NEON_HUB_ID);
+    return !!hub?.active && typeof hub.api?.items?.armorPenalty === "function";
+  },
+
   /** Give armor the upgrade slots its class has (CPR's own field, which CPR checks on install). */
   async _syncArmorSlots(armor, slots) {
     const ii = armor.system.installedItems ?? {};
@@ -386,7 +392,7 @@ export const HomeOps = {
   async syncLoadoutEffect(actor) {
     if (!actor?.isOwner || actor.type !== "character") return;
     const existing = actor.effects.find((e) => e.getFlag(MODULE_ID, EFFECT_FLAG));
-    const changes = Settings.get("armorEffects") ? armorEffects(this.measure(actor).carry.armors).changes : [];
+    const changes = Settings.get("armorEffects") ? armorEffects(this.measure(actor).carry.armors, { relief: !this.hubArmorPenalty() }).changes : [];
     if (!changes.length) {
       if (existing) await existing.delete();
       return;

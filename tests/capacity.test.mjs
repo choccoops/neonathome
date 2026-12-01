@@ -240,3 +240,15 @@ test("each installed Subdermal Pocket adds 2 slots for gear or a one-handed weap
   assert.equal(l2.pools.length, 0);
   assert.equal(l2.capacity, 10);
 });
+
+test("armor effects aren't added twice when Neon Hub applies them", () => {
+  const flex = upgrade("Improved Flexibility", { upgrade: { effects: ["reliefDex"] } }, { size: 3 });
+  const pad = upgrade("Plate Padding", { upgrade: { effects: ["stealth"] } });
+  pad.effects = [{ name: "Plate Padding", disabled: false, changes: [{ key: "bonuses.stealth", value: "2" }] }];
+  const bodyA = armor("Heavy Armorjack (Body)", { sp: 13, penalty: -2, list: [flex._id, pad._id] });
+  const armors = computeLoadout([bodyA, flex, pad], rules, M).armors;
+  assert.deepEqual(armorEffects(armors, { relief: false }).changes, [], "Neon Hub takes the penalty off; the padding carries its own Stealth");
+  assert.equal(armorEffects(armors).changes.length, 1, "without Neon Hub's penalty rule the relief is still ours");
+  pad.effects[0].name = "Plate Padding (situational)";
+  assert.ok(armorEffects(computeLoadout([bodyA, flex, pad], rules, M).armors, { relief: false }).changes.some((c) => c.key === "bonuses.stealth"), "a tick-box isn't always on");
+});

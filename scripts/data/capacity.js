@@ -257,7 +257,7 @@ export function computeLoadout(items, rules, moduleId, { actorInstalled = [] } =
   for (const a of armors) {
     const doc = byId.get(a.id);
     a.upgrades = (doc.system?.installedItems?.list ?? []).map((id) => byId.get(id)).filter((u) => u?.type === "itemUpgrade")
-      .map((u) => ({ id: idOf(u), name: u.name, img: u.img, size: armorUpgradeSize(u, a.cls), flag: normalizeItemFlag(u.flags?.[moduleId]?.item) }));
+      .map((u) => ({ id: idOf(u), name: u.name, img: u.img, size: armorUpgradeSize(u, a.cls), flag: normalizeItemFlag(u.flags?.[moduleId]?.item), ownKeys: ownEffectKeys(u) }));
     a.upgradesUsed = a.upgrades.reduce((n, u) => n + u.size, 0);
   }
   const wornBody = armors.filter((a) => a.worn && a.location === "body").sort((a, b) => (rules.classes[b.cls]?.carry ?? 0) - (rules.classes[a.cls]?.carry ?? 0));
@@ -409,20 +409,31 @@ export function canInstallUpgrade(armor, upgrade, moduleId) {
   return { ok: true, reason: "" };
 }
 
+/**
+ * The keys an upgrade's own always-on Active Effects change (Neon Hub's Plate Padding carries its
+ * Stealth +2 itself): Neon At Home doesn't add those a second time. Tick-box effects don't count.
+ */
+export function ownEffectKeys(upgrade) {
+  const list = Array.isArray(upgrade?.effects) ? upgrade.effects : [...(upgrade?.effects ?? [])];
+  return list.filter((e) => !e.disabled && !/\(situational\)|\(active\)/i.test(e.name ?? "")).flatMap((e) => (e.changes ?? []).map((c) => c.key));
+}
+
 const STAT_OF = { reliefDex: ["dex"], reliefRef: ["ref"], reliefMove: ["move"], reliefAll: ["dex", "ref", "move"] };
 
 /**
  * What worn armor upgrades do to the wearer: Active Effect changes Neon At Home keeps on the actor,
  * and notes for the rest.
  * @param {object[]} armors - from computeLoadout().armors
+ * @param {{relief?: boolean}} [o] - relief false: something else already takes the armor penalty off
+ *   per STAT (Neon Hub 1.35.0 and later), so it isn't offset here as well
  * @returns {{changes: {key, value, label}[], notes: {effect, name}[]}}
  */
-export function armorEffects(armors) {
+export function armorEffects(armors, { relief = true } = {}) {
   const worn = armors.filter((a) => a.worn && a.location !== "shield");
   const changes = [];
   const notes = [];
-  const has = (a, effect) => a.upgrades.some((u) => u.flag.upgrade.effects.includes(effect));
-  const anyHas = (effect) => worn.find((a) => has(a, effect));
+  const has = (a, effect, key) => a.upgrades.some((u) => u.flag.upgrade.effects.includes(effect) && !(key && (u.ownKeys ?? []).includes(key)));
+  const anyHas = (effect, key) => worn.find((a) => has(a, effect, key));
   const pairHas = (effect) => {
     const head = worn.find((a) => a.location === "head" && has(a, effect));
     const bodyA = worn.find((a) => a.location === "body" && has(a, effect));
@@ -432,7 +443,7 @@ export function armorEffects(armors) {
   // Penalty relief: CPR applies the worst worn armor penalty to REF, DEX and MOVE rolls.
   // Offsetting it on the stat cancels it out for every roll on that stat.
   const basePenalty = Math.max(0, ...worn.map((a) => a.penalty));
-  for (const stat of ["dex", "ref", "move"]) {
+  for (const stat of relief ? ["dex", "ref", "move"] : []) {
     const relieved = (a) => a.upgrades.some((u) => u.flag.upgrade.effects.some((e) => STAT_OF[e]?.includes(stat)));
     if (!worn.some(relieved)) continue;
     const remaining = Math.max(0, ...worn.map((a) => (relieved(a) ? 0 : a.penalty)));
@@ -442,7 +453,7 @@ export function armorEffects(armors) {
     if (stat === "move") notes.push({ effect: "reliefMove", value: offset });
     else changes.push({ key: `system.stats.${stat}.value`, value: offset, label: stat.toUpperCase() });
   }
-  if (anyHas("stealth")) changes.push({ key: "bonuses.stealth", value: 2, label: "Stealth" });
+  if (anyHas("stealth", "bonuses.stealth")) changes.push({ key: "bonuses.stealth", value: 2, label: "Stealth" });
   if (pairHas("warPaint")) {
     changes.push({ key: "bonuses.wardrobeAndStyle", value: 2, label: "Wardrobe & Style" });
     notes.push({ effect: "warPaint" });

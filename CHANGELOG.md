@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.1
+
+- **Armor upgrades aren't counted twice with Neon Hub 1.35.0.** Neon Hub now takes the armor penalty off per STAT
+  for Improved Flexibility, Mobility and Reflexes, and its Plate Padding carries its own Stealth +2. The Loadout's
+  armor effect added the same again. With Neon Hub 1.35.0 or later running, the penalty relief is left to it, and an
+  upgrade that carries an always-on effect of its own isn't added a second time.
+
 ## 1.19.0
 
 - **Chrome Compressor.** It costs no Maximum Humanity itself, and every other piece costs 1 less (a Borgware 2 less).
