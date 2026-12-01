@@ -338,3 +338,10 @@ test("Chrome Compressor and pieces that count as two Borgware", async () => {
   assert.equal(living.borgwareBy({ text: "It counts as two Borgware." }), "self");
   assert.ok((await import("../scripts/data/rebuilds.js")).rebuildFor("Multi-Purpose Muzzle Device").traits.ricochetBonus);
 });
+
+test("Netrunner sourcing: Expensive only, from Interface 3, at double", () => {
+  assert.equal(living.canReach("netrunner", 2, "expensive"), false);
+  assert.equal(living.canReach("netrunner", 3, "expensive"), true);
+  assert.equal(living.canReach("netrunner", 10, "veryExpensive"), false);
+  assert.equal(living.SOURCERS.netrunner.mult, 2);
+});

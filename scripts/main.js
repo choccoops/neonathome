@@ -146,6 +146,8 @@ Hooks.once("init", () => {
     refundIp: (actor, itemIds) => IPOps.refund(actor, itemIds),
     /** Add a Role at Rank 1 for 60 IP (exec, fixer, lawman, media, medtech, netrunner, nomad, rockerboy (the Rocker), solo, tech). */
     addRole: (actor, key) => IPOps.addRole(actor, key),
+    /** GM: grant (+1) or take back (-1) a Rank in a Role as a reward or consequence, at no IP. grantRoleRank(actor, "medtech", 1) */
+    grantRoleRank: (actor, key, delta = 1) => IPOps.grantRank(actor, key, delta),
     /** Add a Skill at Level 0: { family: language|science|localExpert|martialArt|playInstrument, specialty } or { name, category, stat, difficulty }. */
     addSkill: (actor, spec) => IPOps.addSkill(actor, spec),
     /** GM: open each listed user's own home suite (default: every connected player). */

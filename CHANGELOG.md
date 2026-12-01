@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.22.0
+
+The Role and Deep Diving revisions to the rulebook. With Neon Hub 1.38.0. Untested at a live table.
+
+- **Drugs are cooked with the Maker rules.** The "Cook street drugs" panel, recipes, tiers, ingredients and lab
+  tools are gone. A Medtech at Medicine 5 fabricates, upgrades or invents a dose (street drug, poison or
+  pharmaceutical) as a Maker project with INT + Science (Chemistry); a Tech does the same with Fabrication
+  Expertise. An upgraded Medbay adds Medical Tech and opens the work at any Rank. Old recipe items become plain gear
+  that still stands for its drug when dropped into Fabricate.
+- **Immunosuppressant.** Synthesized at Medicine 6 (DV15, 500eb a dose). "Give an Immunosuppressant" restores 1d6
+  Humanity for two weeks, one per person per two weeks, never with Immunoblockers; therapy on a dosed patient is +2.
+- **Netrunners build.** From Interface 5, decks, Hardware and Programs are Maker projects with Electronics/Security
+  Tech; an upgraded Server Room adds Interface.
+- **Netrunner sourcing** is Expensive decks, Hardware and Programs from Interface 3, at double price.
+- **A Deep Dive Round is 10 minutes.** Jacking in spends the rig's setup and 10 minutes of downtime, and each Turn 10
+  more; out of downtime means an unsafe Jack Out. A safe Jack Out takes a NET Action. Safe time is counted in Rounds,
+  6 an hour. **Live** mode, for a dive alongside a fight, spends no downtime but still burns safe time. The window
+  shows the Rounds left of each and warns at the last.
+- **Rigs.** The fifteen rigs with Range, safe time and their own tricks, taken from an owned item, the HQ's Deep Dive
+  Suite, or a tub of ice. An old Netrunning Chair dives as a Chrome Surfer One Seater.
+- **Remote dives** by range band: Interface 3 to try, 1 less Interface per band past the rig's Range, +1 damage per
+  band. **Track** and **Inscribe** are NET Actions. Architectures chain into **Data Fortresses**.
+- **Ganger and Exec come from Neon Hub's Street Cred.** Their Rank is read from there, an old Role item no longer
+  counts, and they can't be bought with IP.
+- **A granted Rank.** The GM can grant or take back a Rank in a Role as a reward or consequence, at no IP:
+  `api.grantRoleRank(actor, "medtech", 1)` (−1 to take one back).
+- **Rocker** in place of Rockerboy.
+
 ## 1.21.0
 
 - **Relic Biochip (2.0).** A character with the chip installed has a Relic panel on the Biomonitor. Dormant, the GM

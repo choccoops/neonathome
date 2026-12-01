@@ -16,6 +16,9 @@ const STACKABLE = ["ammo", "clothing", "drug", "gear"];
  * installed items, and the Humanity ledger. Each checks before use so a system update that renames
  * something degrades instead of throwing.
  */
+/** Role keys that are earned through Standing, not bought (a Ganger was the Lawman). */
+const EARNED_KEYS = ["exec", "lawman", "ganger"];
+
 export const CPR = {
   EQUIPPABLE,
 
@@ -149,12 +152,38 @@ export const CPR = {
   /** A character's Roles with their Role Ability Ranks: { tech: 4, medtech: 2 } (by role item name; a Rocker or Rockerboy is "rockerboy"). */
   roles(actor) {
     const out = {};
+    // Ganger and Exec are earned: Neon Hub's Street Cred holds the Role and its Rank (the Standing with
+    // the faction joined). With that tracker running, an old Exec or Lawman Role item on the sheet doesn't count.
+    const earned = this.earnedRole(actor);
+    const tracked = !!this.credApi();
     for (const r of actor?.items ?? []) {
       if (r.type !== "role") continue;
       const key = roleKey(r.name);
+      if (tracked && EARNED_KEYS.includes(key)) continue;
       out[key] = Math.max(out[key] ?? 0, Number(r.system?.rank) || 0);
     }
+    if (earned) {
+      out[earned.role] = earned.rank;
+      if (earned.role === "ganger") out.lawman = earned.rank; // the key older tables use for Backup
+    }
     return out;
+  },
+
+  /** Neon Hub's Street Cred API when it tracks earned Roles (1.38.0 and later), else null. */
+  credApi() {
+    const hub = globalThis.game?.modules?.get?.("cpr-neon-hub");
+    const api = hub?.active ? hub.api?.cred : null;
+    return typeof api?.earnedRole === "function" ? api : null;
+  },
+
+  /** The Ganger or Exec Role a character has earned: { role: "ganger"|"exec", rank, faction } or null. */
+  earnedRole(actor) {
+    try {
+      const e = this.credApi()?.earnedRole(actor);
+      return e && Number(e.rank) > 0 ? { role: e.role, rank: Number(e.rank), faction: e.faction ?? null } : null;
+    } catch {
+      return null;
+    }
   },
 
   /** The rank of a role's sub-ability (Fabrication Expertise, Surgery Skill...), 0 without it. */

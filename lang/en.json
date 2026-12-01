@@ -2835,7 +2835,15 @@
           "perfect": "<b>18+:</b> everything, specialization too"
         }
       },
-      "TooDear": "That takes {need} IP; there's {have} IP to spend."
+      "TooDear": "That takes {need} IP; there's {have} IP to spend.",
+      "Grant": {
+        "GmOnly": "Only the GM grants a Rank.",
+        "Earned": "That Role isn't granted here. Ganger and Exec follow Standing in Street Cred.",
+        "LedgerUp": "Granted in play",
+        "LedgerDown": "Taken back in play",
+        "CardUp": "<b>{name}</b> is granted <b>{role}</b> Rank <b>{rank}</b> ({ability}) for what happened in play. No IP spent.",
+        "CardDown": "<b>{name}</b>'s <b>{role}</b> drops to Rank <b>{rank}</b> ({ability}), a consequence of what happened in play."
+      }
     },
     "Immuno": {
       "Spent": "The Immunosuppressant's +2 is spent until {patient} is dosed again.",
