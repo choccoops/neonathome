@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.23.0
+
+- **Bulletin Boards.** A new kind of place the GM makes in the Architect. Jacking into one opens the board, not
+  floors: a message board to read and post on, who's there, and what's on offer (an address, a passkey, a rumor, a
+  file for sale). It is still a dive, so safe time and downtime run. Fights there are settled with cards.
+- **Addresses.** Runners keep a list of the places they have the address of; a private architecture or a board that
+  isn't public needs one for a remote dive. A board can be looked for with Pathfinder.
+- **Data Caches.** A new floor in an architecture, cracked with Eye-Dee against the architecture's difficulty (or a
+  DV the GM sets). Inside is the datashard the GM placed, or a roll on the Paydata table (a RollTable in the new Deep
+  Dive Tables compendium; a setting points at your own). The shard goes to the runner, as a Night City Messenger
+  data shard when that module is running. "New Data Cache" makes one adrift on the open NET.
+- **A Ripperdoc's cyberware roll** is TECH + Cybertech + 1d10, with no Specialty points; an upgraded Medbay adds the
+  Surgery Skill.
+- A dive from a Turbo Magnum Mobility Chair is marked as mobile.
+
 ## 1.22.0
 
 The Role and Deep Diving revisions to the rulebook. With Neon Hub 1.38.0. Untested at a live table.
