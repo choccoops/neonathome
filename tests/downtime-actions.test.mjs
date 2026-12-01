@@ -155,6 +155,20 @@ test("rest heals BODY a day, never past the maximum", async () => {
   assert.equal(actor.system.derivedStats.hp.value, 40);
 });
 
+test("days of rest are days of natural healing for armor that is chrome: Neon Hub is told how many", async () => {
+  const actor = character("Plated", [["Solo", 2]]);
+  const told = [];
+  game.modules.set("cpr-neon-hub", { active: true, api: { items: { chromeArmor: { healed: async (who, days) => (told.push([who.name, days]), [{ name: "Subdermal Armor", days, body: days, head: days, with: [] }]) } } } });
+  const res = await DowntimeOps.perform(actor, "rest", { days: 2 });
+  assert.deepEqual(told, [["Plated", 2]]);
+  assert.deepEqual(res.mended.map((m) => [m.name, m.body]), [["Subdermal Armor", 2]]);
+  // An older Neon Hub, or none: the rest is a rest all the same.
+  game.modules.set("cpr-neon-hub", { active: true, api: {} });
+  assert.deepEqual((await DowntimeOps.perform(actor, "rest", { days: 1 })).mended, []);
+  game.modules.delete("cpr-neon-hub");
+  assert.deepEqual((await DowntimeOps.perform(actor, "rest", { days: 1 })).mended, []);
+});
+
 test("treating a critical injury: not on yourself, the injury's DV, gone on a success", async () => {
   const doc = character("Doc", [["Medtech", 4, [{ name: "Surgery Skill", rank: 4 }, { name: "Medical Tech Skill", rank: 3 }]]]);
   const patient = character("Rook", [["Solo", 4]], [{ _id: "ribs", name: "Broken Ribs", type: "criticalInjury", system: { treatment: { type: "paramedicSurgery", dvParamedic: 15, dvSurgery: 13 } } }]);

@@ -175,6 +175,31 @@
       </div>
     </div>
 
+    {{#if bio.relic}}
+    {{#with bio.relic}}
+    <section class="nah-panel nah-relic">
+      <h3 class="nah-kicker"><i class="fa-solid fa-memory"></i> {{localize "NEONHOME.Relic.Title"}}</h3>
+      {{#if awake}}
+      <div class="nah-hp-head">
+        <strong>STAB {{stab}}<em>/{{top}}</em></strong>
+        <span class="nah-emp" data-tooltip="{{localize 'NEONHOME.Relic.EmpTip'}}">EMP <b>{{emp}}</b></span>
+      </div>
+      <div class="nah-hum-bar"><b style="width:{{pct}}%"></b></div>
+      <p class="nah-hint">{{localize "NEONHOME.Relic.Hint" dice=dice}}{{#if track}} {{track}}{{/if}}{{#if hp}} {{localize "NEONHOME.Relic.HpHint" hp=hp}}{{/if}}{{#if due}} <b>{{due}}</b>{{/if}}</p>
+      <ul class="nah-relic-rows">{{#each rows}}<li class="{{#if current}}current{{/if}}"><b>{{n}}</b> {{text}}</li>{{/each}}</ul>
+      <div class="nah-gm-row">
+        {{#if canRoll}}<button type="button" data-action="bioRelicWeek"><i class="fa-solid fa-dice"></i> {{localize "NEONHOME.Relic.Ask.week" dice=dice}}</button>
+        <button type="button" data-action="bioRelicWeek" data-restful="1"><i class="fa-solid fa-mug-hot"></i> {{localize "NEONHOME.Relic.Ask.restful" dice=restDice}}</button>{{/if}}
+        {{#if canMoment}}<button type="button" data-action="bioRelicMoment"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Relic.MomentButton"}}</button>{{/if}}
+      </div>
+      {{else}}
+      <p class="nah-hint">{{localize "NEONHOME.Relic.Dormant"}}</p>
+      {{#if canWake}}<div class="nah-gm-row"><button type="button" data-action="bioRelicWake"><i class="fa-solid fa-memory"></i> {{localize "NEONHOME.Relic.WakeButton"}}</button></div>{{/if}}
+      {{/if}}
+    </section>
+    {{/with}}
+    {{/if}}
+
     {{#if bio.syndromesOn}}
     {{#with bio.psyche}}
     <ol class="nah-tiers">

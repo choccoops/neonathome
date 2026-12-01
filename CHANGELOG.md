@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21.0
+
+- **Relic Biochip (2.0).** A character with the chip installed has a Relic panel on the Biomonitor. Dormant, the GM
+  has a button to wake the engram. Awake, it tracks Stability: the week's roll (and a restful week's smaller one) is
+  rolled in chat and taken off, the Stability Chart rows reached are listed on a card, Maximum HP drops at STAB 5 and
+  again at STAB 3, and Humanity no longer falls. Each week that passes on the calendar the GM is prompted for the
+  roll. A world setting chooses how fast it runs: the dice straight off STAB as written, or off a track of 100.
+  Characters without the chip are untouched. `api.relic` has `state`, `wake`, `week`, `moment` and `sleep`.
+- **A day of Rest mends skin armor** when Neon Hub 1.37.0 is set to count only Rest as natural healing.
+
 ## 1.20.0
 
 - **The Deck tab counts slots from chrome.** Neon Hub 1.36.0 gives the deck in a Cybersuite one more slot for each

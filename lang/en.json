@@ -51,6 +51,12 @@
         "Name": "Condition Lab: Overloaded condition",
         "Hint": "The same, for over double the weight limit."
       },
+      "RelicScale": {
+        "Name": "Relic 2.0: what the weekly dice come off",
+        "Hint": "A woken Relic Biochip (2.0) costs its bearer 2d6 Stability a week (4d6 below STAB 5). Straight off STAB is how its entry reads, and gives them a few weeks. Off a track of 100, ten to a point of STAB (as Humanity stands behind EMP), gives them a few months. Set when the engram wakes.",
+        "stab": "Straight off STAB (as written)",
+        "track": "Off a track of 100, ten to a point of STAB"
+      },
       "CatharsisAbsorbs": {
         "Name": "Catharsis takes Humanity Loss first",
         "Hint": "When a character with Catharsis loses Humanity, the buffer takes it first and only the rest comes off true Humanity."
@@ -371,6 +377,53 @@
       "Combat": "Combat speed",
       "Narrative": "Narrative speed",
       "Cargo": "Cargo"
+    },
+    "Relic": {
+      "Title": "Relic 2.0",
+      "Dormant": "The chip is in and can't come out. It does nothing until the day its bearer would have died: then they sleep six hours and wake at 5 HP, Seriously Wounded, with someone else in their head.",
+      "WakeButton": "The engram wakes",
+      "WakeTitle": "{name}: the engram wakes",
+      "WakeAsk": "From now on their EMP is Stability, starting at 10, and they take no Humanity Loss. Empathy Checks go by the EMP they started the game with.",
+      "StartEmp": "EMP they started with",
+      "WakeGo": "Wake it",
+      "WakeCard": "<b>{name}</b> wakes with the engram in their head. Stability 10. No Humanity Loss from here on, and no cyberpsychosis; Empathy Checks go by EMP {emp}. Every week costs Stability, and it never comes back.",
+      "NoChip": "{name} has no Relic Biochip (2.0) installed.",
+      "NotAwake": "{name}'s engram hasn't woken.",
+      "NoMoment": "{name}'s Stability is still above {stab}: no dramatic moments yet.",
+      "Week": "{name}: a week with the engram",
+      "RestfulWeek": "{name}: a restful week with the engram",
+      "Moment": "{name}: a dramatic moment",
+      "MomentButton": "Dramatic moment (1d6)",
+      "MomentCost": "Two Actions go to coughing blood and staggering.",
+      "Takeover": "A 6: they're out for an hour while the engram drives the body (the GM sets its Skills), then Unconscious for 5 Rounds before they're back.",
+      "LossCard": "<b>{name}</b> loses {lost} Stability: STAB {before} to {after}.",
+      "Track": "{points} of {top} on the track.",
+      "NoLoss": "<b>{name}</b>'s Relic holds what's left of them together: that Humanity Loss doesn't land.",
+      "EffectName": "Relic 2.0: a failing body",
+      "EmpTip": "Empathy Checks go by the EMP they started the game with.",
+      "Hint": "{dice}d6 Stability a week; a restful week rolls 1d6 less. It never comes back.",
+      "HpHint": "Maximum HP −{hp}.",
+      "DueWeek": "A week has gone by: roll it.",
+      "DueWeeks": "{n} weeks have gone by: roll them.",
+      "Ask": {
+        "Week": "A week has gone by for <b>{name}</b> and the engram (STAB {stab}). Roll what it cost them.",
+        "Weeks": "{n} weeks have gone by for <b>{name}</b> and the engram (STAB {stab}). Roll what the first cost them.",
+        "week": "The week ({dice}d6)",
+        "restful": "A restful week ({dice}d6)"
+      },
+      "Row": {
+        "10": "A second life. Add 2 points to their STATs, split as they like, none above 10.",
+        "9": "Word gets around that they lived. +2 Reputation with anyone who knew how close it was.",
+        "8": "The dread arrives, and with it a hunger to stay alive whatever it costs. From here the GM can call for 1d6 more Stability at a dramatic moment, which also takes two Actions.",
+        "7": "Their own past blurs: −2 to recall their memories, +2 to recall the engram's.",
+        "6": "Two of the engram's Skills come up to 4; one of their own Skills at 4 or more drops by 4.",
+        "5": "Maximum HP −5. A 6 on a dramatic moment's die hands the body to the engram for an hour, then leaves them Unconscious for 5 Rounds.",
+        "4": "+2 to Checks in what the engram was good at, fighting included if it fought better than they do.",
+        "3": "Maximum HP −5 more. Fear of dying takes hold; coughing fits, and spells with no strength in them.",
+        "2": "−4 more to their own memories, +4 to the engram's. One of its Skills comes up to 10; one of theirs at 4 or more drops by 10.",
+        "1": "A last clear look: the one thing they want most is plain to them (the player says what), and they'll go after it at any price, with the engram or against it. Add 4 points to their STATs, none above 10.",
+        "0": "Nothing left to hold them. For every hour they stay alive: Maximum HP −5 and Death Save +1, for good. Time to go out loud."
+      }
     },
     "Bio": {
       "Title": "Biomonitor",

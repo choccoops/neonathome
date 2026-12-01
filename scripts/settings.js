@@ -81,6 +81,15 @@ export const Settings = {
       default: true,
       onChange: changed
     });
+    reg("relicScale", {
+      name: "NEONHOME.Settings.RelicScale.Name",
+      hint: "NEONHOME.Settings.RelicScale.Hint",
+      scope: "world",
+      config: true,
+      type: String,
+      choices: { stab: "NEONHOME.Settings.RelicScale.stab", track: "NEONHOME.Settings.RelicScale.track" },
+      default: "stab"
+    });
     reg("catharsisAbsorbs", {
       name: "NEONHOME.Settings.CatharsisAbsorbs.Name",
       hint: "NEONHOME.Settings.CatharsisAbsorbs.Hint",
