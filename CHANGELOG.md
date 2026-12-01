@@ -7,7 +7,7 @@ The Role and Deep Diving revisions to the rulebook. With Neon Hub 1.38.0. Untest
 - **Drugs are cooked with the Maker rules.** The "Cook street drugs" panel, recipes, tiers, ingredients and lab
   tools are gone. A Medtech with 4 points in Pharmaceuticals fabricates, upgrades or invents a dose (street drug, poison or
   pharmaceutical) as a Maker project with INT + Science (Chemistry); a Tech does the same with Fabrication
-  Expertise. An upgraded Medbay adds Medical Tech and opens the work at any Rank. Old recipe items become plain gear
+  Expertise. An upgraded Medbay adds Medical Tech and opens the work at any Rank; it also adds a Ripperdoc's Surgery Skill to cyberware work and Medical Tech to cryo work. Old recipe items become plain gear
   that still stands for its drug when dropped into Fabricate.
 - **Immunosuppressant.** Synthesized at Medicine 6 (DV15, 500eb a dose). "Give an Immunosuppressant" restores 1d6
   Humanity for two weeks, one per person per two weeks, never with Immunoblockers; therapy on a dosed patient is +2.

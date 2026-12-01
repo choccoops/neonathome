@@ -195,9 +195,11 @@ function panel(actor, id, p, { roles, state }) {
       return L("NEONHOME.Downtime.MakerRoll", { stat: stat.toUpperCase(), skill, rank: CPR.abilityRank(actor, ability), expertise: L(`NEONHOME.Downtime.Expertise.${key}`) });
     }
     const m = MEDTECH_MAKER[d];
-    return m.rank
+    const bay = roomExpertise(actor, d);
+    const extra = bay ? ` + ${bay.source} ${bay.value}` : "";
+    return (m.rank
       ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: CPR.abilityRank(actor, m.ability), specialty: L(`NEONHOME.Medtech.Domain.${d}`) })
-      : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") });
+      : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") })) + extra;
   };
   switch (id) {
     case "hustle": {

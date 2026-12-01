@@ -2616,7 +2616,9 @@
       "HelpTip": "A crewmate's good roll in a related Skill: +1 on the halfway check (once; it doesn't stack).",
       "Room": {
         "chem": "Medical Tech (Medbay)",
-        "net": "Interface (Server Room)"
+        "net": "Interface (Server Room)",
+        "ripperdoc": "Surgery Skill in place of the points (Medbay)",
+        "cryo": "Medical Tech (Medbay)"
       },
       "NeedInterface": "{name} needs Interface Rank 5 to build decks, Hardware and Programs (or a Headquarters with an upgraded Server Room).",
       "OnlyDoses": "A Medtech's cooking is street drugs, poisons and pharmaceuticals only.",
