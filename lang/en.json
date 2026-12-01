@@ -1808,6 +1808,7 @@
       "NetActions": "{n} NET Actions a Turn",
       "Slots": "Slots used",
       "Extra": {
+        "chrome": "+{n} from installed chrome (a Memory Boost holds a Booster, a Cogito Lattice Hardware)",
         "suit": "+1 Hardware (Bodyweight Suit)",
         "exDisk": "+{n} Hardware (Ex-Disk)",
         "arm": "+{n} (cyberarm)",
