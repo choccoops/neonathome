@@ -246,6 +246,15 @@ export const Settings = {
     ]) {
       reg(key, { name, hint, scope: "world", config: true, type: String, default: "", filePicker: "audio" });
     }
+    // a RollTable (its uuid, id or name) rolled when a Data Cache holds no datashard of the GM's; blank: the module's own
+    reg("paydataTable", {
+      name: "NEONHOME.Settings.PaydataTable.Name",
+      hint: "NEONHOME.Settings.PaydataTable.Hint",
+      scope: "world",
+      config: true,
+      type: String,
+      default: ""
+    });
     reg("salvageEra", {
       name: "NEONHOME.Settings.SalvageEra.Name",
       hint: "NEONHOME.Settings.SalvageEra.Hint",

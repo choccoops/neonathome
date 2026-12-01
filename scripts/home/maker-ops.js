@@ -32,7 +32,7 @@ export function makerDomains(actor, kind = null) {
 
 /** What an upgraded Medbay adds to a Ripperdoc's and a Cryosystem Medtech's Maker work (Chapter 13). */
 export const MEDBAY_EXPERTISE = {
-  ripperdoc: { ability: "Surgery Skill", inPlaceOf: "Surgery" },
+  ripperdoc: { ability: "Surgery Skill" },
   cryo: { ability: "Medical Tech Skill" }
 };
 
@@ -42,15 +42,14 @@ export const MEDBAY_EXPERTISE = {
  * @returns {{value: number, source: string}|null}
  */
 export function roomExpertise(actor, domain) {
-  // The Medbay does the same for the other two Medtech Specialties: a Ripperdoc's whole Surgery Skill
-  // on cyberware (4 points: 8 added; `replaces` names the Specialty points it stands in for, so they
-  // aren't added as well), and the Medical Tech Skill on cryo gear.
+  // The Medbay does the same for the other two Medtech Specialties: a Ripperdoc's Surgery Skill on
+  // cyberware (4 points: 8 added; the plain roll has no Specialty points in it), and the Medical
+  // Tech Skill on cryo gear.
   const med = MEDBAY_EXPERTISE[domain];
   if (med) {
     if (!HQ.upgraded(actor, "medbay")) return null;
     const value = CPR.abilityRank(actor, med.ability);
-    if (!(value > 0) || (med.inPlaceOf && value <= CPR.abilityRank(actor, med.inPlaceOf))) return null;
-    return { value, source: L(`NEONHOME.Maker.Room.${domain}`), ...(med.inPlaceOf ? { replaces: med.inPlaceOf } : {}) };
+    return value > 0 ? { value, source: L(`NEONHOME.Maker.Room.${domain}`) } : null;
   }
   const m = RANK_MAKER[domain];
   if (!m || !HQ.upgraded(actor, m.room)) return null;

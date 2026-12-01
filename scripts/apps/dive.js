@@ -4,8 +4,11 @@ import { CPR } from "../cpr.js";
 import { Compat } from "../compat.js";
 import { formatMinutes } from "../home/downtime.js";
 import { DiveOps } from "../home/dive-ops.js";
+import { BoardOps } from "../home/board-ops.js";
+import { CacheOps } from "../home/cache-ops.js";
 import {
-  BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate
+  BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate,
+  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey
 } from "../data/netarch.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -49,14 +52,81 @@ function rigOption(r, selected) {
   const safe = r.rounds === null ? L("NEONHOME.Dive.Indefinite") : L("NEONHOME.Dive.SafeRounds", { n: r.rounds });
   return {
     key: r.id,
-    label: L("NEONHOME.Dive.RigLine", { name: r.name, range: r.range, safe, setup: formatMinutes(r.setup) }),
+    label: L("NEONHOME.Dive.RigLine", { name: r.name, range: r.range, safe, setup: formatMinutes(r.setup) }) + (RIGS[r.key]?.mobile ? ` · ${L("NEONHOME.Dive.RigMobileShort")}` : ""),
     group: L(`NEONHOME.Dive.RigSource.${r.source}`),
     selected: r.id === selected,
     tip: L(`NEONHOME.Dive.Special.${r.key}`)
   };
 }
 
-const KIND_ICON = { password: "fa-solid fa-lock", file: "fa-solid fa-file-code", node: "fa-solid fa-tower-broadcast", ice: "fa-solid fa-skull", empty: "fa-solid fa-square" };
+const KIND_ICON = { password: "fa-solid fa-lock", file: "fa-solid fa-file-code", node: "fa-solid fa-tower-broadcast", cache: "fa-solid fa-box-archive", ice: "fa-solid fa-skull", empty: "fa-solid fa-square" };
+const OFFER_ICON = { address: "fa-solid fa-location-dot", passkey: "fa-solid fa-key", rumor: "fa-solid fa-comment-dots", file: "fa-solid fa-sd-card" };
+
+/** The item at a uuid, if this client can read it now (a world item; a compendium's only once it's been loaded). */
+function itemAt(uuid) {
+  if (!uuid) return null;
+  try {
+    return fromUuidSync(uuid) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A Bulletin Board as its screen shows it: the theme, the message board (pinned first, then the
+ * newest; hidden posts only to the GM), who's here, and what's on offer. `actor`: the runner
+ * looking (null: the GM in the Architect).
+ */
+function boardView(arch, actor, gm) {
+  const b = arch.board;
+  const me = actor?.uuid ?? "";
+  const posts = b.posts.filter((p) => gm || !p.hidden).map((p, n) => ({ ...p, n, mine: !!me && p.actor === me }))
+    .sort((x, y) => Number(y.pinned) - Number(x.pinned) || y.n - x.n);
+  return {
+    uuid: arch.uuid,
+    name: arch.name,
+    theme: b.theme,
+    access: L(`NEONHOME.Dive.Board.Access.${b.access}`),
+    dv: FIND_DV[b.access],
+    band: L("NEONHOME.Dive.BandShort", { n: b.band }),
+    locked: !!b.passkey,
+    posts,
+    here: BoardOps.present(arch.uuid).map((a) => ({ id: a.id, name: BoardOps.handle(a), img: a.img, me: a.id === actor?.id })),
+    regulars: b.regulars.map((n) => ({ id: n.id, name: n.name, line: n.line })),
+    offers: b.offers.map((o) => {
+      const had = !!me && o.taken.some((t) => t.actor === me);
+      return {
+        id: o.id, kind: o.kind, icon: OFFER_ICON[o.kind], kindLabel: L(`NEONHOME.Dive.Board.Offer.${o.kind}`),
+        label: o.label || L(`NEONHOME.Dive.Board.Offer.${o.kind}`),
+        price: o.price ? `${o.price}eb` : L("NEONHOME.Dive.Board.Free"),
+        had,
+        // what a rumor says is theirs once they've taken it
+        text: had || gm ? o.text : "",
+        canTake: !!actor && !had,
+        takers: gm ? o.taken.map((t) => t.name).join(", ") : ""
+      };
+    })
+  };
+}
+
+/** A board's own fields and lists, as the Architect edits them. */
+function boardEdit(arch, items) {
+  const b = arch.board;
+  const archChoices = (cur) => [{ uuid: "", name: "—", selected: !cur }, ...items.filter((i) => i.uuid !== arch.uuid).map((i) => ({ uuid: i.uuid, name: i.name, selected: i.uuid === cur }))];
+  const offerRow = (o) => ({
+    id: o.id, label: o.label, text: o.text, price: o.price || "", passkey: o.passkey,
+    kinds: OFFER_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Board.Offer.${k}`), selected: k === o.kind })),
+    archs: archChoices(o.arch), shards: shardChoices(o.shard), taken: o.taken.map((t) => t.name).join(", ")
+  });
+  return {
+    theme: b.theme,
+    passkey: b.passkey,
+    accesses: FIND_KEYS.map((k) => ({ key: k, label: `${L(`NEONHOME.Dive.Board.Access.${k}`)} (DV${FIND_DV[k]})`, selected: k === b.access })),
+    bands: BANDS.map((n) => ({ value: n, label: L(`NEONHOME.Dive.Band.${n}`), selected: n === b.band })),
+    regulars: [...b.regulars, { id: "", name: "", line: "", iface: 4 }],
+    offers: [...b.offers.map(offerRow), offerRow({ id: "", kind: "rumor", label: "", text: "", price: 0, arch: "", passkey: "", shard: "", taken: [] })]
+  };
+}
 
 /** One floor as the map shows it: to the runner, only what they've seen or mapped; to the GM, everything. */
 function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
@@ -71,16 +141,25 @@ function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
   const knows = gm || !!st.controlled;
   // a File: its data shard, named once it's been Eye-Dee'd
   const file = f.kind === "file" && (gm || st.eyed) ? DiveOps.fileOf(f) : null;
-  const done = (f.kind === "password" && st.breached) || (f.kind === "file" && st.eyed) || (f.kind === "node" && st.controlled) || (f.kind === "ice" && (st.passed || (st.ice ?? []).length && st.ice.every((i) => i.derezzed)));
+  // a Data Cache: sealed, cracked, or emptied (by anyone: that's kept on the architecture)
+  const opened = f.kind === "cache" && (!!arch.opened?.[f.key] || !!st.taken);
+  const placed = f.kind === "cache" && gm ? itemAt(f.shard) : null;
+  const cache = f.kind === "cache" && seen ? {
+    dv: cacheDv(arch, f), opened, cracked: !!st.eyed, canTake: !!st.eyed && !opened,
+    what: gm || st.taken ? arch.opened?.[f.key]?.what ?? "" : "", by: gm ? arch.opened?.[f.key]?.by ?? "" : "",
+    placed: placed ? placed.name : ""
+  } : null;
+  const done = opened || (f.kind === "password" && st.breached) || (f.kind === "file" && st.eyed) || (f.kind === "node" && st.controlled) || (f.kind === "ice" && (st.passed || (st.ice ?? []).length && st.ice.every((i) => i.derezzed)));
   return {
     key: f.key,
     from: f.from ?? "",
     branch: f.branch.toUpperCase(),
     depth: f.depth,
     kind: seen || mapped ? f.kind : "unknown",
-    icon: seen || mapped ? KIND_ICON[f.kind] : "fa-solid fa-question",
+    icon: seen || mapped ? (opened && seen ? "fa-solid fa-box-open" : KIND_ICON[f.kind]) : "fa-solid fa-question",
     label: seen ? (f.label || L(`NEONHOME.Dive.Kind.${f.kind}`)) : mapped ? L(`NEONHOME.Dive.Kind.${f.kind}`) : L("NEONHOME.Dive.Unknown"),
-    dv: seen && f.dv !== null && f.kind !== "ice" ? f.dv : null,
+    dv: cache ? cache.dv : seen && f.dv !== null && f.kind !== "ice" ? f.dv : null,
+    cache,
     ice: seen && f.kind === "ice" ? ice : [],
     done,
     here: here === f.key,
@@ -130,12 +209,25 @@ export const Dive = {
     const dive = DiveOps.dive(actor);
     const rigs = DiveOps.rigs(actor);
     if (!rigs.some((r) => r.id === ui.rig)) ui.rig = (rigs.find((r) => r.key === "chromeSurfer") ?? rigs[0])?.id ?? null;
+    // where a runner can go: the architectures they can see, and the ones they hold an address for
+    const addresses = DiveOps.addresses(actor);
+    const archOf = Object.fromEntries(items.map((i) => [i.uuid, DiveOps.arch(i)]));
+    const tagOf = (uuid) => {
+      const a = archOf[uuid];
+      const tags = [a?.kind === "board" ? L("NEONHOME.Dive.Board.Tag") : "", addresses.some((x) => x.arch === uuid) ? L("NEONHOME.Dive.Address.tag") : a && DiveOps.needsAddress(a) ? L("NEONHOME.Dive.Address.private") : ""].filter(Boolean);
+      return tags.length ? ` (${tags.join(", ")})` : "";
+    };
     const base = {
       gm,
       mode: ui.mode,
       architect: ui.mode === "architect",
       actorName: actor.name,
-      archs: items.map((i) => ({ uuid: i.uuid, id: i.id, name: i.name, selected: ui.arch === i.uuid })),
+      archs: [
+        ...items.map((i) => ({ uuid: i.uuid, id: i.id, name: i.name, selected: ui.arch === i.uuid, board: archOf[i.uuid]?.kind === "board", tag: tagOf(i.uuid) })),
+        ...addresses.filter((x) => !archOf[x.arch]).map((x) => ({ uuid: x.arch, id: "", name: x.name || "?", selected: ui.arch === x.arch, board: false, tag: ` (${L("NEONHOME.Dive.Address.tag")})` }))
+      ],
+      addresses: addresses.map((x) => ({ arch: x.arch, name: x.name || archOf[x.arch]?.name || "?", from: x.from, passkey: x.passkey })),
+      canFind: items.some((i) => archOf[i.uuid]?.kind === "board"),
       rigs: rigs.map((r) => rigOption(r, ui.rig)),
       bands: [{ value: "", label: L("NEONHOME.Dive.Band.site"), selected: (ui.band ?? "") === "" }, ...BANDS.map((b) => ({ value: String(b), label: L(`NEONHOME.Dive.Band.${b}`), selected: String(ui.band) === String(b) }))],
       difficulties: DIFFICULTY_KEYS.map((k) => ({ key: k, label: `${L(`NEONHOME.Dive.Difficulty.${k}`)} (DV${DIFFICULTIES[k].dv})`, selected: (ui.difficulty ?? "standard") === k })),
@@ -169,11 +261,21 @@ export const Dive = {
               return L("NEONHOME.Dive.Fortress.Shape", { n: f.archs.length, floors: f.floors });
             })() : ""
           } : null,
-          belows: arch ? items.filter((i) => i.uuid !== arch.uuid).map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
-          map: arch ? mapOf(arch, null, true, runnersAt) : null,
+          isBoard: arch?.kind === "board",
+          board: arch?.kind === "board" ? boardView(arch, null, true) : null,
+          boardEdit: arch?.kind === "board" ? boardEdit(arch, items) : null,
+          isPrivate: !!arch?.private,
+          // who holds its address, to give or take back
+          knowers: arch ? game.actors.filter((x) => x.type === "character" && x.hasPlayerOwner !== false).map((x) => ({ id: x.id, name: x.name, has: DiveOps.addresses(x).some((k) => k.arch === arch.uuid) })) : [],
+          // the Data Caches emptied so far
+          opened: arch ? Object.entries(arch.opened).map(([key, o]) => ({ key, floor: `${floorOf(arch, key)?.depth ?? "?"}${(floorOf(arch, key)?.branch ?? "").toUpperCase()}`, by: o.by, what: o.what })) : [],
+          belows: arch ? items.filter((i) => i.uuid !== arch.uuid && archOf[i.uuid]?.kind !== "board").map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
+          map: arch && arch.kind !== "board" ? mapOf(arch, null, true, runnersAt) : null,
           rows: arch ? arch.floors.map((f) => ({
             key: f.key, branch: f.branch.toUpperCase(), depth: f.depth, dv: f.dv ?? "", ice: f.ice.join(", "), label: f.label, note: f.note,
-            isFile: f.kind === "file", shards: shardChoices(f.shard), access: f.access,
+            // a File's data shard; a Data Cache's, in place of the Paydata roll (and its DV, blank: the architecture's)
+            isFile: f.kind === "file" || f.kind === "cache", isCache: f.kind === "cache", dvHint: f.kind === "cache" ? DIFFICULTIES[arch.difficulty].dv : "",
+            shards: shardChoices(f.shard), access: f.access,
             kinds: FLOOR_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Kind.${k}`), selected: k === f.kind }))
           })) : [],
           iceList: ICE_IDS.join(", "),
@@ -211,12 +313,18 @@ export const Dive = {
     const deeper = await DiveOps.deeper(actor);
     const downs = below(arch, dive.at).map((f) => ({ key: f.key, label: dive.seen.includes(f.key) || dive.mapped.includes(f.key) ? `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()} · ${L(`NEONHOME.Dive.Kind.${f.kind}`)}` : `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()}` }));
     const blocked = here ? DiveOps.blocks(dive, here) : false;
+    const onBoard = arch.kind === "board";
+    const boardTargets = onBoard ? (await BoardOps.targets(actor)).map((t) => ({ ...t, selected: ui.boardTarget === t.value })) : [];
     return {
       dive: {
         ...base,
         out: false,
+        // a Bulletin Board: its own screen in place of the floors
+        onBoard,
+        board: onBoard ? boardView(arch, actor, gm) : null,
+        boardTargets,
         name: arch.name,
-        difficulty: L(`NEONHOME.Dive.Difficulty.${arch.difficulty}`),
+        difficulty: arch.kind === "board" ? L("NEONHOME.Dive.Board.Tag") : L(`NEONHOME.Dive.Difficulty.${arch.difficulty}`),
         iface: DiveOps.iface(actor, dive),
         ifaceFull: rank,
         pips: Array.from({ length: Math.max(dive.turn.total, dive.turn.used) }, (_, i) => ({ used: i < dive.turn.used })),
@@ -225,7 +333,7 @@ export const Dive = {
         stealthLabel: L(`NEONHOME.Dive.Stealth.${dive.stealth}`),
         rig: dive.rig.kind ? dive.rig.name : L("NEONHOME.Dive.NoRigShort"),
         rigSpecial: dive.rig.kind ? L(`NEONHOME.Dive.Special.${dive.rig.kind}`) : "",
-        rigStats: dive.rig.kind ? L("NEONHOME.Dive.RigStats", { range: dive.rig.range, slots: special.slots ?? 0, decks: special.decks ?? 1 }) : "",
+        rigStats: dive.rig.kind ? L("NEONHOME.Dive.RigStats", { range: dive.rig.range, slots: special.slots ?? 0, decks: special.decks ?? 1 }) + (special.mobile ? ` · ${L("NEONHOME.Dive.RigMobile")}` : "") : "",
         // Dive Time: the Round, the Rounds of safe time and of downtime left, and the last of each
         round: dive.round,
         safe: special.noBurnout || clock.safe === null ? L("NEONHOME.Dive.Indefinite") : clock.burning ? L("NEONHOME.Dive.BurningOut") : clock.lastSafe ? L("NEONHOME.Dive.LastSafeShort") : L("NEONHOME.Dive.SafeLeft", { n: clock.safe }),
@@ -266,7 +374,7 @@ export const Dive = {
         canUp: !!here,
         can: {
           breach: here?.kind === "password" && !st.breached,
-          eyedee: here?.kind === "file" && !st.eyed,
+          eyedee: (here?.kind === "file" && !st.eyed) || (here?.kind === "cache" && !st.eyed && !hereView?.cache?.opened),
           control: here?.kind === "node" && !st.controlled,
           operate: here?.kind === "node" && !!st.controlled,
           slide: here?.kind === "ice" && (st.ice ?? []).some((i) => i.active && !i.derezzed) && !dive.turn.slid,
@@ -342,6 +450,9 @@ export const Dive = {
     },
     diveAttack(event, target) {
       const id = target.closest("[data-program]")?.dataset.program;
+      // on a Bulletin Board: at whoever's picked there
+      const foe = target.closest(".nah-dive")?.querySelector("[name=boardTarget]");
+      if (foe) return this.act(() => BoardOps.attack(this.actor, foe.value, { program: id, event }));
       const tgt = target.closest(".nah-dive")?.querySelector("[name=diveTarget]")?.value ?? "0";
       return this.act(() => DiveOps.attack(this.actor, id, tgt === "demon" ? "demon" : Number(tgt), { event }));
     },
@@ -385,9 +496,9 @@ export const Dive = {
       return this.act(async () => {
         const item = await fromUuid(ui.arch);
         const arch = DiveOps.arch(item);
-        if (!item || !arch) return;
+        if (!item || !arch || arch.kind === "board") return;
         const fresh = generate({ difficulty: arch.difficulty, name: arch.name, demon: arch.demon?.type ?? "" });
-        await DiveOps.save(item, fresh);
+        await DiveOps.save(item, { ...fresh, private: arch.private, below: arch.below });
       });
     },
     diveSave(event, target) {
@@ -403,14 +514,105 @@ export const Dive = {
           const val = (n) => row.querySelector(`[name=${n}]`)?.value ?? "";
           const ice = val("ice").split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => BLACK_ICE[x]);
           const kind = val("kind") || f.kind;
-          return { ...f, kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note"), shard: kind === "file" ? (row.querySelector("[name=shard]") ? val("shard") : f.shard) : "", access: row.querySelector("[name=access]") ? !!row.querySelector("[name=access]").checked : f.access };
+          return { ...f, kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note"), shard: kind === "file" || kind === "cache" ? (row.querySelector("[name=shard]") ? val("shard") : f.shard) : "", access: row.querySelector("[name=access]") ? !!row.querySelector("[name=access]").checked : f.access };
         });
         // a Data Fortress: the architectures chained under this one
         const pick = root.querySelector("[name=archBelow]");
         const belowNow = pick ? [...pick.selectedOptions].map((o) => o.value).filter(Boolean) : arch.below;
-        await DiveOps.save(item, { ...arch, floors, below: belowNow });
+        const priv = root.querySelector("[name=archPrivate]");
+        await DiveOps.save(item, { ...arch, floors, below: belowNow, private: priv ? !!priv.checked : arch.private });
         ui.flash = "saved";
       });
+    },
+    // a Bulletin Board, or a Data Cache adrift (an architecture of one floor), to fill in
+    diveNewBoard(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const name = target.closest(".nah-dive")?.querySelector("[name=archName]")?.value || L("NEONHOME.Dive.Board.NewName");
+      return this.act(async () => {
+        const item = await DiveOps.create({ name }, BoardOps.blank(name));
+        if (item) ui.arch = item.uuid;
+      });
+    },
+    diveNewCache(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const root = target.closest(".nah-dive");
+      const name = root?.querySelector("[name=archName]")?.value || L("NEONHOME.Dive.Cache.NewName");
+      const difficulty = root?.querySelector("[name=archDifficulty]")?.value ?? "standard";
+      return this.act(async () => {
+        const item = await DiveOps.create({ name }, { name, difficulty, floors: [{ key: floorKey("a", 1), branch: "a", depth: 1, from: null, kind: "cache", dv: null, ice: [] }] });
+        if (item) ui.arch = item.uuid;
+      });
+    },
+    // the GM: a board's own fields, its regulars and what's on offer (a row with no name is dropped)
+    diveBoardSave(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const root = target.closest(".nah-dive");
+      return this.act(async () => {
+        const item = await fromUuid(ui.arch);
+        const arch = DiveOps.arch(item);
+        if (!item || arch?.kind !== "board") return;
+        const val = (el, n) => el?.querySelector(`[name=${n}]`)?.value ?? "";
+        const gone = (row) => !!row.querySelector("[name=remove]")?.checked;
+        const regulars = [...root.querySelectorAll("[data-regular-row]")].filter((row) => !gone(row) && val(row, "name").trim())
+          .map((row) => ({ id: row.dataset.regularRow || foundry.utils.randomID(8), name: val(row, "name"), line: val(row, "line"), iface: Number(val(row, "iface")) || 0 }));
+        const offers = [...root.querySelectorAll("[data-offer-row]")].filter((row) => !gone(row) && (val(row, "label").trim() || val(row, "text").trim() || val(row, "arch") || val(row, "shard")))
+          .map((row) => ({
+            id: row.dataset.offerRow || foundry.utils.randomID(8), kind: val(row, "kind"), label: val(row, "label"), text: val(row, "text"), price: Number(val(row, "price")) || 0,
+            arch: val(row, "arch"), passkey: val(row, "passkey"), shard: val(row, "shard"),
+            // who has taken it stays with it
+            taken: arch.board.offers.find((o) => o.id === row.dataset.offerRow)?.taken ?? []
+          }));
+        const board = { ...arch.board, theme: val(root, "boardTheme"), access: val(root, "boardAccess"), band: Number(val(root, "boardBand")) || 0, passkey: val(root, "boardPasskey"), regulars, offers };
+        await DiveOps.save(item, { ...arch, board });
+        ui.flash = "saved";
+      });
+    },
+    // a post: a runner's on the board they're on, the GM's (in the Architect) as the board itself
+    diveBoardPost(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const root = target.closest(".nah-dive");
+      const text = root?.querySelector("[name=boardPost]")?.value ?? "";
+      const by = root?.querySelector("[name=boardPostBy]")?.value ?? "";
+      return this.act(async () => {
+        if (ui.mode === "architect") await BoardOps.gmPost(await fromUuid(ui.arch), text, by);
+        else await BoardOps.post(this.actor, text);
+      });
+    },
+    diveBoardMod(event, target) {
+      const board = target.closest("[data-board]")?.dataset.board;
+      const post = target.closest("[data-post]")?.dataset.post;
+      return this.act(async () => BoardOps.moderate(await fromUuid(board), post, target.dataset.what));
+    },
+    diveBoardTake(event, target) {
+      return this.act(() => BoardOps.take(this.actor, target.closest("[data-offer]")?.dataset.offer));
+    },
+    diveBoardZap(event, target) {
+      const tgt = target.closest(".nah-dive")?.querySelector("[name=boardTarget]")?.value;
+      return this.act(() => BoardOps.attack(this.actor, tgt, { event }));
+    },
+    // what a cracked Data Cache holds (if it couldn't be made when it was cracked)
+    diveCacheOpen() {
+      return this.act(() => CacheOps.open(this.actor));
+    },
+    diveCacheReset() {
+      const ui = (this.uiState.dive ??= {});
+      return this.act(async () => DiveOps.resetCaches(await fromUuid(ui.arch)));
+    },
+    // the GM: give a character this architecture's address, or take it back
+    diveAddress(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const who = game.actors.get(target.dataset.actor);
+      return this.act(async () => {
+        if (!game.user.isGM || !who) return;
+        if (target.dataset.on === "1") await DiveOps.addAddress(who, ui.arch, { from: L("NEONHOME.Dive.Address.fromGM") });
+        else await DiveOps.removeAddress(who, ui.arch);
+      });
+    },
+    // looking for a Bulletin Board on the open NET with no address: Pathfinder
+    diveFind(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const arch = target.closest(".nah-dive")?.querySelector("[name=diveArch]")?.value ?? ui.arch;
+      return this.act(() => DiveOps.find(this.actor, arch, { event }));
     },
     // take the file on this floor (its data shard) into the runner's gear
     diveDownload() {
@@ -454,9 +656,28 @@ export const Dive = {
   onRender(app, root) {
     const ui = (app.uiState.dive ??= {});
     // remember the picks between redraws
-    for (const [name, key] of [["diveTarget", "target"], ["diveRig", "rig"], ["diveArch", "arch"], ["diveBand", "band"]]) {
+    for (const [name, key] of [["diveTarget", "target"], ["diveRig", "rig"], ["diveArch", "arch"], ["diveBand", "band"], ["boardTarget", "boardTarget"]]) {
       const el = root.querySelector(`[name=${name}]`);
       el?.addEventListener("change", () => (ui[key] = el.value));
+    }
+    // the Architect: an item dropped on a File's or a Data Cache's row, or on an offer, is the datashard it holds
+    for (const row of root.querySelectorAll("[data-floor-row], [data-offer-row]")) {
+      const pick = row.querySelector("select[name=shard]");
+      if (!pick) continue;
+      row.addEventListener("dragover", (ev) => ev.preventDefault());
+      row.addEventListener("drop", (ev) => {
+        let data = null;
+        try {
+          data = JSON.parse(ev.dataTransfer?.getData("text/plain") ?? "null");
+        } catch {
+          data = null;
+        }
+        if (data?.type !== "Item" || !data.uuid) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (![...pick.options].some((o) => o.value === data.uuid)) pick.add(new Option(fromUuidSync(data.uuid)?.name ?? data.uuid, data.uuid));
+        pick.value = data.uuid;
+      });
     }
     // the links between floors: down the branch, and out to each branch from the floor it hangs from
     const grid = root.querySelector(".nah-dive-map");

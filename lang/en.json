@@ -155,6 +155,10 @@
         "none": "None (use the macros)",
         "home": "Home only",
         "all": "Home, Biomonitor, Perks and Spend IP"
+      },
+      "PaydataTable": {
+        "Name": "Paydata table",
+        "Hint": "The RollTable rolled when a runner cracks a Data Cache the GM put no datashard in: its uuid, id or name. Blank: the module's own Paydata table (a copy of it imported into the world and edited is rolled first). On a table of your own, a result's bold text (or its first sentence) names the paydata and a figure in eb is its worth."
       }
     },
     "State": {
@@ -1987,7 +1991,8 @@
         "file": "File",
         "node": "Control Node",
         "ice": "Black ICE",
-        "empty": "Empty"
+        "empty": "Empty",
+        "cache": "Data Cache"
       },
       "NoRigShort": "No rig",
       "RigLabel": "Dive rig",
@@ -2097,7 +2102,10 @@
         "inscribe": "A portal is cut on a floor with an access point, or on the bottom floor.",
         "portal": "There's no one else's portal here to read.",
         "track": "Pick a runner who's online: in this architecture, or anywhere from a Netrunning Chair.",
-        "deckSwitch": "Switching decks is a Meat Action, and under the only one is Jack Out (a Messiah Black makes it a NET Action)."
+        "deckSwitch": "Switching decks is a Meat Action, and under the only one is Jack Out (a Messiah Black makes it a NET Action).",
+        "cache": "There's no sealed Data Cache here.",
+        "cracked": "Crack the Data Cache with Eye-Dee first.",
+        "cacheFull": "This Data Cache has already been emptied."
       },
       "Meet": {
         "unseen": "<b>{name}</b> stays hidden from <b>{ice}</b> ({me} vs {them}).",
@@ -2159,6 +2167,10 @@
           "ok": "<b>{name}</b> has <b>{target}</b>'s deck: its position for a week, wherever it goes. They don't know.",
           "kept": "<b>{name}</b> has <b>{target}</b>'s deck, and the Lounger stores it: it won't lapse. They don't know.",
           "fail": "<b>{name}</b> loses <b>{target}</b>'s trail: no trying them again for 24 hours."
+        },
+        "cache": {
+          "ok": "<b>{name}</b> cracks <b>{cache}</b> (DV{dv}).",
+          "fail": "<b>{name}</b> can't crack <b>{cache}</b> (DV{dv}): it stays sealed."
         }
       },
       "IceAttack": {
@@ -2227,6 +2239,8 @@
       },
       "RigLine": "{name} · Range {range} · {safe} · {setup} to set up",
       "RigStats": "Range {range} · {slots} Hardware slot(s) · {decks} deck(s)",
+      "RigMobile": "Mobile: the dive needn't be stationary",
+      "RigMobileShort": "mobile",
       "SafeRounds": "{n} Rounds safe",
       "SafeLeft": "{n} Rounds",
       "LastSafeShort": "Last safe Round",
@@ -2322,7 +2336,7 @@
         "iceBath": "A tub of ice and coolant. On site or band 0 only. 50eb of ice a dive.",
         "ntechBasic": "The bare minimum for getting out of your own district.",
         "chromeSurfer": "No trick: a solid chair.",
-        "turboMagnum": "A powered chair you can ride while under (MOVE 4, someone else steering). 30 minutes on a battery when it isn't plugged in.",
+        "turboMagnum": "Also a Mercurius Cyberchair: a dive from it doesn't have to stay put. Riding it your base MOVE is 5 with all normal movement (a free hand or a neural link to drive it); a Critical Injury that lowers MOVE hits the chair instead, and EMP can't switch it off. Unplugged, 30 minutes on a 20eb battery.",
         "bountyHunter": "+1 to Track, and a Track you make is stored: it doesn't lapse after a week.",
         "safetySeat": "Holds a dose of Speedheal: with a Biomonitor, it goes in when your HP falls to half or less (the dose is one you carry).",
         "sysAdmin": "Your first NET Action each Round spent activating Black ICE activates a second too. Each can be placed on any floor of a system you control (the GM places them).",
@@ -2344,6 +2358,165 @@
         "speedheal": "The {rig} injects Speedheal: {n} HP back.",
         "speedhealMortal": "The {rig} injects Speedheal, but it does nothing for the Mortally Wounded.",
         "soulEaterGain": "The {rig} feeds: +1 NET Action this Turn."
+      },
+      "Cache": {
+        "New": "New Data Cache",
+        "NewName": "Data Cache, adrift",
+        "Here": "Data Cache",
+        "Sealed": "Sealed",
+        "Cracked": "Cracked",
+        "Opened": "Emptied",
+        "SealedHint": "Sealed. Eye-Dee it (DV{dv}) to see what it holds.",
+        "Take": "Take what's inside",
+        "Empty": "Emptied: nothing left in it.",
+        "DvHint": "Blank: the architecture's difficulty (DV{dv}).",
+        "Hint": "A Data Cache is cracked with Eye-Dee against its DV (blank: the architecture's difficulty). It gives up the datashard picked or dropped on its row; with none, the Paydata table is rolled and a datashard is made of the result. Once emptied it stays empty for every runner, until it's reset.",
+        "OpenedList": "Emptied",
+        "Reset": "Fill them again",
+        "placed": "<b>{name}</b> empties <b>{cache}</b>: <b>{shard}</b>.",
+        "rolled": "<b>{name}</b> empties <b>{cache}</b> (Paydata: {roll}): <b>{shard}</b>, worth {worth}. It's on a datashard in their gear."
+      },
+      "Paydata": {
+        "TableName": "Paydata (Data Caches)",
+        "TableNote": "What an unlabelled Data Cache turns out to hold, after the Paydata table of Cyberpunk: The Unification Era (Chapter 10), in Neon At Home's own words. Import this table and edit it to use your own: Neon At Home rolls from your copy, or from the table named in its Paydata table setting. A result's bold text names the paydata, and a figure in eb is its worth.",
+        "WorthRow": "Worth about {eb}eb.",
+        "WorthUnknownRow": "Nobody can say what it's worth.",
+        "flavor": "Paydata: {name}",
+        "unknown": "Unlabelled data",
+        "blueprints": {
+          "name": "Exclusive blueprints",
+          "what": "Design files and teardown notes for something not on the market yet. A Tech, or a rival maker, would pay well for a look."
+        },
+        "manifest": {
+          "name": "Manifest",
+          "what": "A month of what went in and out of some site, crew or hauler. Tedious reading, unless a Fixer knows which line counts."
+        },
+        "bank": {
+          "name": "Bank records",
+          "what": "A ledger of payments whose owner never wanted them read by anyone else."
+        },
+        "database": {
+          "name": "Database",
+          "what": "Rows of people: names, numbers, customer lists. Most of it is noise; one contact in it is worth the dive."
+        },
+        "greyOps": {
+          "name": "Grey ops",
+          "what": "The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding."
+        },
+        "redacted": {
+          "name": "[REDACTED]",
+          "what": "Something nobody outside a very small room was supposed to lay eyes on. Move it on quickly, or bury it."
+        }
+      },
+      "Shard": {
+        "Name": "Datashard: {name}",
+        "Worth": "Worth",
+        "WorthEb": "about {eb}eb",
+        "WorthUnknown": "unknown",
+        "Source": "From",
+        "Date": "Pulled",
+        "From": "{arch}, floor {floor} ({cache})"
+      },
+      "Address": {
+        "tag": "address known",
+        "private": "private address",
+        "known": "Addresses you know",
+        "withKey": "With its passkey",
+        "need": "{arch} keeps a private address: from afar you need it (bought, stolen, or found), or a portal's passkey.",
+        "cantFind": "Only a Bulletin Board can be looked for on the open NET; a private architecture's address comes from someone who has it.",
+        "found": "found on the open NET",
+        "fromGM": "given",
+        "findDo": "Look for it (Pathfinder)",
+        "findHint": "Looking for a Bulletin Board on the open NET with no address: Pathfinder against how well known it is (public 3, well known 6, obscure 9, hidden 12). It takes every NET Action of the Turn.",
+        "find": {
+          "ok": "<b>{name}</b> finds <b>{arch}</b> on the open NET: its address is theirs.",
+          "fail": "<b>{name}</b> wanders the open NET and doesn't find <b>{arch}</b>."
+        },
+        "privateLabel": "Private address: a runner needs it (or a portal's passkey) to dive this from afar",
+        "knowers": "Who has its address:",
+        "toggle": "Give this character its address, or take it back"
+      },
+      "Board": {
+        "Tag": "Bulletin Board",
+        "New": "New Bulletin Board",
+        "NewName": "Bulletin Board",
+        "NewHint": "A Bulletin Board is a place for runners with no floors: a message board, who's around, and what's on offer. A Data Cache adrift is an architecture of one floor.",
+        "NotOn": "That takes being jacked into the Bulletin Board.",
+        "NoText": "Write something to post.",
+        "NeedKey": "{board} wants its passkey at the door.",
+        "Locked": "passkey at the door",
+        "Sysop": "Sysop",
+        "Messages": "Message board",
+        "Post": "Post",
+        "PostHint": "Say something to the board…",
+        "NoPosts": "Nothing posted yet.",
+        "Pin": "Pin or unpin",
+        "Hide": "Hide from the runners, or show again",
+        "Delete": "Delete",
+        "Pinned": "Pinned",
+        "Hidden": "Hidden from the runners",
+        "Here": "Who's here",
+        "Nobody": "Nobody's around.",
+        "Offers": "On offer",
+        "NoOffers": "Nothing on offer.",
+        "Take": "Take",
+        "Free": "free",
+        "HadShort": "yours",
+        "TakenBy": "taken by {names}",
+        "Had": "You already have {what}.",
+        "CantPay": "{name} doesn't have {eb}.",
+        "Stale": "{what} doesn't lead anywhere any more.",
+        "FromBoard": "the {board} board",
+        "Ledger": "{what} ({board})",
+        "Offer": {
+          "address": "Address",
+          "passkey": "Passkey",
+          "rumor": "Rumor",
+          "file": "File"
+        },
+        "Got": {
+          "address": "The address of <b>{arch}</b> is yours: you can dive it from afar.",
+          "passkey": "The passkey for <b>{arch}</b>: <b>{passkey}</b>. It's kept with its address.",
+          "rumor": "What you hear: {text}",
+          "file": "<b>{file}</b> is in your gear."
+        },
+        "Took": {
+          "free": "<b>{name}</b> takes <b>{what}</b> from {board}.",
+          "paid": "<b>{name}</b> pays {eb} for <b>{what}</b> on {board}."
+        },
+        "Access": {
+          "public": "Public",
+          "wellKnown": "Well known",
+          "obscure": "Obscure",
+          "hidden": "Hidden"
+        },
+        "Edit": "The board",
+        "EditHint": "A regular or an offer with nothing written in it is dropped; tick the bin to remove one. An address or a passkey points at an architecture; a passkey offer hands over the key typed here (a portal's, or another board's door). A file gives the datashard picked or dropped on its row, or one made of its text. Who has taken an offer is kept with it.",
+        "Save": "Save the board",
+        "Theme": "Theme",
+        "ThemeHint": "What it looks like, what it's for",
+        "AccessLabel": "How well known",
+        "Passkey": "Passkey",
+        "Regular": "Regular",
+        "Line": "What they're like",
+        "AddRegular": "Add a regular",
+        "Remove": "Remove",
+        "OfferKind": "Kind",
+        "OfferText": "What it says",
+        "AddOffer": "Add an offer",
+        "Fight": {
+          "Title": "Nothing stops a fight",
+          "Hint": "Zap, or a Rezzed Attacker's button below, at whoever's picked: a NET Action, your roll against their Interface + 1d10. A hit puts its damage up to roll; the GM applies it.",
+          "hit": "<b>{name}</b> hits <b>{target}</b> with {what}.",
+          "miss": "<b>{name}</b> goes for <b>{target}</b> with {what} and misses.",
+          "RollDamage": "Roll damage ({formula})",
+          "NotYours": "The attacker rolls that.",
+          "Damage": "<b>{name}</b>'s {what} on <b>{target}</b>: <b>{n}</b> damage.",
+          "Apply": "Apply {n} to {target}",
+          "Applied": "<b>{target}</b> takes <b>{n}</b> straight to HP ({hp} left).",
+          "AppliedArmor": "<b>{target}</b>'s Armor takes 4 off: <b>{n}</b> straight to HP ({hp} left).",
+          "AppliedNpc": "<b>{target}</b> takes <b>{n}</b>."
+        }
       }
     },
     "Medtech": {
@@ -2357,8 +2530,8 @@
         "chem": "Medtech (cooking)",
         "net": "Netrunner (building)"
       },
-      "MakerRoll": "TECH + {skill} + {specialty} {rank} + 1d10",
-      "MakerRollMT": "TECH + Medical Tech {rank} + 1d10",
+      "MakerRoll": "TECH + {skill}{extra} + 1d10",
+      "MakerRollMT": "TECH + Medical Tech {rank}{extra} + 1d10",
       "NeedPoints": "{name} needs 4 points in a Specialty for its Maker work: Pharmaceuticals to cook drugs (or a Headquarters with an upgraded Medbay), Ripperdoc or Cryosystem for theirs.",
       "NeedRipperdoc": "{name} needs 4 points in Ripperdoc (Surgery) to blueprint cyberware.",
       "OnlyCyberware": "A Ripperdoc's Maker work is implantable cyberware only.",

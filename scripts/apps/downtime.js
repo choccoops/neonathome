@@ -194,12 +194,13 @@ function panel(actor, id, p, { roles, state }) {
       const [ability, key] = EXPERTISE[kind];
       return L("NEONHOME.Downtime.MakerRoll", { stat: stat.toUpperCase(), skill, rank: CPR.abilityRank(actor, ability), expertise: L(`NEONHOME.Downtime.Expertise.${key}`) });
     }
+    // a Medtech's Specialty: the skill alone (Ripperdoc: TECH + Cybertech), plus what an upgraded Medbay adds
     const m = MEDTECH_MAKER[d];
     const bay = roomExpertise(actor, d);
-    const extra = bay && !bay.replaces ? ` + ${bay.source} ${bay.value}` : "";
-    return (m.rank
-      ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: bay?.replaces ? bay.value : CPR.abilityRank(actor, m.ability), specialty: bay?.replaces ? bay.source : L(`NEONHOME.Medtech.Domain.${d}`) })
-      : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") })) + extra;
+    const extra = bay ? ` + ${bay.source} ${bay.value}` : "";
+    return m.skill === "Medical Tech"
+      ? L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill"), extra })
+      : L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, extra });
   };
   switch (id) {
     case "hustle": {

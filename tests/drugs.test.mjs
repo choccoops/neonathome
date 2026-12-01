@@ -167,7 +167,7 @@ test("worlds from the old rules: a drug invention under way ends as a blueprint,
   assert.equal(doc.items.find((i) => i.getFlag(M, "recipe")), undefined);
 });
 
-test("Ripperdoc 4+: cyberware from a blueprint of a real piece, TECH + Cybertech + Ripperdoc points", async () => {
+test("Ripperdoc 4+: cyberware from a blueprint of a real piece, TECH + Cybertech and nothing else", async () => {
   const mats = materialsItemData("premium", M);
   const doc = character("Ripper", [medtech({ Surgery: 4 })], [
     { _id: "eye", name: "Cybereye", type: "cyberware", system: { price: { market: 500 } } },
@@ -184,7 +184,8 @@ test("Ripperdoc 4+: cyberware from a blueprint of a real piece, TECH + Cybertech
   const res = await ProjectOps.start(doc, "fabricate", { item: bp.uuid }, { minutes: "all" });
   assert.equal(ProjectOps.get(doc, res.id), null, "finished");
   assert.equal(rolled[0].skill, "Cybertech");
-  assert.deepEqual(rolled[0].mods, [4], "the Ripperdoc points as the Specialty Rank");
+  assert.deepEqual(rolled[0].mods, [], "no Specialty points on the plain roll");
+  assert.equal(drugs.MEDTECH_MAKER.ripperdoc.rank, undefined);
   assert.equal(doc.items.filter((i) => i.name === "Cybereye").length, 2, "a second Cybereye");
   // a Tech can't blueprint that way
   await assert.rejects(MakerOps.blueprintPiece(character("Fixit", [["Tech", 4, []]], [{ _id: "eye", name: "Cybereye", type: "cyberware", system: {} }]), "eye"), /Ripperdoc/);
@@ -228,10 +229,50 @@ test("an upgraded Medbay: Surgery Skill for a Ripperdoc's cyberware, Medical Tec
   const doc = character("Mags", [["Medtech", 6, [{ name: "Surgery", rank: 4 }, { name: "Surgery Skill", rank: 8 }, { name: "Medical Tech Skill", rank: 3 }]]]);
   assert.equal(roomExpertise(doc, "ripperdoc"), null, "no Headquarters");
   await withHQ({ status: "active", crew: [doc.uuid], improvements: { medbay: room(true, 1), serverRoom: room(false) } }, () => {
-    assert.deepEqual([roomExpertise(doc, "ripperdoc").value, roomExpertise(doc, "ripperdoc").replaces], [8, "Surgery"], "the whole Surgery Skill, standing in for the 4 points");
+    assert.deepEqual(roomExpertise(doc, "ripperdoc"), { value: 8, source: "Surgery Skill (Medbay)" }, "the Surgery Skill, plainly added");
     assert.equal(roomExpertise(doc, "cryo").value, 3);
   });
   await withHQ({ status: "active", crew: [doc.uuid], improvements: { medbay: room(true, 0), serverRoom: room(false) } }, () => {
     assert.equal(roomExpertise(doc, "cryo"), null, "the Medbay isn't upgraded");
   });
+});
+
+test("a Ripperdoc's roll: TECH + Cybertech + 1d10; the Surgery Skill only from an upgraded Medbay", async () => {
+  const mk = () => character("Stitch", [["Medtech", 6, [{ name: "Surgery", rank: 4 }, { name: "Surgery Skill", rank: 8 }]]], [
+    { _id: "eye", name: "Cybereye", type: "cyberware", system: { price: { market: 500 } } },
+    mats("premium", 4)
+  ]);
+  const fact = async (doc) => {
+    const app = { uiState: { downtime: { action: "invent", params: { invent: { domain: "ripperdoc" } } } } };
+    const ctx = await DowntimeTab.prepare(app, doc);
+    render("downtime.hbs", ctx);
+    return ctx.dt.selected.facts.map((f) => f.value).find((v) => /Cybertech/.test(String(v)));
+  };
+  const plain = mk();
+  assert.equal(await fact(plain), "TECH + Cybertech + 1d10");
+  const bp = await MakerOps.blueprintPiece(plain, "eye");
+  rolled.length = 0;
+  rolls(30);
+  await ProjectOps.start(plain, "fabricate", { item: bp.uuid }, { minutes: "all" });
+  assert.deepEqual([rolled[0].skill, rolled[0].mods], ["Cybertech", []]);
+  // in a Headquarters with an upgraded Medbay: + the Surgery Skill (4 points: 8)
+  const housed = mk();
+  await withHQ({ status: "active", crew: [housed.uuid], improvements: { medbay: room(true, 1) } }, async () => {
+    assert.equal(await fact(housed), "TECH + Cybertech + Surgery Skill (Medbay) 8 + 1d10");
+    const bp2 = await MakerOps.blueprintPiece(housed, "eye");
+    rolled.length = 0;
+    await ProjectOps.start(housed, "fabricate", { item: bp2.uuid }, { minutes: "all" });
+    assert.deepEqual(rolled[0].mods, [8]);
+  });
+  // a project begun under the old rule (it stored the Specialty as its ability) adds no points either
+  const old = mk();
+  const bp3 = await MakerOps.blueprintPiece(old, "eye");
+  rolls(null);
+  const res = await ProjectOps.start(old, "fabricate", { item: bp3.uuid }, { minutes: "check" });
+  const p = ProjectOps.get(old, res.id);
+  await ProjectOps._put(old, { ...p, ability: "Surgery" });
+  rolled.length = 0;
+  rolls(30);
+  await ProjectOps.roll(old, res.id);
+  assert.deepEqual(rolled[0].mods, []);
 });
