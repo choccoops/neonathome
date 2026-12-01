@@ -40,6 +40,7 @@ import { isVasVehicle } from "./data/vehicles.js";
 import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
+import { RelicOps } from "./home/relic-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -136,6 +137,18 @@ Hooks.once("init", () => {
     bays: (actor) => HomeStore.bay(actor),
     /** Biomonitor: the character's Empathy tier, Syndromes, Catharsis and Inspiration. */
     psyche: (actor) => psycheState(HomeStore.psyche(actor), CPR.humanity(actor).value),
+    /**
+     * A Relic Biochip (2.0): relic.state(actor) is null without the chip installed, else { awake, stab, points, scale, emp, at }.
+     * relic.wake(actor, { emp }): the engram wakes (STAB 10); relic.week(actor, { restful }): a week's 2d6 (4d6 below 5);
+     * relic.moment(actor): the GM's 1d6 at a dramatic moment (STAB 8 or lower); relic.sleep(actor): GM, forget it woke.
+     */
+    relic: {
+      state: (actor) => RelicOps.state(actor),
+      wake: (actor, opts = {}) => guarded(() => RelicOps.wake(actor, opts)),
+      week: (actor, opts = {}) => guarded(() => RelicOps.week(actor, opts)),
+      moment: (actor) => guarded(() => RelicOps.moment(actor)),
+      sleep: (actor) => guarded(() => RelicOps.sleep(actor))
+    },
     /** GM: give a character Inspiration. */
     awardInspiration: (actor, n = 1) => HomeOps.updatePsyche(actor, (p) => {
       p.inspiration = Math.max(0, (Number(p.inspiration) || 0) + n);
@@ -372,6 +385,27 @@ Hooks.on("preCreateItem", (item, data, options, userId) => {
   if (worse) HomeOps.carryPopup(actor, { name: item.name, id: change._id }, after, { arriving: true });
 });
 
+/**
+ * A Relic 2.0 that has woken: no Humanity Loss, and EMP stays what its bearer started with. The numbers are put
+ * back inside the update itself (the update still goes through), and the bearer's players are told.
+ */
+Hooks.on("preUpdateActor", (actor, changes, options) => {
+  if (actor.type !== "character") return;
+  let held = false;
+  try {
+    held = RelicOps.guard(actor, changes, options);
+  } catch (err) {
+    console.warn(`${MODULE_ID} | Relic guard failed for ${actor.name}`, err);
+  }
+  if (held) {
+    ChatMessage.create({
+      content: HomeOps._card("fa-solid fa-memory", L("NEONHOME.Relic.NoLoss", { name: esc(actor.name) })),
+      whisper: HomeOps._owners(actor),
+      speaker: ChatMessage.getSpeaker({ actor })
+    }).catch((err) => console.warn(`${MODULE_ID} | Relic card failed`, err));
+  }
+});
+
 /** Humanity before an update, passed along to every client with the update. */
 Hooks.on("preUpdateActor", (actor, changes, options) => {
   if (actor.type !== "character" || options?.[MODULE_ID]?.humanity) return;
@@ -540,6 +574,52 @@ function bindHomeCard(message, html) {
 }
 Hooks.on("renderChatMessage", (message, html) => bindHomeCard(message, html));
 Hooks.on("renderChatMessageHTML", (message, html) => bindHomeCard(message, html));
+
+/** The GM's buttons on a Relic's weekly card: roll the week as it was, or as a restful one. */
+function bindRelicCard(message, html) {
+  const root = html?.[0] ?? html;
+  if (!root?.querySelectorAll || root.dataset?.nahRelic) return;
+  const buttons = root.querySelectorAll("[data-nah-relic]");
+  if (!buttons.length) return;
+  if (root.dataset) root.dataset.nahRelic = "1";
+  for (const button of buttons) {
+    if (!game.user.isGM || message.getFlag?.(MODULE_ID, "relicDone")) {
+      button.disabled = true;
+      continue;
+    }
+    button.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      for (const b of buttons) b.disabled = true;
+      HomeOps.run(async () => {
+        const actor = await fromUuid(button.dataset.actor);
+        if (!actor) return null;
+        await message.setFlag?.(MODULE_ID, "relicDone", true);
+        return RelicOps.week(actor, { restful: button.dataset.nahRelic === "restful" });
+      });
+    });
+  }
+}
+Hooks.on("renderChatMessage", (message, html) => bindRelicCard(message, html));
+Hooks.on("renderChatMessageHTML", (message, html) => bindRelicCard(message, html));
+
+// A week on the calendar (or the clock) with an engram awake: the lead GM is asked to roll it.
+let relicWatch = null;
+const watchRelic = () => {
+  if (!HomeOps.isLeadGM) return;
+  clearTimeout(relicWatch);
+  relicWatch = setTimeout(() => RelicOps.weeksCheck().catch((err) => console.warn(`${MODULE_ID} | Relic weeks failed`, err)), 900);
+};
+Hooks.on(`${NEON_HUB_ID}.calendarChanged`, watchRelic);
+Hooks.on("updateWorldTime", watchRelic);
+Hooks.once("ready", watchRelic);
+// The chip comes out, or goes in: what Stability took from the body follows.
+for (const hook of ["updateItem", "deleteItem"]) {
+  Hooks.on(hook, (item, a, b, userId) => {
+    const user = hook === "deleteItem" ? b : userId;
+    if (user !== game.user.id || item.type !== "cyberware" || !(item.parent instanceof Actor) || !item.parent.getFlag?.(MODULE_ID, "relic")) return;
+    RelicOps.syncEffect(item.parent).catch((err) => console.warn(`${MODULE_ID} | Relic effect failed`, err));
+  });
+}
 
 /** The GM's buttons on malfunction cards (v12 passes jQuery, v13 an element). */
 function bindMalfunctionCard(message, html) {

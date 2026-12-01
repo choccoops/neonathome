@@ -1,4 +1,4 @@
-import { MODULE_ID, SYSTEM_ID } from "../constants.js";
+import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
 import { HomeSocket } from "../socket.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
@@ -157,7 +157,16 @@ export const DowntimeOps = {
       content: HomeOps._card("fa-solid fa-bed", L("NEONHOME.Downtime.RestCard", { name: esc(actor.name), days: d, hp: healed })),
       speaker: ChatMessage.getSpeaker({ actor })
     });
-    return { healed };
+    // Days of natural healing: armor that is chrome mends on them too (Neon Hub keeps it, and tells the GM what it mended;
+    // it does nothing where its setting counts every day on the calendar already).
+    let mended = [];
+    try {
+      const hub = game.modules.get(NEON_HUB_ID);
+      mended = (hub?.active ? await hub.api?.items?.chromeArmor?.healed?.(actor, d) : null) ?? [];
+    } catch (err) {
+      console.warn(`${MODULE_ID} | skin armor repair failed for ${actor.name}`, err);
+    }
+    return { healed, mended };
   },
 
   /** Enhanced Antibodies installed: healing at 2 × BODY a day. */

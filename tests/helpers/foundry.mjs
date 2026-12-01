@@ -158,6 +158,11 @@ globalThis.Roll = class Roll {
     this.total = dice.next.length ? dice.next.shift() : 1;
     return this;
   }
+
+  /** The roll in chat, dice and all. */
+  async toMessage(data = {}) {
+    return ChatMessage.create({ ...data, rolls: [this] });
+  }
 };
 
 /**

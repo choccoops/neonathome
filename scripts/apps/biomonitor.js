@@ -8,6 +8,31 @@ import { SYNDROMES, SEVERITIES, TIERS, psycheState } from "../data/syndromes.js"
 import { traumaMap, ANCHORS, SEVERED_SHAPES } from "../data/injuries.js";
 import { LifeOps } from "../home/life-ops.js";
 import { HEALTH_PLANS } from "../data/living.js";
+import { RelicOps } from "../home/relic-ops.js";
+import { STAB_START, MOMENT_STAB, weekDice, hpLost, weeksDue } from "../data/relic.js";
+
+/** The Relic panel: only for a character with the chip installed. */
+function relicContext(actor, isGM) {
+  const st = RelicOps.state(actor);
+  if (!st) return null;
+  if (!st.awake) return { awake: false, canWake: isGM };
+  const due = weeksDue(st, RelicOps.today(actor));
+  return {
+    awake: true,
+    stab: st.stab,
+    top: STAB_START,
+    pct: pct(st.stab, STAB_START),
+    emp: st.emp,
+    track: st.scale > 1 ? L("NEONHOME.Relic.Track", { points: st.points, top: STAB_START * st.scale }) : "",
+    dice: weekDice(st.stab),
+    restDice: weekDice(st.stab, true),
+    hp: hpLost(st.stab),
+    due: due ? L(due > 1 ? "NEONHOME.Relic.DueWeeks" : "NEONHOME.Relic.DueWeek", { n: due }) : "",
+    canRoll: actor.isOwner,
+    canMoment: isGM && st.stab <= MOMENT_STAB,
+    rows: Array.from({ length: STAB_START + 1 }, (_, i) => STAB_START - i).filter((n) => n >= st.stab).map((n) => ({ n, text: L(`NEONHOME.Relic.Row.${n}`), current: n === st.stab }))
+  };
+}
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -265,6 +290,7 @@ export const Biomonitor = {
         cyber: cyberContext(actor, isGM)
       }
     };
+    ctx.bio.relic = relicContext(actor, isGM);
     if (!ctx.bio.syndromesOn) return ctx;
 
     const psyche = HomeStore.psyche(actor);
@@ -316,6 +342,25 @@ export const Biomonitor = {
   },
 
   actions: {
+    async bioRelicWake() {
+      const actor = this.actor;
+      const own = CPR.emp(actor);
+      const emp = await Compat.DialogV2.prompt({
+        window: { title: L("NEONHOME.Relic.WakeTitle", { name: actor.name }), icon: "fa-solid fa-memory" },
+        content: `<p>${L("NEONHOME.Relic.WakeAsk")}</p><div class="form-group"><label>${L("NEONHOME.Relic.StartEmp")}</label><input type="number" name="emp" value="${own.max || own.value || 1}" min="1" max="10" step="1"></div>`,
+        classes: ["neon-home-dialog"],
+        rejectClose: false,
+        ok: { label: L("NEONHOME.Relic.WakeGo"), icon: "fa-solid fa-memory", callback: (event, button) => Number(button.form?.elements?.emp?.value) || null }
+      });
+      if (!emp) return null;
+      return this.act(() => RelicOps.wake(actor, { emp }));
+    },
+    bioRelicWeek(event, target) {
+      return this.act(() => RelicOps.week(this.actor, { restful: target.dataset.restful === "1" }));
+    },
+    bioRelicMoment() {
+      return this.act(() => RelicOps.moment(this.actor));
+    },
     bioCallPlan() {
       return this.act(() => LifeOps.callPlan(this.actor));
     },
