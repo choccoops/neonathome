@@ -10,7 +10,7 @@ const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
 
 /**
  * Who can do Maker work of a kind, and as what: "tech" (a Tech's Maker), a Medtech's Specialty at
- * 4 points or more (ripperdoc, cryo: The Medtech as Maker), "chem" (a Medtech at Medicine 5, or any
+ * 4 points or more (ripperdoc, cryo: The Medtech as Maker), "chem" (a Medtech with 4 points in Pharmaceuticals, or any
  * Medtech in a Headquarters with an upgraded Medbay: drugs, poisons and pharmaceuticals) or "net"
  * (a Netrunner at Interface 5, or any in a Headquarters with an upgraded Server Room: decks,
  * Hardware and Programs). Chapter 04.
@@ -26,7 +26,7 @@ export function makerDomains(actor, kind = null) {
       if ((!kind || m.kinds.includes(kind)) && CPR.abilityRank(actor, m.ability) >= MEDTECH_MAKER_POINTS) out.push(k);
     }
   }
-  out.push(...rankMakers(roles, HQ.rooms(actor), kind));
+  out.push(...rankMakers(roles, HQ.rooms(actor), kind, { chem: CPR.abilityRank(actor, RANK_MAKER.chem.ability) }));
   return out;
 }
 

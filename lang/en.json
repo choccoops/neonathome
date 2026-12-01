@@ -2359,7 +2359,7 @@
       },
       "MakerRoll": "TECH + {skill} + {specialty} {rank} + 1d10",
       "MakerRollMT": "TECH + Medical Tech {rank} + 1d10",
-      "NeedPoints": "{name} needs Medicine Rank 5 to cook drugs (or a Headquarters with an upgraded Medbay), or 4 points in Ripperdoc or Cryosystem for that Specialty's Maker work.",
+      "NeedPoints": "{name} needs 4 points in a Specialty for its Maker work: Pharmaceuticals to cook drugs (or a Headquarters with an upgraded Medbay), Ripperdoc or Cryosystem for theirs.",
       "NeedRipperdoc": "{name} needs 4 points in Ripperdoc (Surgery) to blueprint cyberware.",
       "OnlyCyberware": "A Ripperdoc's Maker work is implantable cyberware only.",
       "OnlyCryo": "Cryosystem Maker work is Cryotank and Cryopump gear only.",

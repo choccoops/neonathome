@@ -36,7 +36,7 @@ export const isCryoGear = (item) => /cryo/i.test(String(item?.name ?? ""));
  * Maker work a Role does from a Rank, as if a Tech (the Maker DVs, times and materials), with no
  * Expertise of their own; a crew Headquarters' upgraded room adds one, and lets a lower Rank work
  * there too (Chapter 13).
- *  - chem: a Medtech from Medicine 5 makes street drugs, poisons and pharmaceuticals with INT +
+ *  - chem: a Medtech with 4 points in Pharmaceuticals makes street drugs, poisons and pharmaceuticals with INT +
  *    Science (Chemistry); an upgraded Medbay adds their Medical Tech Skill.
  *  - net: a Netrunner from Interface 5 makes cyberdecks, deck Hardware and Programs with TECH +
  *    Electronics/Security Tech; an upgraded Server Room adds their Interface Rank.
@@ -44,7 +44,8 @@ export const isCryoGear = (item) => /cryo/i.test(String(item?.name ?? ""));
  * the room adds ("" for the Role's own Rank).
  */
 export const RANK_MAKER = {
-  chem: { role: "medtech", rank: 5, skill: "Science (Chemistry)", stat: "int", room: "medbay", expertise: "Medical Tech Skill", kinds: ["fabricate", "upgrade", "invent"] },
+  // Like the other Medtech Specialties: 4 points in Pharmaceuticals, not a Medicine Rank.
+  chem: { role: "medtech", ability: "Medical Tech (Pharmaceuticals)", points: MEDTECH_MAKER_POINTS, skill: "Science (Chemistry)", stat: "int", room: "medbay", expertise: "Medical Tech Skill", kinds: ["fabricate", "upgrade", "invent"] },
   net: { role: "netrunner", rank: 5, skill: "Electronics/Security Tech", stat: "tech", room: "serverRoom", expertise: "", kinds: ["fabricate", "upgrade", "invent"] }
 };
 
@@ -63,15 +64,17 @@ export const isDose = (item) => item?.type === "drug" || /poison|biotoxin|\btoxi
 export const isNetGear = (item) => item?.type === "cyberdeck" || item?.type === "program" || (item?.type === "itemUpgrade" && item?.system?.type === "cyberdeck");
 
 /**
- * Which rank-makers a character can work as: at the Rank, or at any Rank in a Headquarters whose
- * room is upgraded.
+ * Which rank-makers a character can work as: at the Rank (a Netrunner's Interface) or the points in
+ * its Specialty (a Medtech's Pharmaceuticals), or regardless in a Headquarters whose room is upgraded.
  * @param {object} roles - { medtech: 6, netrunner: 3 } (CPR.roles)
  * @param {object} rooms - { medbay: true, serverRoom: false }: the upgraded rooms of their Headquarters
  * @param {string} [kind] - fabricate, upgrade or invent
+ * @param {object} [points] - { chem: 4 }: the points held in a maker's Specialty, where it goes by points
  */
-export function rankMakers(roles = {}, rooms = {}, kind = null) {
+export function rankMakers(roles = {}, rooms = {}, kind = null, points = {}) {
+  const open = (k, m) => (m.points ? (Number(points[k]) || 0) >= m.points : roles[m.role] >= m.rank);
   return Object.entries(RANK_MAKER)
-    .filter(([, m]) => roles[m.role] !== undefined && (!kind || m.kinds.includes(kind)) && (roles[m.role] >= m.rank || !!rooms[m.room]))
+    .filter(([k, m]) => roles[m.role] !== undefined && (!kind || m.kinds.includes(kind)) && (open(k, m) || !!rooms[m.room]))
     .map(([k]) => k);
 }
 

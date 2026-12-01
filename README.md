@@ -468,7 +468,7 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | Medtech | **Therapy** | A week for both; Addiction (DV15, 500eb), Standard (DV17, 1,000eb, 2d6 Humanity) or Extreme (DV20, 2,500eb, 4d6) (2070, Chapter 08) |
 | Medtech | **Bodysculpting** | Four hours, Surgery DV15 (Standard, 100eb) or DV17 (Exotic, 500eb, 4d6 HL to the patient); not on yourself (Chapter 08) |
 | Medtech (4+ in a Specialty) | **Fabricate / Upgrade / Invent** | The Medtech as Maker: Ripperdoc cyberware, Cryosystem gear |
-| Medtech (Medicine 5+) | **Fabricate / Upgrade / Invent** | Cooking: street drugs, poisons and pharmaceuticals, INT + Science (Chemistry) (Chapter 04) |
+| Medtech (4 points in Pharmaceuticals) | **Fabricate / Upgrade / Invent** | Cooking: street drugs, poisons and pharmaceuticals, INT + Science (Chemistry) (Chapter 04) |
 | Netrunner (Interface 5+) | **Fabricate / Upgrade / Invent** | Building: cyberdecks, deck Hardware and Programs, TECH + Electronics/Security Tech (Chapter 04) |
 | Media | **Chase a rumor** | An information skill against the Active DV (p.151) |
 | Media | **Publish a story** | 1d10 against Believability, by Credibility and evidence (pp.151-153) |
@@ -544,7 +544,7 @@ Salvage Tables* compendium has them all as roll tables: import one and edit it, 
 uses your wording (a category table's results can be renamed to other categories).
 
 **Cooking Your Own** (*Cyberpunk: The Unification Era*, Chapters 04 and 08): street drugs, poisons
-and pharmaceuticals are Maker work, with no recipe and no kit. A Medtech at **Medicine Rank 5+**
+and pharmaceuticals are Maker work, with no recipe and no kit. A Medtech with **4 points in Pharmaceuticals**
 drops the dose into *Fabricate*: **INT + Science (Chemistry) + 1d10** against the Maker DV for the
 dose's Price Category, in that category's time, with Tech Materials one category lower; one job
 makes one dose, and a failure is caught halfway with the materials unharmed. They have no Expertise

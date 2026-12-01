@@ -60,10 +60,11 @@ test("the Mixed Drugs: a price each, no tiers or recipes; what counts as a dose"
   for (const gone of ["SYNTH", "synthTools", "DRUG_LAB", "recipeItem", "BOOK_DRUGS"]) assert.equal(drugs[gone], undefined, `${gone} went with Street Drug Synthesis`);
 });
 
-test("who makes what: Specialties at 4 points; cooking at Medicine 5; building at Interface 5; an upgraded room at any Rank", async () => {
-  assert.deepEqual(makerDomains(character("Doc", [medtech({ Surgery: 3, "Medical Tech (Pharmaceuticals)": 4 })])), [], "Pharmaceuticals points open no Maker work now");
+test("who makes what: Specialties at 4 points; cooking at 4 points in Pharmaceuticals; building at Interface 5; an upgraded room at any Rank", async () => {
+  assert.deepEqual(makerDomains(character("Doc", [medtech({ Surgery: 3, "Medical Tech (Pharmaceuticals)": 4 })])), ["chem"], "4 points in Pharmaceuticals: cooking");
+  assert.deepEqual(makerDomains(character("Doc", [medtech({ Surgery: 3, "Medical Tech (Pharmaceuticals)": 3 })])), [], "3 isn't enough");
   assert.deepEqual(makerDomains(character("Doc", [medtech({ Surgery: 4, "Medical Tech (Cryosystem Operation)": 4 })])), ["ripperdoc", "cryo"]);
-  assert.deepEqual(makerDomains(character("Doc", [["Medtech", 5, []]])), ["chem"]);
+  assert.deepEqual(makerDomains(character("Doc", [["Medtech", 9, []]])), [], "the Medicine Rank alone opens nothing");
   assert.deepEqual(makerDomains(character("Run", [["Netrunner", 4, []]])), []);
   assert.deepEqual(makerDomains(character("Run", [["Netrunner", 5, []]])), ["net"]);
   assert.deepEqual(makerDomains(character("Fixit", [["Tech", 4, []]])), ["tech"]);
@@ -82,7 +83,7 @@ test("who makes what: Specialties at 4 points; cooking at Medicine 5; building a
 
 test("cooking a dose: a Fabrication project, INT + Science (Chemistry), no Expertise, materials a category lower, a failure caught halfway", async () => {
   // Stardust is 500eb (Expensive): DV21, a week, Premium materials
-  const doc = character("Mags", [["Medtech", 5, [{ name: "Medical Tech Skill", rank: 3 }]]], [drugItem("Stardust", 500, "dust"), mats("premium", 1), { _id: "gun", name: "Pistol", type: "weapon", system: { price: { market: 100 } } }]);
+  const doc = character("Mags", [["Medtech", 5, [{ name: "Medical Tech Skill", rank: 4 }, { name: "Medical Tech (Pharmaceuticals)", rank: 4 }]]], [drugItem("Stardust", 500, "dust"), mats("premium", 1), { _id: "gun", name: "Pistol", type: "weapon", system: { price: { market: 100 } } }]);
   rolled.length = 0;
   rolls(12);
   let res = await ProjectOps.start(doc, "fabricate", { item: doc.items.get("dust").uuid }, { minutes: "all" });
@@ -96,10 +97,10 @@ test("cooking a dose: a Fabrication project, INT + Science (Chemistry), no Exper
   res = await ProjectOps.work(doc, p.id, "all");
   assert.equal(ProjectOps.get(doc, p.id), null, "done");
   assert.equal(doc.items.filter((i) => i.name === "Stardust").length, 2, "one job, one dose");
-  // not a weapon; and below Medicine 5 there's no cooking without the Medbay
+  // not a weapon; and below 4 points in Pharmaceuticals there's no cooking without the Medbay
   await assert.rejects(ProjectOps.start(doc, "fabricate", { item: doc.items.get("gun").uuid }), /drugs, poisons and pharmaceuticals only/);
   const low = character("Intern", [["Medtech", 3, [{ name: "Medical Tech Skill", rank: 4 }]]], [drugItem("Smash", 10, "smash"), mats("cheap", 1)]);
-  await assert.rejects(ProjectOps.start(low, "fabricate", { item: low.items.get("smash").uuid }), /Medicine Rank 5/);
+  await assert.rejects(ProjectOps.start(low, "fabricate", { item: low.items.get("smash").uuid }), /4 points in a Specialty/);
   // in a Headquarters with an upgraded Medbay: any Rank, and Medical Tech as Expertise
   await withHQ({ status: "active", crew: [low.uuid], improvements: { medbay: room(true, 1), serverRoom: room(false) } }, async () => {
     rolled.length = 0;
@@ -194,7 +195,7 @@ test("Ripperdoc 4+: cyberware from a blueprint of a real piece, TECH + Cybertech
 /* ------------------------------------------ */
 
 test("the Downtime tab: no cooking panel; a Medtech's and a Netrunner's Maker panels, and what they roll", async () => {
-  const doc = character("Panel", [["Medtech", 5, [{ name: "Medical Tech Skill", rank: 4 }, { name: "Surgery", rank: 4 }]]], [drugItem("Stardust", 500, "dust"), mats("premium", 1)]);
+  const doc = character("Panel", [["Medtech", 5, [{ name: "Medical Tech Skill", rank: 4 }, { name: "Surgery", rank: 4 }, { name: "Medical Tech (Pharmaceuticals)", rank: 4 }]]], [drugItem("Stardust", 500, "dust"), mats("premium", 1)]);
   const app = { uiState: { downtime: { action: "synth", params: {} } } };
   let ctx = await DowntimeTab.prepare(app, doc);
   assert.equal(app.uiState.downtime.action, "hustle", "the old cooking panel is gone: back to the first");

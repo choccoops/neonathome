@@ -5,7 +5,7 @@
 The Role and Deep Diving revisions to the rulebook. With Neon Hub 1.38.0. Untested at a live table.
 
 - **Drugs are cooked with the Maker rules.** The "Cook street drugs" panel, recipes, tiers, ingredients and lab
-  tools are gone. A Medtech at Medicine 5 fabricates, upgrades or invents a dose (street drug, poison or
+  tools are gone. A Medtech with 4 points in Pharmaceuticals fabricates, upgrades or invents a dose (street drug, poison or
   pharmaceutical) as a Maker project with INT + Science (Chemistry); a Tech does the same with Fabrication
   Expertise. An upgraded Medbay adds Medical Tech and opens the work at any Rank. Old recipe items become plain gear
   that still stands for its drug when dropped into Fabricate.
