@@ -12,7 +12,7 @@ import { Compat } from "../compat.js";
 import { KINDS, PRICE_CATEGORIES, priceCategory, flattenList, isMaintainable, armorRepair, vehicleRepair, shopLabor } from "../data/maintenance.js";
 import {
   MIN, HUSTLES, HUSTLE_PAY, INTERESTING_CHANCE, HEAT, PACE, pacedMinutes, makerJob, UPGRADES, INVENT_CATEGORIES, inventPrice,
-  PHARMA, PHARMA_DV, PHARMA_MATERIALS, THERAPY, RUMORS, believability, TREATMENT_MINUTES, treatments,
+  PHARMA, pharmaJob, IMMUNO, THERAPY, RUMORS, believability, TREATMENT_MINUTES, treatments,
   NIGHT_MARKET_RANK
 } from "../data/downtime.js";
 import { SALVAGE_MINUTES, CATEGORIES, worthTable, locationsOf, locationOf, haulLeft, WHO_TURNS_UP } from "../data/salvage.js";
@@ -20,8 +20,8 @@ import { TIERS, TIER_NAMES, tierEb, fabricationNeeds, upgradeNeeds, stripPlan, u
 import { TRAINING, PERKS } from "../data/perks.js";
 import { PerkOps } from "../home/perk-ops.js";
 import { DnD } from "./home-app.js";
-import { DrugOps, makerDomains, MAX_DOSES } from "../home/drug-ops.js";
-import { SYNTH, SYNTH_TIERS, MEDTECH_MAKER, synthJob, isCryoGear } from "../data/drugs.js";
+import { MakerOps, makerDomains, roomExpertise } from "../home/maker-ops.js";
+import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
 import { LifeOps } from "../home/life-ops.js";
 import {
   TEACHERS, crewTeacher, trainingWeek, levelCost, ACADEMIC, NCU, SOURCING_DV, SOURCERS, canReach, ART, ART_SKILLS, artJob,
@@ -43,7 +43,6 @@ const ACTIONS = {
     { id: "art", icon: "fa-solid fa-palette" },
     { id: "market", icon: "fa-solid fa-store", time: MIN.day },
     { id: "source", icon: "fa-solid fa-truck-ramp-box", time: MIN.week },
-    { id: "synth", icon: "fa-solid fa-flask" },
     { id: "workshop", icon: "fa-solid fa-screwdriver-wrench" },
     { id: "projects", icon: "fa-solid fa-diagram-project" }
   ],
@@ -55,9 +54,12 @@ const ACTIONS = {
   ],
   medtech: [
     { id: "pharma", icon: "fa-solid fa-syringe", time: MIN.hour },
+    { id: "dose", icon: "fa-solid fa-shield-virus" },
     { id: "therapy", icon: "fa-solid fa-couch", time: MIN.week },
     { id: "bodysculpt", icon: "fa-solid fa-user-pen", time: BODYSCULPT_MINUTES }
   ],
+  // a Netrunner's building (decks, Hardware and Programs) is Maker work: its panels are added below
+  netrunner: [],
   media: [
     { id: "rumor", icon: "fa-solid fa-user-secret" },
     { id: "story", icon: "fa-solid fa-newspaper" }
@@ -175,22 +177,29 @@ function panel(actor, id, p, { roles, state }) {
   let whoTurnsUp = false;
   let enroll = false;
   let topOff = null;
-  // Maker work as a Tech, or a Medtech's Specialty at 4+ (The Medtech as Maker)
+  // Maker work as a Tech, a Medtech's Specialty at 4+ (The Medtech as Maker), a Medtech cooking or a Netrunner building
   const domainPick = (kind) => {
     const list = makerDomains(actor, kind);
     const d = list.includes(p.domain) ? p.domain : list[0] ?? "tech";
     if (list.length > 1) fields.push(field("domain", "NEONHOME.Medtech.Field.domain", { select: true, options: opt(list, d, (k) => L(`NEONHOME.Medtech.Domain.${k}`)) }));
     return d;
   };
-  const makerRoll = (d, kind, skill) => {
+  const makerRoll = (d, kind, skill, stat = "tech") => {
+    // a Medtech cooking, a Netrunner building: no Expertise but what an upgraded Headquarters room adds
+    if (RANK_MAKER[d]) {
+      const room = roomExpertise(actor, d);
+      return L("NEONHOME.Maker.RankRoll", { stat: RANK_MAKER[d].stat.toUpperCase(), skill: RANK_MAKER[d].skill, extra: room ? ` + ${room.source} ${room.value}` : "" });
+    }
     if (d === "tech" || !MEDTECH_MAKER[d]) {
       const [ability, key] = EXPERTISE[kind];
-      return L("NEONHOME.Downtime.MakerRoll", { skill, rank: CPR.abilityRank(actor, ability), expertise: L(`NEONHOME.Downtime.Expertise.${key}`) });
+      return L("NEONHOME.Downtime.MakerRoll", { stat: stat.toUpperCase(), skill, rank: CPR.abilityRank(actor, ability), expertise: L(`NEONHOME.Downtime.Expertise.${key}`) });
     }
     const m = MEDTECH_MAKER[d];
-    return m.rank
-      ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: CPR.abilityRank(actor, m.ability), specialty: L(`NEONHOME.Medtech.Domain.${d}`) })
-      : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") });
+    const bay = roomExpertise(actor, d);
+    const extra = bay && !bay.replaces ? ` + ${bay.source} ${bay.value}` : "";
+    return (m.rank
+      ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: bay?.replaces ? bay.value : CPR.abilityRank(actor, m.ability), specialty: bay?.replaces ? bay.source : L(`NEONHOME.Medtech.Domain.${d}`) })
+      : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") })) + extra;
   };
   switch (id) {
     case "hustle": {
@@ -267,6 +276,8 @@ function panel(actor, id, p, { roles, state }) {
       fields.push(field("item", "NEONHOME.Downtime.Field.item", { drop: true, value: p.itemInfo ?? null }));
       if (d === "ripperdoc") fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Medtech.RipperdocFab"));
       if (d === "cryo") fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Medtech.CryoFab"));
+      if (d === "chem") fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Maker.ChemFab"));
+      if (d === "net") fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Maker.NetFab"));
       if (!p.itemInfo) {
         blocked = L("NEONHOME.Downtime.DropItem");
         break;
@@ -280,6 +291,8 @@ function panel(actor, id, p, { roles, state }) {
         }
       }
       if (d === "cryo" && !isCryoGear(p.itemInfo)) blocked = L("NEONHOME.Medtech.OnlyCryo");
+      if (d === "chem" && !p.itemInfo.dose) blocked = L("NEONHOME.Maker.OnlyDoses");
+      if (d === "net" && !p.itemInfo.net) blocked = L("NEONHOME.Maker.OnlyNet");
       const job = makerJob(p.itemInfo.price);
       job.minutes = pacePick(job.minutes);
       time = job.minutes;
@@ -291,22 +304,26 @@ function panel(actor, id, p, { roles, state }) {
       startNow(job.minutes);
       fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
       materials(fabricationNeeds(p.itemInfo.price));
-      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "fabricate", p.itemInfo.skill));
+      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "fabricate", p.itemInfo.skill, p.itemInfo.stat));
       break;
     }
     case "upgrade": {
       const d = domainPick("upgrade");
       // a Tech upgrades gear (not chrome); a Ripperdoc, cyberware; Cryosystem, cryo gear
-      const fits = (i) => (d === "ripperdoc" ? i.type === "cyberware" : d === "cryo" ? isCryoGear(i) : isMaintainable(i) && i.type !== "cyberware");
+      const fits = (i) => (d === "ripperdoc" ? i.type === "cyberware" : d === "cryo" ? isCryoGear(i) : d === "chem" ? isDose(i) : d === "net" ? isNetGear(i) : (isMaintainable(i) && i.type !== "cyberware") || isDose(i));
       const items = actor.items.filter((i) => fits(i) && !i.getFlag(MODULE_ID, "makerUpgrade")).sort((a, b) => a.name.localeCompare(b.name));
       const item = items.find((i) => i.id === p.item) ?? items[0];
       if (!item) {
         blocked = L("NEONHOME.Downtime.PickItem");
         break;
       }
-      const up = UPGRADES[p.upgrade] ? p.upgrade : "quality";
+      // a dose takes a dose's upgrade; anything else, the Tech's list
+      const dose = isDose(item);
+      const ups = Object.keys(UPGRADES).filter((u) => !!UPGRADES[u].dose === dose);
+      const up = ups.includes(p.upgrade) ? p.upgrade : ups.includes("quality") ? "quality" : ups[0];
+      p.upgrade = up;
       fields.push(field("item", "NEONHOME.Downtime.Field.item", { select: true, options: items.map((i) => ({ value: i.id, label: i.name, selected: i === item })) }));
-      fields.push(field("upgrade", "NEONHOME.Downtime.Field.upgrade", { select: true, options: opt(Object.keys(UPGRADES), up, (u) => L(`NEONHOME.Downtime.Upgrade.${u}`)) }));
+      fields.push(field("upgrade", "NEONHOME.Downtime.Field.upgrade", { select: true, options: opt(ups, up, (u) => L(`NEONHOME.Downtime.Upgrade.${u}`)) }));
       const vehicle = item.type === "vehicle";
       const price = Number(item.system?.price?.market) || 0;
       const job = makerJob(price, { vehicle });
@@ -326,7 +343,7 @@ function panel(actor, id, p, { roles, state }) {
       startNow(job.minutes);
       fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
       materials(upgradeNeeds(price, { vehicle }));
-      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "upgrade", workSkill(item.toObject())));
+      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "upgrade", dose ? DOSE_SKILL : workSkill(item.toObject()), dose ? "int" : "tech"));
       if (!UPGRADES[up].apply) fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Downtime.UpgradeNoted"));
       break;
     }
@@ -335,20 +352,14 @@ function panel(actor, id, p, { roles, state }) {
       const price = inventPrice(p.category, p.value);
       const cat = price.category;
       const d = domainPick("invent");
-      const skills = [...new Set(Object.values(KINDS).map((k) => k.skill))];
-      const skill = d !== "tech" && MEDTECH_MAKER[d] ? MEDTECH_MAKER[d].skill : skills.includes(p.skill) ? p.skill : "Basic Tech";
+      // a Tech can work a new drug or poison out too, with Science (Chemistry)
+      const skills = [...new Set([...Object.values(KINDS).map((k) => k.skill), DOSE_SKILL])];
+      const skill = RANK_MAKER[d] ? RANK_MAKER[d].skill : d !== "tech" && MEDTECH_MAKER[d] ? MEDTECH_MAKER[d].skill : skills.includes(p.skill) ? p.skill : "Basic Tech";
       fields.push(field("name", "NEONHOME.Downtime.Field.inventionName", { text: true, value: p.name ?? "" }));
       fields.push(field("text", "NEONHOME.Downtime.Field.invention", { textarea: true, value: p.text ?? "" }));
       fields.push(field("category", "NEONHOME.Downtime.Field.category", { select: true, options: opt(INVENT_CATEGORIES, cat, (c) => L(`NEONHOME.Maint.Price.${c}`)) }));
       fields.push(field("value", "NEONHOME.Downtime.Field.inventValue", { number: true, value: Math.floor(Number(p.value) || 0) || "", min: 0, max: 10000000, hint: L("NEONHOME.Downtime.InventValueHint") }));
       if (d === "tech") fields.push(field("skill", "NEONHOME.Downtime.Field.skill", { select: true, options: opt(skills, skill, (s) => s) }));
-      // a new drug: its recipe's complexity, what a dose takes, and whether it's a pharmaceutical
-      if (d === "pharma") {
-        const tier = SYNTH[p.tier] ? p.tier : "standard";
-        fields.push(field("tier", "NEONHOME.Drug.Field.tier", { select: true, options: opt(SYNTH_TIERS, tier, (t) => `${L(`NEONHOME.Drug.Tier.${t}`)} (DV${SYNTH[t].dv})`) }));
-        fields.push(field("doseCost", "NEONHOME.Drug.Field.doseCost", { number: true, value: Math.floor(Number(p.doseCost) || 0) || "", min: 0, max: 100000, hint: L("NEONHOME.Drug.DoseCostHint") }));
-        fields.push(field("pharma", "NEONHOME.Drug.Field.kind", { select: true, options: opt(["street", "pharma"], p.pharma === "pharma" ? "pharma" : "street", (k) => L(`NEONHOME.Drug.Kind.${k}`)) }));
-      }
       const job = makerJob(price.value);
       job.minutes = pacePick(job.minutes);
       if (!price.ok) blocked = L("NEONHOME.Downtime.InventTooCheap");
@@ -358,9 +369,9 @@ function panel(actor, id, p, { roles, state }) {
       spread = true;
       startNow(job.minutes);
       fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
-      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "invent", skill));
-      fact("NEONHOME.Downtime.Fact.note", L(d === "pharma" ? "NEONHOME.Drug.InventNote" : d === "ripperdoc" ? "NEONHOME.Medtech.RipperdocInvent" : d === "cryo" ? "NEONHOME.Medtech.CryoInvent" : "NEONHOME.Downtime.InventNote"));
-      fact("NEONHOME.Downtime.Fact.makes", L(d === "pharma" ? "NEONHOME.Drug.MakesRecipe" : "NEONHOME.Downtime.MakesBlueprint"));
+      fact("NEONHOME.Downtime.Fact.roll", makerRoll(d, "invent", skill, skill === DOSE_SKILL ? "int" : "tech"));
+      fact("NEONHOME.Downtime.Fact.note", L(d === "chem" ? "NEONHOME.Maker.ChemInvent" : d === "net" ? "NEONHOME.Maker.NetInvent" : d === "ripperdoc" ? "NEONHOME.Medtech.RipperdocInvent" : d === "cryo" ? "NEONHOME.Medtech.CryoInvent" : "NEONHOME.Downtime.InventNote"));
+      fact("NEONHOME.Downtime.Fact.makes", L("NEONHOME.Downtime.MakesBlueprint"));
       break;
     }
     case "salvage": {
@@ -549,43 +560,41 @@ function panel(actor, id, p, { roles, state }) {
       else if (BODYSCULPT[kind].materials > CPR.wealth(actor)) blocked = L("NEONHOME.Downtime.NoEb", { name: actor.name, eb: eb(BODYSCULPT[kind].materials) });
       break;
     }
-    case "synth": {
-      const list = DrugOps.recipes(actor);
-      const r = list.find((x) => x.item.id === p.recipe) ?? list[0];
-      if (!r) {
-        blocked = L("NEONHOME.Drug.NoRecipes", { name: actor.name });
-        fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Drug.WhereRecipes"));
-        break;
-      }
-      const doses = Math.min(MAX_DOSES, Math.max(1, Math.floor(Number(p.doses) || 1)));
-      fields.push(field("recipe", "NEONHOME.Drug.Field.recipe", { select: true, options: list.map((x) => ({ value: x.item.id, label: `${x.recipe.name} (${L(`NEONHOME.Drug.Tier.${x.recipe.tier}`)})`, selected: x === r })) }));
-      fields.push(field("doses", "NEONHOME.Drug.Field.doses", { number: true, value: doses, min: 1, max: MAX_DOSES, hint: L("NEONHOME.Drug.DosesHint") }));
-      const tools = DrugOps.tools(actor);
-      const job = synthJob(r.recipe, tools);
-      time = job.minutes * doses;
-      const bonus = DrugOps.bonuses(actor);
-      fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
-      fact("NEONHOME.Drug.Fact.perDose", formatMinutes(job.minutes));
-      fact("NEONHOME.Drug.Fact.tool", !tools.tier ? L("NEONHOME.Drug.ToolNone", { need: job.tool }) : !job.ok ? L("NEONHOME.Drug.ToolShort", { tool: tools.name, need: job.tool }) : job.bonus ? L("NEONHOME.Drug.ToolBetter", { tool: tools.name, bonus: job.bonus }) : tools.name);
-      fact("NEONHOME.Downtime.Fact.materials", L(job.halved ? "NEONHOME.Drug.CostHalved" : "NEONHOME.Drug.Cost", { each: eb(job.cost), total: eb(job.cost * doses) }));
-      fact("NEONHOME.Downtime.Fact.roll", L("NEONHOME.Drug.Roll", { extra: [...bonus.map((b) => `${b.source} +${b.value}`), ...(job.bonus ? [`${L("NEONHOME.Drug.BetterTools")} +${job.bonus}`] : [])].join(", ") || "—" }));
-      if (r.recipe.ingredients) fact("NEONHOME.Drug.Fact.ingredients", r.recipe.ingredients);
-      fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Drug.FailNote"));
-      if (!job.ok) blocked = L("NEONHOME.Drug.NeedTool", { name: actor.name, tool: job.tool });
-      else if (r.recipe.pharma && roles.medtech === undefined) blocked = L("NEONHOME.Downtime.NeedsRole", { name: actor.name, role: L("NEONHOME.Downtime.Role.medtech") });
-      else if (CPR.wealth(actor) < job.cost * doses) blocked = L("NEONHOME.Downtime.NoEb", { name: actor.name, eb: eb(job.cost * doses) });
-      break;
-    }
     case "pharma": {
       const drug = PHARMA[p.drug] ? p.drug : "speedheal";
       fields.push(field("drug", "NEONHOME.Downtime.Field.drug", { select: true, options: opt(Object.keys(PHARMA), drug, (d) => L(`NEONHOME.Downtime.Drug.${d}`)) }));
       time = MIN.hour;
       const skill = CPR.abilityRank(actor, "Medical Tech Skill");
-      fact("NEONHOME.Downtime.Fact.dv", `DV${PHARMA_DV}`);
-      fact("NEONHOME.Downtime.Fact.materials", eb(PHARMA_MATERIALS));
-      fact("NEONHOME.Downtime.Fact.makes", L("NEONHOME.Downtime.Doses", { n: skill }));
+      const job = pharmaJob(drug, skill);
+      fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
+      fact("NEONHOME.Downtime.Fact.materials", eb(job.materials));
+      fact("NEONHOME.Downtime.Fact.makes", L("NEONHOME.Downtime.Doses", { n: job.doses }));
       fact("NEONHOME.Downtime.Fact.effect", PHARMA[drug]);
       if (!skill) blocked = L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name });
+      else if ((roles.medtech ?? 0) < job.medicine) blocked = L("NEONHOME.Downtime.NeedsMedicine", { name: actor.name, n: job.medicine });
+      else if (job.materials > CPR.wealth(actor)) blocked = L("NEONHOME.Downtime.NoEb", { name: actor.name, eb: eb(job.materials) });
+      break;
+    }
+    case "dose": {
+      // an Immunosuppressant given to a patient: an Action, no downtime
+      const list = patients(actor);
+      const who = list.find((a) => a.id === p.patient) ?? list[0];
+      if (!who) {
+        blocked = L("NEONHOME.Downtime.PickPatient");
+        break;
+      }
+      fields.push(field("patient", "NEONHOME.Downtime.Field.patient", { select: true, options: list.map((a) => ({ value: a.id, label: a.name, selected: a === who })) }));
+      p.patient = who.id;
+      const name = L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`);
+      const have = actor.items.filter((i) => i.type === "drug" && i.name.toLowerCase() === name.toLowerCase()).reduce((n, i) => n + (Number(i.system?.amount) || 0), 0);
+      const hum = CPR.humanity(who);
+      fact("NEONHOME.Immuno.Fact.doses", String(have));
+      fact("NEONHOME.Downtime.Fact.humanity", `${hum.value}/${hum.max}`);
+      fact("NEONHOME.Downtime.Fact.effect", PHARMA[IMMUNO.key]);
+      const on = DowntimeOps.immuno(who);
+      if (!have) blocked = L("NEONHOME.Immuno.NoDose", { name: actor.name });
+      else if (on) blocked = L("NEONHOME.Immuno.TooSoon", { patient: who.name });
+      else if (DowntimeOps._onBlockers(who)) blocked = L("NEONHOME.Immuno.Blockers", { patient: who.name });
       break;
     }
     case "therapy": {
@@ -604,6 +613,7 @@ function panel(actor, id, p, { roles, state }) {
       fact("NEONHOME.Downtime.Fact.effect", L(`NEONHOME.Downtime.TherapyEffect.${kind}`));
       const hum = CPR.humanity(who);
       if (THERAPY[kind].heal) fact("NEONHOME.Downtime.Fact.humanity", `${hum.value}/${hum.max}`);
+      if (DowntimeOps.immuno(who)?.bonus) fact("NEONHOME.Downtime.Fact.roll", L("NEONHOME.Immuno.TherapyBonus", { patient: who.name, n: IMMUNO.therapy }));
       fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Downtime.TherapyBoth", { patient: who.name }));
       break;
     }
@@ -645,7 +655,7 @@ function panel(actor, id, p, { roles, state }) {
     ? ProjectOps.list(actor).filter((x) => x.kind === id).map((x) => ({ label: x.label, pct: meter(x).pct, stage: L(`NEONHOME.Project.Stage.${stage(x)}`, { left: formatMinutes(x.minutes - x.done) }) }))
     : [];
   // nothing to roll: just the time spent
-  return { underway, fields, facts, time, blocked, table, maker: spread, strip, stripping: id === "strip", noRoll: id === "rest" || id === "nightMarket" || (id === "source" && !SOURCERS[(LifeOps.sourcers(actor).find((c) => c.role === p.role) ?? LifeOps.sourcers(actor)[0])?.role]?.check), blueprintPiece, whoTurnsUp, enroll, topOff };
+  return { underway, fields, facts, time, blocked, table, maker: spread, strip, stripping: id === "strip", noRoll: id === "rest" || id === "nightMarket" || id === "dose" || (id === "source" && !SOURCERS[(LifeOps.sourcers(actor).find((c) => c.role === p.role) ?? LifeOps.sourcers(actor)[0])?.role]?.check), blueprintPiece, whoTurnsUp, enroll, topOff };
 }
 
 export const DowntimeTab = {
@@ -661,15 +671,18 @@ export const DowntimeTab = {
     const state = Downtime.state(actor);
     const call = Downtime.current();
     const roles = CPR.roles(actor);
-    // a Medtech with 4+ in a Specialty does that Specialty's Maker work (a Tech's panels, if they're both)
-    const medMaker = roles.medtech !== undefined && roles.tech === undefined ? ACTIONS.tech.filter((a) => MAKER.includes(a.id) && makerDomains(actor, a.id).length) : [];
+    // a Medtech (a Specialty at 4+, or cooking) and a Netrunner (building) do Maker work of their own:
+    // a Tech's panels, under the first of those Roles they have (a Tech has them already)
+    const otherMaker = roles.tech === undefined ? ACTIONS.tech.filter((a) => MAKER.includes(a.id) && makerDomains(actor, a.id).length) : [];
+    const makerUnder = ["medtech", "netrunner"].find((r) => roles[r] !== undefined);
     const groups = Object.entries(ACTIONS)
       .filter(([key]) => key === "anyone" || roles[key] !== undefined)
       .map(([key, actions]) => ({
         key,
         label: key === "anyone" ? L("NEONHOME.Downtime.Anyone") : L(`NEONHOME.Downtime.Role.${key}`),
-        actions: [...actions, ...(key === "medtech" ? medMaker : [])].filter((a) => a.id !== "perkTraining" || Settings.get("perks") !== false).map((a) => ({ ...a, label: L(`NEONHOME.Downtime.Action.${a.id}`), timeLabel: a.time ? formatMinutes(a.time) : "", selected: a.id === ui.action }))
-      }));
+        actions: [...actions, ...(key === makerUnder ? otherMaker : [])].filter((a) => a.id !== "perkTraining" || Settings.get("perks") !== false).map((a) => ({ ...a, label: L(`NEONHOME.Downtime.Action.${a.id}`), timeLabel: a.time ? formatMinutes(a.time) : "", selected: a.id === ui.action }))
+      }))
+      .filter((g) => g.actions.length);
     const projects = ProjectOps.list(actor);
     for (const g of groups) for (const a of g.actions) if (a.id === "projects" && projects.length) a.timeLabel = String(projects.length);
     if (!groups.some((g) => g.actions.some((a) => a.selected))) ui.action = "hustle";
@@ -789,7 +802,6 @@ export const DowntimeTab = {
         });
       }
       if (id === "salvage") return this.act(() => SalvageOps.trip(this.actor, params, { event }));
-      if (id === "synth") return this.act(() => DrugOps.cook(this.actor, params, { event }));
       if (id === "train") return this.act(() => LifeOps.train(this.actor, { ...params, chip: params.chip === "1", push: params.push === "1", focus: params.focus === "1" }, { event }));
       if (id === "source") return this.act(() => LifeOps.source(this.actor, params, { event }));
       if (id === "art") return this.act(() => LifeOps.art(this.actor, params, { event }));
@@ -883,7 +895,7 @@ export const DowntimeTab = {
       const ui = this.uiState.downtime;
       const id = target.dataset.item;
       return this.act(async () => {
-        const bp = await DrugOps.blueprintPiece(this.actor, id);
+        const bp = await MakerOps.blueprintPiece(this.actor, id);
         // fabricate from the new blueprint
         if (bp) {
           const params = (ui.params.fabricate ??= {});
@@ -1002,7 +1014,8 @@ export const DowntimeTab = {
       const made = fabricationOf(item.toObject());
       params().item = data.uuid;
       params().itemInfo = {
-        name: made.data.name, img: made.data.img || item.img, price: made.price, skill: made.skill,
+        name: made.data.name, img: made.data.img || item.img, price: made.price, skill: made.skill, stat: made.stat, dose: made.dose,
+        net: isNetGear(made.data) || (!!made.blueprint && made.skill === RANK_MAKER.net.skill),
         category: L(`NEONHOME.Maint.Price.${PRICE_CATEGORIES[Math.max(0, priceCategory(made.price))].key}`),
         blueprint: made.blueprint, linked: made.linked, held: item.parent === app.actor, type: made.data.type, id: item.id
       };

@@ -1,5 +1,6 @@
 import { MODULE_ID, CHECKED, SYSTEM_ID } from "./constants.js";
 import { Compat } from "./compat.js";
+import { roleKey } from "./data/ip.js";
 
 /** Operation options for writes Neon At Home has already checked against the carry rules. */
 const checked = (extra = {}) => ({ ...extra, [MODULE_ID]: { [CHECKED]: true } });
@@ -15,6 +16,9 @@ const STACKABLE = ["ammo", "clothing", "drug", "gear"];
  * installed items, and the Humanity ledger. Each checks before use so a system update that renames
  * something degrades instead of throwing.
  */
+/** Role keys that are earned through Standing, not bought (a Ganger was the Lawman). */
+const EARNED_KEYS = ["exec", "lawman", "ganger"];
+
 export const CPR = {
   EQUIPPABLE,
 
@@ -145,15 +149,41 @@ export const CPR = {
   /*  Roles and wealth                        */
   /* ---------------------------------------- */
 
-  /** A character's Roles with their Role Ability Ranks: { tech: 4, medtech: 2 } (by role item name). */
+  /** A character's Roles with their Role Ability Ranks: { tech: 4, medtech: 2 } (by role item name; a Rocker or Rockerboy is "rockerboy"). */
   roles(actor) {
     const out = {};
+    // Ganger and Exec are earned: Neon Hub's Street Cred holds the Role and its Rank (the Standing with
+    // the faction joined). With that tracker running, an old Exec or Lawman Role item on the sheet doesn't count.
+    const earned = this.earnedRole(actor);
+    const tracked = !!this.credApi();
     for (const r of actor?.items ?? []) {
       if (r.type !== "role") continue;
-      const key = String(r.name ?? "").toLowerCase().replace(/[^a-z]/g, "");
+      const key = roleKey(r.name);
+      if (tracked && EARNED_KEYS.includes(key)) continue;
       out[key] = Math.max(out[key] ?? 0, Number(r.system?.rank) || 0);
     }
+    if (earned) {
+      out[earned.role] = earned.rank;
+      if (earned.role === "ganger") out.lawman = earned.rank; // the key older tables use for Backup
+    }
     return out;
+  },
+
+  /** Neon Hub's Street Cred API when it tracks earned Roles (1.38.0 and later), else null. */
+  credApi() {
+    const hub = globalThis.game?.modules?.get?.("cpr-neon-hub");
+    const api = hub?.active ? hub.api?.cred : null;
+    return typeof api?.earnedRole === "function" ? api : null;
+  },
+
+  /** The Ganger or Exec Role a character has earned: { role: "ganger"|"exec", rank, faction } or null. */
+  earnedRole(actor) {
+    try {
+      const e = this.credApi()?.earnedRole(actor);
+      return e && Number(e.rank) > 0 ? { role: e.role, rank: Number(e.rank), faction: e.faction ?? null } : null;
+    } catch {
+      return null;
+    }
   },
 
   /** The rank of a role's sub-ability (Fabrication Expertise, Surgery Skill...), 0 without it. */
@@ -300,11 +330,12 @@ export const CPR = {
    * An Interface Check, or a Program's ATK/DEF/damage, through Cyberpunk RED's own netrunning roll
    * (the deck's roll: Interface, the Rezzed Programs' bonuses, wound penalties, its dialog and LUCK,
    * its roll card). Without a deck or a netrunning Role, a plain Interface + 1d10.
-   * @param {object} opts - { ability: backdoor|cloak|control|eyedee|pathfinder|slide|virus|zap|speed|defense,
-   *   program (an item) with executionType atk|def|damage, event, mods: [{ value, source }] }
+   * @param {object} opts - { ability: backdoor|cloak|control|eyedee|pathfinder|slide|virus|zap|speed|defense
+   *   (any other is a plain Interface Check, named by title), program (an item) with executionType
+   *   atk|def|damage, event, mods: [{ value, source }] }
    * @returns {Promise<{total, html, critFail, critSuccess}|null>} null when cancelled
    */
-  async netCheck(actor, { ability = null, program = null, executionType = "atk", event = null, mods = [] } = {}) {
+  async netCheck(actor, { ability = null, program = null, executionType = "atk", event = null, mods = [], title = "" } = {}) {
     const { deck, role, rank } = this.netrunning(actor);
     let roll = null;
     if (deck && role && typeof deck.createRoll === "function") {
@@ -320,6 +351,8 @@ export const CPR = {
       const total = (executionType === "damage" ? 0 : rank) + extra + r.total;
       return { total, html: "", critFail: formula === "1d10" && r.total === 1, critSuccess: formula === "1d10" && r.total === 10, roll: r };
     }
+    // an Interface Check Cyberpunk RED has no name for (Inscribe): ours
+    if (title) roll.rollTitle = title;
     const extra = mods.filter((m) => Number(m?.value));
     if (extra.length && typeof roll.addMod === "function") roll.addMod(extra.map((m) => ({ value: Number(m.value), source: String(m.source ?? "") })));
     if (typeof roll.handleRollDialog === "function") {
@@ -339,7 +372,9 @@ export const CPR = {
       total: Number(roll.resultTotal) || 0,
       html,
       critFail: typeof roll.wasCritFail === "function" ? roll.wasCritFail() : false,
-      critSuccess: typeof roll.wasCritSuccess === "function" ? roll.wasCritSuccess() : false
+      critSuccess: typeof roll.wasCritSuccess === "function" ? roll.wasCritSuccess() : false,
+      // the second d10 a natural 1 took off (0 when criticals aren't being worked out)
+      critRoll: Number(roll.criticalRoll) || 0
     };
   },
 

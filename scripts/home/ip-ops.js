@@ -26,6 +26,9 @@ const SKILL_IMG = `systems/${SYSTEM_ID}/icons/compendium/default/Default_Skill.s
  * Operator). Characters can also take on new specialty Skills (a Language, a Science, a Martial
  * Art...) to spend on.
  */
+/** Earned through Standing (Neon Hub's Street Cred), never bought with IP. */
+const EARNED = ["exec", "lawman"];
+
 export const IPOps = {
   ip(actor) {
     return Number(foundry.utils.getProperty(actor, "system.improvementPoints.value")) || 0;
@@ -145,7 +148,7 @@ export const IPOps = {
     const roles = this.roles(actor);
     const have = new Set(roles.map((r) => roleKey(r.name)));
     const gate = canMulticlass(roles.map((r) => ({ name: r.name, rank: Number(r.system?.rank) || 0 })));
-    return { first: !roles.length, open: gate.ok, low: gate.low, roles: ROLES.filter((r) => !have.has(r.key)) };
+    return { first: !roles.length, open: gate.ok, low: gate.low, roles: ROLES.filter((r) => !have.has(r.key) && !EARNED.includes(r.key)) };
   },
 
   /** The Role's item from Cyberpunk RED's Roles compendium (or any Item compendium of roles). */
@@ -154,12 +157,49 @@ export const IPOps = {
     const candidates = packs.filter((p, i) => i === 0 || /role/i.test(`${p.metadata?.label ?? ""} ${p.metadata?.name ?? ""}`));
     for (const pack of new Set(candidates)) {
       const docs = (await pack.getDocuments()).filter((d) => d.type === "role");
-      const want = role.name.toLowerCase();
+      const want = (role.system ?? role.name).toLowerCase();
       const hit = docs.find((d) => d.name.toLowerCase() === want) || docs.find((d) => roleKey(d.name) === role.key)
         || docs.find((d) => new RegExp(`\\b${want}\\b`).test(d.name.toLowerCase()));
       if (hit) return hit.toObject();
     }
     return null;
+  },
+
+  /**
+   * The GM grants (or takes back) a Rank in a Role, as a reward or a consequence in play: no IP, and
+   * no "every Role at Rank 4" gate. A first Rank adds the Role; taking the last one removes it.
+   * Ganger and Exec aren't granted here: they follow Standing (Neon Hub's Street Cred).
+   * @param {number} [delta] - +1 or -1
+   */
+  async grantRank(actor, key, delta = 1) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.IP.Grant.GmOnly"));
+    const role = ROLES.find((r) => r.key === key);
+    if (!role || EARNED.includes(key)) throw new RuleBlock(L("NEONHOME.IP.Grant.Earned"));
+    const step = delta < 0 ? -1 : 1;
+    let item = this.roles(actor).find((r) => roleKey(r.name) === key) ?? null;
+    const from = item ? Number(item.system?.rank) || 0 : 0;
+    const to = Math.max(0, Math.min(MAX_LEVEL, from + step));
+    if (to === from) return item;
+    if (!item) {
+      const data = await this._roleSource(role);
+      if (!data) throw new RuleBlock(L("NEONHOME.IP.Role.NotFound", { role: role.name }));
+      delete data._id;
+      data.system ??= {};
+      data.system.rank = to;
+      [item] = await actor.createEmbeddedDocuments("Item", [data]);
+    } else if (to === 0) {
+      await item.delete();
+      item = null;
+    } else {
+      await item.update({ "system.rank": to });
+    }
+    await this._ledger(actor, 0, `${L(step > 0 ? "NEONHOME.IP.Grant.LedgerUp" : "NEONHOME.IP.Grant.LedgerDown")}: ${role.name} ${to}`);
+    await ChatMessage.create({
+      content: HomeOps._card(step > 0 ? "fa-solid fa-award" : "fa-solid fa-arrow-trend-down", L(step > 0 ? "NEONHOME.IP.Grant.CardUp" : "NEONHOME.IP.Grant.CardDown", { name: esc(actor.name), role: esc(role.name), ability: esc(role.ability), rank: to })),
+      speaker: ChatMessage.getSpeaker({ actor })
+    });
+    if (item) await this.afterRank(actor, item.id);
+    return item;
   },
 
   /** Add a Role at Rank 1, for 60 IP. */

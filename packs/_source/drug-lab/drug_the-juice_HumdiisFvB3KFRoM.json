@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Simple mixed drug.</b> Lasts 3 seconds.</p><p><b>Primary:</b> The most addictive thing there is. Even if you resist, you think about it for a day.</p><p><b>Secondary (DV17):</b> 1 HL every day without it. Nothing else has taste.</p><p><b>Recipe:</b> Smash, Prime Time, water, lime, berries, cinnamon.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 3 seconds.</p><p><b>Primary:</b> The most addictive thing there is. Even if you resist, you think about it for a day.</p><p><b>Secondary (DV17):</b> 1 HL every day without it. Nothing else has taste.</p>"
     },
     "price": {
       "market": 100
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "simple",
         "dv": 17,
         "lasts": "3 seconds"
       }
@@ -28,7 +27,7 @@
   "_id": "HumdiisFvB3KFRoM",
   "_key": "!items!HumdiisFvB3KFRoM",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 1700,
+  "sort": 500,
   "effects": [],
   "ownership": {
     "default": 0

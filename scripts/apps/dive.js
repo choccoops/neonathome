@@ -5,7 +5,7 @@ import { Compat } from "../compat.js";
 import { formatMinutes } from "../home/downtime.js";
 import { DiveOps } from "../home/dive-ops.js";
 import {
-  BLACK_ICE, ICE_IDS, DEMONS, RIGS, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate
+  BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate
 } from "../data/netarch.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -44,6 +44,18 @@ function feedsOf(actor) {
   }
 }
 
+/** A rig to pick from: what it is, how far it reaches, how long it's safe, and how long to set up. */
+function rigOption(r, selected) {
+  const safe = r.rounds === null ? L("NEONHOME.Dive.Indefinite") : L("NEONHOME.Dive.SafeRounds", { n: r.rounds });
+  return {
+    key: r.id,
+    label: L("NEONHOME.Dive.RigLine", { name: r.name, range: r.range, safe, setup: formatMinutes(r.setup) }),
+    group: L(`NEONHOME.Dive.RigSource.${r.source}`),
+    selected: r.id === selected,
+    tip: L(`NEONHOME.Dive.Special.${r.key}`)
+  };
+}
+
 const KIND_ICON = { password: "fa-solid fa-lock", file: "fa-solid fa-file-code", node: "fa-solid fa-tower-broadcast", ice: "fa-solid fa-skull", empty: "fa-solid fa-square" };
 
 /** One floor as the map shows it: to the runner, only what they've seen or mapped; to the GM, everything. */
@@ -73,6 +85,7 @@ function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
     done,
     here: here === f.key,
     virus: gm && arch.virus === f.key,
+    access: gm && f.access,
     demon: gm && arch.demon?.at === f.key,
     runners,
     note: gm ? f.note : "",
@@ -115,13 +128,16 @@ export const Dive = {
     if (!gm) ui.mode = "run";
     const items = DiveOps.architectures();
     const dive = DiveOps.dive(actor);
+    const rigs = DiveOps.rigs(actor);
+    if (!rigs.some((r) => r.id === ui.rig)) ui.rig = (rigs.find((r) => r.key === "chromeSurfer") ?? rigs[0])?.id ?? null;
     const base = {
       gm,
       mode: ui.mode,
       architect: ui.mode === "architect",
       actorName: actor.name,
       archs: items.map((i) => ({ uuid: i.uuid, id: i.id, name: i.name, selected: ui.arch === i.uuid })),
-      rigs: Object.keys(RIGS).map((k) => ({ key: k, label: L(`NEONHOME.Dive.Rig.${k}`), selected: (ui.rig ?? "chair") === k })),
+      rigs: rigs.map((r) => rigOption(r, ui.rig)),
+      bands: [{ value: "", label: L("NEONHOME.Dive.Band.site"), selected: (ui.band ?? "") === "" }, ...BANDS.map((b) => ({ value: String(b), label: L(`NEONHOME.Dive.Band.${b}`), selected: String(ui.band) === String(b) }))],
       difficulties: DIFFICULTY_KEYS.map((k) => ({ key: k, label: `${L(`NEONHOME.Dive.Difficulty.${k}`)} (DV${DIFFICULTIES[k].dv})`, selected: (ui.difficulty ?? "standard") === k })),
       demons: [{ key: "", label: L("NEONHOME.Dive.NoDemon") }, ...Object.entries(DEMONS).map(([k, d]) => ({ key: k, label: d.name, selected: ui.demon === k }))]
     };
@@ -146,12 +162,18 @@ export const Dive = {
           arch: arch ? {
             uuid: arch.uuid, name: arch.name, difficulty: L(`NEONHOME.Dive.Difficulty.${arch.difficulty}`), dv: DIFFICULTIES[arch.difficulty].dv,
             demon: arch.demon ? DEMONS[arch.demon.type].name : "", depth: deepest(arch), floors: arch.floors.length,
-            branches: new Set(arch.floors.map((f) => f.branch)).size
+            branches: new Set(arch.floors.map((f) => f.branch)).size,
+            // a Data Fortress: what's chained under it
+            fortress: arch.below.length ? (() => {
+              const f = fortress(arch, (u) => DiveOps.arch(fromUuidSync(u)));
+              return L("NEONHOME.Dive.Fortress.Shape", { n: f.archs.length, floors: f.floors });
+            })() : ""
           } : null,
+          belows: arch ? items.filter((i) => i.uuid !== arch.uuid).map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
           map: arch ? mapOf(arch, null, true, runnersAt) : null,
           rows: arch ? arch.floors.map((f) => ({
             key: f.key, branch: f.branch.toUpperCase(), depth: f.depth, dv: f.dv ?? "", ice: f.ice.join(", "), label: f.label, note: f.note,
-            isFile: f.kind === "file", shards: shardChoices(f.shard),
+            isFile: f.kind === "file", shards: shardChoices(f.shard), access: f.access,
             kinds: FLOOR_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Kind.${k}`), selected: k === f.kind }))
           })) : [],
           iceList: ICE_IDS.join(", "),
@@ -182,7 +204,11 @@ export const Dive = {
       ...(dive.demon && !dive.demon.derezzed ? [{ value: "demon", label: DEMONS[arch.demon.type].name, selected: ui.target === "demon" }] : [])
     ];
     const hp = CPR.hp(actor);
-    const safeLeft = dive.rig.until === null ? null : Math.max(0, Math.floor((dive.rig.until - (Number(game.time?.worldTime) || 0)) / 60));
+    const clock = DiveOps.clock(actor, dive);
+    const gear = DiveOps.gear(actor);
+    const special = RIGS[dive.rig.kind] ?? {};
+    const mine = DiveOps.portals(arch.uuid);
+    const deeper = await DiveOps.deeper(actor);
     const downs = below(arch, dive.at).map((f) => ({ key: f.key, label: dive.seen.includes(f.key) || dive.mapped.includes(f.key) ? `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()} · ${L(`NEONHOME.Dive.Kind.${f.kind}`)}` : `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()}` }));
     const blocked = here ? DiveOps.blocks(dive, here) : false;
     return {
@@ -191,14 +217,42 @@ export const Dive = {
         out: false,
         name: arch.name,
         difficulty: L(`NEONHOME.Dive.Difficulty.${arch.difficulty}`),
-        iface: rank,
+        iface: DiveOps.iface(actor, dive),
+        ifaceFull: rank,
         pips: Array.from({ length: Math.max(dive.turn.total, dive.turn.used) }, (_, i) => ({ used: i < dive.turn.used })),
         left: Math.max(0, dive.turn.total - dive.turn.used),
         stealth: dive.stealth,
         stealthLabel: L(`NEONHOME.Dive.Stealth.${dive.stealth}`),
-        rig: dive.rig.kind ? L(`NEONHOME.Dive.Rig.${dive.rig.kind}`) : L("NEONHOME.Dive.NoRigShort"),
-        safe: safeLeft === null ? L("NEONHOME.Dive.Indefinite") : safeLeft > 0 ? formatMinutes(safeLeft) : L("NEONHOME.Dive.BurningOut"),
-        burning: safeLeft === 0 || !dive.rig.kind,
+        rig: dive.rig.kind ? dive.rig.name : L("NEONHOME.Dive.NoRigShort"),
+        rigSpecial: dive.rig.kind ? L(`NEONHOME.Dive.Special.${dive.rig.kind}`) : "",
+        rigStats: dive.rig.kind ? L("NEONHOME.Dive.RigStats", { range: dive.rig.range, slots: special.slots ?? 0, decks: special.decks ?? 1 }) : "",
+        // Dive Time: the Round, the Rounds of safe time and of downtime left, and the last of each
+        round: dive.round,
+        safe: special.noBurnout || clock.safe === null ? L("NEONHOME.Dive.Indefinite") : clock.burning ? L("NEONHOME.Dive.BurningOut") : clock.lastSafe ? L("NEONHOME.Dive.LastSafeShort") : L("NEONHOME.Dive.SafeLeft", { n: clock.safe }),
+        safeTime: clock.safe === null || clock.burning ? "" : formatMinutes(clock.safe * DIVE_ROUND_MINUTES),
+        burning: clock.burning && !special.noBurnout,
+        lastSafe: clock.lastSafe,
+        live: dive.live,
+        timed: clock.timed,
+        downtime: dive.live ? L("NEONHOME.Dive.DowntimeLive") : clock.timed ? L("NEONHOME.Dive.SafeLeft", { n: clock.downtime }) : L("NEONHOME.Dive.DowntimeUntimed"),
+        lastDowntime: clock.lastDowntime,
+        // The Wider NET
+        band: dive.band === null ? L("NEONHOME.Dive.Band.site") : L("NEONHOME.Dive.BandShort", { n: dive.band }),
+        remote: dive.band !== null,
+        pullNote: dive.band ? L("NEONHOME.Dive.PullHud", { pull: dive.pull, noise: dive.band }) : "",
+        gear: ["link", "pro", "uplink", "hydra", "hyperfocus", "biolock", "biomon"].filter((k) => gear[k] && !(k === "link" && gear.pro) && !(k === "pro" && gear.uplink)).map((k) => L(`NEONHOME.Dive.Gear.${k}`)),
+        ghost: dive.ghost,
+        // a Data Fortress: how deep in, and the ways on down
+        fortress: dive.above.length ? L("NEONHOME.Dive.Fortress.Depth", { n: dive.above.length + 1 }) : "",
+        deeper: deeper.map((a) => ({ uuid: a.uuid, label: L("NEONHOME.Dive.Fortress.Down", { arch: a.name }) })),
+        ascend: !here && dive.above.length ? L("NEONHOME.Dive.Fortress.Up", { arch: dive.above.at(-1).name }) : "",
+        // portals: the runner's own into this place, and someone else's to read
+        portals: mine.filter((x) => x.owner === actor.id).map((x) => L("NEONHOME.Dive.PortalLine", { arch: arch.name, floor: floorOf(arch, x.floor)?.depth ?? "?", passkey: x.passkey })),
+        canInscribe: !!here && (gm || here.access || here.key === arch.virus),
+        canReadPortal: mine.some((x) => x.owner !== actor.id && floorOf(arch, x.floor) && (special.wayfinder || x.floor === dive.at)),
+        trackable: DiveOps.trackable(actor).map((a) => ({ id: a.id, name: a.name })),
+        tracks: DiveOps.tracks(actor).map((t) => ({ name: t.name, kept: t.until === null })),
+        spareDecks: special.deckSwitch || gm ? DiveOps.spareDecks(actor).map((i) => ({ id: i.id, label: L("NEONHOME.Dive.SwitchDeck", { deck: i.name }) })) : [],
         hp: hp.value, hpMax: hp.max, hpPct: hp.max ? Math.round((hp.value / hp.max) * 100) : 0,
         cloak: dive.cloak,
         virus: dive.virus,
@@ -242,9 +296,12 @@ export const Dive = {
       const ui = (this.uiState.dive ??= {});
       const root = target.closest(".nah-dive");
       const arch = root?.querySelector("[name=diveArch]")?.value ?? ui.arch;
-      const rig = root?.querySelector("[name=diveRig]")?.value ?? "chair";
+      const rig = root?.querySelector("[name=diveRig]")?.value ?? ui.rig;
       const quiet = !!root?.querySelector("[name=diveQuiet]")?.checked;
-      return this.act(() => DiveOps.jackIn(this.actor, arch, { rig, quiet, event }));
+      const live = !!root?.querySelector("[name=diveLive]")?.checked;
+      const band = root?.querySelector("[name=diveBand]")?.value ?? "";
+      const passkey = root?.querySelector("[name=divePasskey]")?.value ?? "";
+      return this.act(() => DiveOps.jackIn(this.actor, arch, { rig, quiet, live, band: band === "" ? null : Number(band), passkey, event }));
     },
     diveMove(event, target) {
       return this.act(() => DiveOps.move(this.actor, target.dataset.key, { event }));
@@ -257,6 +314,27 @@ export const Dive = {
       const text = root?.querySelector("[name=diveText]")?.value ?? "";
       const dv = root?.querySelector("[name=diveDv]")?.value ?? null;
       return this.act(() => DiveOps.act(this.actor, act, { event, target: tgt === "demon" ? "demon" : Number(tgt), text, dv, dir: target.dataset.dir ?? "up" }));
+    },
+    diveInscribe(event, target) {
+      const dv = target.closest(".nah-dive")?.querySelector("[name=diveInscribeDv]")?.value ?? null;
+      return this.act(() => (target.dataset.read === "1" ? DiveOps.readPortal(this.actor, { dv, event }) : DiveOps.inscribe(this.actor, { dv, event })));
+    },
+    diveTrack(event, target) {
+      const id = target.closest(".nah-dive")?.querySelector("[name=diveTrack]")?.value;
+      return this.act(() => DiveOps.track(this.actor, id, { event }));
+    },
+    diveDescend(event, target) {
+      const quiet = !!target.closest(".nah-dive")?.querySelector("[name=diveDownQuiet]")?.checked;
+      return this.act(() => DiveOps.descend(this.actor, target.dataset.arch, { quiet, event }));
+    },
+    diveAscend() {
+      return this.act(() => DiveOps.ascend(this.actor));
+    },
+    diveLive(event, target) {
+      return this.act(() => DiveOps.setLive(this.actor, target.dataset.on === "1"));
+    },
+    diveSwitchDeck(event, target) {
+      return this.act(() => DiveOps.switchDeck(this.actor, target.dataset.deck));
     },
     diveRez(event, target) {
       const id = target.closest("[data-program]")?.dataset.program;
@@ -325,9 +403,12 @@ export const Dive = {
           const val = (n) => row.querySelector(`[name=${n}]`)?.value ?? "";
           const ice = val("ice").split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => BLACK_ICE[x]);
           const kind = val("kind") || f.kind;
-          return { ...f, kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note"), shard: kind === "file" ? (row.querySelector("[name=shard]") ? val("shard") : f.shard) : "" };
+          return { ...f, kind, dv: val("dv") === "" ? null : Number(val("dv")), ice, label: val("label"), note: val("note"), shard: kind === "file" ? (row.querySelector("[name=shard]") ? val("shard") : f.shard) : "", access: row.querySelector("[name=access]") ? !!row.querySelector("[name=access]").checked : f.access };
         });
-        await DiveOps.save(item, { ...arch, floors });
+        // a Data Fortress: the architectures chained under this one
+        const pick = root.querySelector("[name=archBelow]");
+        const belowNow = pick ? [...pick.selectedOptions].map((o) => o.value).filter(Boolean) : arch.below;
+        await DiveOps.save(item, { ...arch, floors, below: belowNow });
         ui.flash = "saved";
       });
     },
@@ -365,7 +446,7 @@ export const Dive = {
     diveSend(event, target) {
       const ui = (this.uiState.dive ??= {});
       const root = target.closest(".nah-dive");
-      const rig = root?.querySelector("[name=diveRig]")?.value ?? "chair";
+      const rig = root?.querySelector("[name=diveRig]")?.value ?? ui.rig;
       return this.act(() => DiveOps.jackIn(this.actor, ui.arch, { rig }));
     }
   },
@@ -373,7 +454,7 @@ export const Dive = {
   onRender(app, root) {
     const ui = (app.uiState.dive ??= {});
     // remember the picks between redraws
-    for (const [name, key] of [["diveTarget", "target"], ["diveRig", "rig"], ["diveArch", "arch"]]) {
+    for (const [name, key] of [["diveTarget", "target"], ["diveRig", "rig"], ["diveArch", "arch"], ["diveBand", "band"]]) {
       const el = root.querySelector(`[name=${name}]`);
       el?.addEventListener("change", () => (ui[key] = el.value));
     }

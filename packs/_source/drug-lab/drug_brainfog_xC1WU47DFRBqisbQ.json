@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Complex mixed drug.</b> Lasts 1 minute.</p><p><b>Primary:</b> Erases memory: 1 dose the last hour, 2 a day, 3 a week, 4 a month, 5 a year, 6+ five years. −1 to everything. Memory returns when it wears off.</p><p><b>Secondary (DV13):</b> The memories are gone for good. Therapy can bring some back.</p><p><b>Recipe:</b> Blue Glass ×2, Smash, Timewarp, exotic chemical.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 1 minute.</p><p><b>Primary:</b> Erases memory: 1 dose the last hour, 2 a day, 3 a week, 4 a month, 5 a year, 6+ five years. −1 to everything. Memory returns when it wears off.</p><p><b>Secondary (DV13):</b> The memories are gone for good. Therapy can bring some back.</p>"
     },
     "price": {
       "market": 1000
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "complex",
         "dv": 13,
         "lasts": "1 minute"
       }
@@ -28,7 +27,7 @@
   "_id": "xC1WU47DFRBqisbQ",
   "_key": "!items!xC1WU47DFRBqisbQ",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 2900,
+  "sort": 1100,
   "effects": [],
   "ownership": {
     "default": 0

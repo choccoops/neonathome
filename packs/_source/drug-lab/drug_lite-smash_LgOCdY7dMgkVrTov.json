@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Simple mixed drug.</b> Lasts 2 hours.</p><p><b>Primary:</b> +1 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.</p><p><b>Secondary (DV11):</b> As Smash.</p><p><b>Recipe:</b> Smash, water.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 2 hours.</p><p><b>Primary:</b> +1 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.</p><p><b>Secondary (DV11):</b> As Smash.</p>"
     },
     "price": {
       "market": 20
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "simple",
         "dv": 11,
         "lasts": "2 hours"
       }
@@ -28,7 +27,7 @@
   "_id": "LgOCdY7dMgkVrTov",
   "_key": "!items!LgOCdY7dMgkVrTov",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 900,
+  "sort": 100,
   "effects": [],
   "ownership": {
     "default": 0

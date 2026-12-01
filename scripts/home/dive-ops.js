@@ -1,8 +1,11 @@
-import { MODULE_ID, SYSTEM_ID } from "../constants.js";
+import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
+import { HQ } from "./hq.js";
+import { Downtime, formatMinutes } from "./downtime.js";
 import {
-  BLACK_ICE, DEMONS, RIGS, DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors
+  BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
+  DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors
 } from "../data/netarch.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -13,15 +16,39 @@ export const DIVE_FLAG = "dive";
 export const ARCH_FLAG = "arch";
 /** ActiveEffect flag: when a Black ICE effect wears off (world time, seconds). */
 export const DIVE_EXPIRES = "diveExpires";
+/** Actor flags: the portals a runner has Inscribed, the runners they've Tracked, and their 24-hour lockouts. */
+export const PORTALS_FLAG = "portals";
+export const TRACKS_FLAG = "tracks";
+export const LOCKS_FLAG = "diveLocks";
 
 const now = () => Number(game.time?.worldTime) || 0;
+/** What a portal's passkey is made of (nothing that reads as something else). */
+const PASSKEY = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const roll = async (f) => (await new Roll(String(f)).evaluate());
 /** A roll made for the other side, with its dice: "11 (7 + 4)". */
 const shown = (r) => (r?.result && String(r.result) !== String(r.total) ? `${r.total} (${esc(r.result)})` : r?.total ?? "—");
 
-/** Fill in a stored dive. */
-export function normalizeDive(raw) {
-  if (!raw || typeof raw !== "object" || !raw.arch) return null;
+/** A dive's rig as stored: its key (null: none), name, Range, safe Rounds (null: no limit), set-up minutes. */
+function normalizeRig(raw) {
+  const key = rigKey(raw?.kind);
+  if (!key) return { kind: null, name: "", range: 0, rounds: 0, setup: 0, suite: false, lined: false };
+  const base = rigOf(key);
+  // a dive begun before Dive Rounds has no count of its own: the catalogue's
+  const rounds = raw.rounds === null ? null : raw.rounds === undefined ? base.rounds : Math.max(0, Math.floor(Number(raw.rounds) || 0));
+  return {
+    kind: key,
+    name: String(raw.name || base.name),
+    range: Math.max(0, Math.min(5, Math.floor(Number(raw.range ?? base.range) || 0))),
+    rounds,
+    setup: Math.max(0, Math.floor(Number(raw.setup ?? base.setup) || 0)),
+    // one of a Headquarters' Deep Dive Suite (its line already reaches a band further: no Long Distance Link on top)
+    suite: !!raw.suite,
+    lined: !!raw.lined
+  };
+}
+
+/** One architecture's worth of a dive: where the runner is in it and what they've done there. */
+function normalizeLevel(raw) {
   return {
     arch: String(raw.arch),
     name: String(raw.name ?? ""),
@@ -31,14 +58,40 @@ export function normalizeDive(raw) {
     floors: raw.floors && typeof raw.floors === "object" ? raw.floors : {},
     demon: raw.demon && typeof raw.demon === "object" ? { rez: Number(raw.demon.rez) || 0, derezzed: !!raw.demon.derezzed } : null,
     stealth: raw.stealth === "unseen" ? "unseen" : "seen",
-    rig: { kind: RIGS[raw.rig?.kind] ? raw.rig.kind : null, until: raw.rig?.until ?? null },
-    turn: { used: Number(raw.turn?.used) || 0, total: Number(raw.turn?.total) || 0, slowed: Number(raw.turn?.slowed) || 0, locked: !!raw.turn?.locked, slid: !!raw.turn?.slid, rezzed: Array.isArray(raw.turn?.rezzed) ? raw.turn.rezzed : [] },
-    cloak: raw.cloak === null || raw.cloak === undefined ? null : Number(raw.cloak),
-    virus: raw.virus ?? null,
-    log: Array.isArray(raw.log) ? raw.log.slice(-40) : [],
-    startedAt: Number(raw.startedAt) || 0,
     // the architecture as it was when they jacked in (a player can't always read the GM's item)
     layout: raw.layout && typeof raw.layout === "object" ? normalizeArch(raw.layout) : null
+  };
+}
+
+/** Fill in a stored dive (one from before Dive Rounds, range bands and fortresses too). */
+export function normalizeDive(raw) {
+  if (!raw || typeof raw !== "object" || !raw.arch) return null;
+  const band = raw.band === null || raw.band === undefined || raw.band === "" ? null : Math.max(0, Math.min(5, Math.floor(Number(raw.band) || 0)));
+  return {
+    ...normalizeLevel(raw),
+    rig: normalizeRig(raw.rig),
+    // Dive Time: the Round they're in (each ten minutes outside), and whether it's run live with a fight
+    round: Math.max(1, Math.floor(Number(raw.round) || 1)),
+    live: !!raw.live,
+    // The Wider NET: the range band (null: on site) and the Interface the distance costs
+    band,
+    pull: band === null ? 0 : Math.max(0, Math.floor(Number(raw.pull) || 0)),
+    turn: {
+      used: Number(raw.turn?.used) || 0, total: Number(raw.turn?.total) || 0, slowed: Number(raw.turn?.slowed) || 0, locked: !!raw.turn?.locked, slid: !!raw.turn?.slid,
+      rezzed: Array.isArray(raw.turn?.rezzed) ? raw.turn.rezzed : [],
+      // a chair's once-a-Round tricks, used
+      soul: !!raw.turn?.soul, ronin: !!raw.turn?.ronin, admin: raw.turn?.admin === "free" || raw.turn?.admin === "used" ? raw.turn.admin : ""
+    },
+    cloak: raw.cloak === null || raw.cloak === undefined ? null : Number(raw.cloak),
+    virus: raw.virus ?? null,
+    // a Digital Ghost's free Jack Out, once a Watcher has found them
+    ghost: !!raw.ghost,
+    // what's fired once this dive: a Safety Seat's Speedheal, a Biomon Support's dose at each wound
+    once: raw.once && typeof raw.once === "object" ? { ...raw.once } : {},
+    // a Data Fortress: the architectures gone down through to get here, top first
+    above: (Array.isArray(raw.above) ? raw.above : []).filter((l) => l && typeof l === "object" && l.arch).map(normalizeLevel),
+    log: Array.isArray(raw.log) ? raw.log.slice(-40) : [],
+    startedAt: Number(raw.startedAt) || 0
   };
 }
 
@@ -47,6 +100,10 @@ export function normalizeDive(raw) {
  * floor, the NET Actions, Black ICE and Demons, Programs from their deck, stealth, and Burnout.
  * Everything a dive is rides on the netrunner (an actor flag); the architecture is a Cyberpunk RED
  * NET Architecture item, its full layout in a flag.
+ *
+ * Dive Time: a Round is ten minutes outside. A rig's safe time is counted in Rounds; each Round
+ * spends ten minutes of the runner's downtime (Neon Hub's), and at none left they're pulled out
+ * unsafely. Run live (alongside a fight) a Round costs no downtime, only the rig's safe time.
  */
 export const DiveOps = {
   /* ---------------------------------------- */
@@ -85,6 +142,11 @@ export const DiveOps = {
   async save(item, layout) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const arch = normalizeArch(layout);
+    // a Data Fortress: two to six architectures, 60 floors top to bottom, and no going round in circles
+    if (arch.below.length) {
+      const f = fortress({ ...arch, uuid: item.uuid }, (u) => (u === item.uuid ? { ...arch, uuid: u } : this.arch(fromUuidSync(u))));
+      if (f.error) throw new RuleBlock(L(`NEONHOME.Dive.Fortress.${f.error}`, { n: f.archs.length, floors: f.floors }));
+    }
     await item.update({ "system.floors": cprFloors(arch), [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
     // anyone under in it now runs the new layout
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
@@ -136,10 +198,89 @@ export const DiveOps = {
     return name === k ? key.charAt(0).toUpperCase() + key.slice(1) : name;
   },
 
+  /* ---------------------------------------- */
+  /*  Rigs, gear and distance                 */
+  /* ---------------------------------------- */
+
+  /**
+   * The Deep Dive gear a runner has, by item name: a Long Distance Link (and its Professional
+   * grade) and a Biolock or Biomon Support among their deck's Hardware, a Satellite Uplink in their
+   * chrome (a Professional Link built in), a Microtech Hydra deck, a Rezzed Hyperfocus.
+   */
+  gear(actor) {
+    const { deck } = CPR.netrunning(actor);
+    const inDeck = (deck?.system?.installedItems?.list ?? []).map((id) => actor.items.get(id)).filter(Boolean);
+    const named = (list, re) => list.some((i) => re.test(i.name ?? ""));
+    const all = actor?.items?.filter?.(() => true) ?? [];
+    const uplink = all.some((i) => /satellite uplink/i.test(i.name ?? "") && (i.type !== "cyberware" || CPR.isInstalled(i) || i.type === "itemUpgrade"));
+    const linked = named(inDeck, /^long distance link/i);
+    return {
+      link: linked || uplink,
+      pro: named(inDeck, /^long distance link.*professional/i) || uplink,
+      uplink,
+      hydra: /microtech hydra/i.test(deck?.name ?? ""),
+      hyperfocus: inDeck.some((i) => i.type === "program" && /^hyperfocus/i.test(i.name) && i.system?.isRezzed),
+      biolock: named(inDeck, /^biolock/i),
+      biomon: named(inDeck, /^biomon support/i) || named(all, /^biomon support/i)
+    };
+  },
+
+  /** A rig item's own numbers: Neon Hub's diveRig flag, else its name in the catalogue (the old "Netrunning Chair" too). */
+  _rigItem(item) {
+    const hub = item?.flags?.[NEON_HUB_ID]?.diveRig;
+    const key = rigKey(hub?.special) ?? rigKey(item?.getFlag?.(MODULE_ID, "diveRig")) ?? rigKey(item?.name);
+    if (!key || !["gear", "cyberware", "itemUpgrade", "vehicle"].includes(item.type ?? "gear")) return null;
+    const over = hub && typeof hub === "object" ? { range: hub.range, minutes: hub.safeMinutes, slots: hub.slots, decks: hub.decks } : {};
+    for (const k of Object.keys(over)) if (over[k] === undefined) delete over[k];
+    return rigOf(key, { ...over, name: item.name });
+  },
+
+  /**
+   * The rigs a runner can dive from: the ones they own, what their crew's Headquarters has (the
+   * Deep Dive Suite: its plumbed bath, their own chairs in its bays, its cradle), and a tub of ice,
+   * which anyone can fill. The GM can also sit them in any rig of the catalogue.
+   * @returns {{id, key, name, range, minutes, rounds, slots, decks, setup, source, suite, lined, ice}[]}
+   */
+  rigs(actor, { gm = game.user.isGM } = {}) {
+    const out = [];
+    const owned = (actor?.items?.filter?.(() => true) ?? []).map((i) => ({ item: i, rig: this._rigItem(i) })).filter((x) => x.rig);
+    for (const { item, rig } of owned) out.push({ ...rig, id: `item:${item.id}`, source: "item", ice: RIGS[rig.key].bath ? ICE_EB : 0 });
+    const suite = HQ.deepDive(actor);
+    if (suite) {
+      const hq = suite.hq?.name ?? "";
+      if (suite.bath) out.push({ ...rigOf("iceBath", { range: suite.bath.range, minutes: suite.bath.safeMinutes, slots: suite.bath.slots, decks: suite.bath.decks, setup: suite.bath.setupMinutes, name: L("NEONHOME.Dive.Suite.bath", { hq }) }), id: "hq:bath", source: "hq", suite: true, lined: true, ice: suite.bath.freeIce === false ? ICE_EB : 0 });
+      if (suite.chairs) {
+        const bonus = Math.max(0, Math.floor(Number(suite.chairs.rangeBonus) || 0));
+        const mult = Number(suite.chairs.safeMultiplier) || 1;
+        for (const { item, rig } of owned.filter((x) => !RIGS[x.rig.key].bath)) {
+          out.push({ ...rigOf(rig.key, { ...rig, range: Math.min(5, rig.range + bonus), minutes: rig.minutes === null ? null : Math.floor(rig.minutes * mult), name: L("NEONHOME.Dive.Suite.chair", { rig: rig.name, hq }) }), id: `hq:${item.id}`, source: "hq", suite: true, lined: bonus > 0 && !suite.chairs.stacksWithLink, ice: 0 });
+        }
+      }
+      if (suite.cradle) out.push({ ...rigOf("cradle", { range: suite.cradle.range, minutes: suite.cradle.safeMinutes, slots: suite.cradle.slots, decks: suite.cradle.decks, name: L("NEONHOME.Dive.Suite.cradle", { hq }) }), id: "hq:cradle", source: "hq", suite: true, lined: true, ice: 0 });
+    }
+    if (!out.some((r) => r.key === "iceBath" && r.source === "item")) out.push({ ...rigOf("iceBath", { name: L("NEONHOME.Dive.TubOfIce") }), id: "tub", source: "tub", ice: ICE_EB });
+    if (gm) for (const k of RIG_KEYS) out.push({ ...rigOf(k), id: `any:${k}`, source: "gm", ice: 0 });
+    return out;
+  },
+
+  /** The rig asked for: one of rigs() by its id, or the first of a kind (a key, an old "chair", a name). */
+  _pickRig(actor, wanted) {
+    const list = this.rigs(actor);
+    const byId = list.find((r) => r.id === wanted);
+    if (byId) return byId;
+    const key = rigKey(wanted);
+    return key ? list.find((r) => r.key === key) ?? null : null;
+  },
+
+  /** The Interface a runner dives at: their Rank, less what the distance takes. */
+  iface(actor, dive) {
+    return Math.max(0, CPR.netrunning(actor).rank - (dive?.pull ?? 0));
+  },
+
   /** NET Actions a Turn for this runner now. */
   actions(actor, dive) {
-    const { deck, rank } = CPR.netrunning(actor);
-    return netActions(rank, { immersed: true, hummingbird: /hummingbird/i.test(deck?.name ?? ""), slowed: dive?.turn?.slowed ?? 0 });
+    const { deck } = CPR.netrunning(actor);
+    return netActions(this.iface(actor, dive), { immersed: true, hummingbird: /hummingbird/i.test(deck?.name ?? ""), slowed: dive?.turn?.slowed ?? 0 });
   },
 
   /** Spend NET Actions this Turn (the GM can go past them). */
@@ -148,9 +289,45 @@ export const DiveOps = {
     dive.turn.used += n;
   },
 
-  /** An Immersion Cradle: +1 to every Interface Check inside the architecture. */
+  /** What rides on every Interface Check of a dive: an Immersion Cradle's +1, the pull of the distance. */
   _rigMods(dive) {
-    return dive?.rig?.kind === "cradle" ? [{ value: 1, source: L("NEONHOME.Dive.Rig.cradle") }] : [];
+    const out = [];
+    const bonus = RIGS[dive?.rig?.kind]?.iface ?? 0;
+    if (bonus) out.push({ value: bonus, source: dive.rig.name });
+    if (dive?.pull) out.push({ value: -dive.pull, source: L("NEONHOME.Dive.Pull") });
+    return out;
+  },
+
+  /**
+   * An Interface Check (or a Program's roll) on a dive: Cyberpunk RED's roll, with the rig and the
+   * distance on it. A Microtech Hydra: a natural 1 doesn't implode (the second die is given back).
+   */
+  async _roll(actor, dive, opts = {}) {
+    const res = await CPR.netCheck(actor, { ...opts, mods: [...this._rigMods(dive), ...(opts.mods ?? [])] });
+    if (res?.critFail && res.critRoll && opts.executionType !== "damage" && this.gear(actor).hydra) {
+      res.total += res.critRoll;
+      res.html = `${res.html ?? ""}<p class="nah-check">${L("NEONHOME.Dive.Hydra", { n: res.critRoll, total: res.total })}</p>`;
+    }
+    return res;
+  },
+
+  /**
+   * Dive Time for this runner now: whether the dive spends their downtime (Neon Hub's, and not run
+   * live), the Rounds of it left, and the Rounds of the rig's safe time left (null: no limit).
+   */
+  clock(actor, dive) {
+    const st = Downtime.state(actor);
+    const timed = !dive?.live && st.active && st.source === "hub";
+    const safe = !dive?.rig?.kind ? 0 : dive.rig.rounds === null ? null : Math.max(0, dive.rig.rounds - dive.round);
+    return {
+      timed,
+      // Rounds after this one the downtime still pays for
+      downtime: timed ? Math.floor(Math.max(0, st.left) / DIVE_ROUND_MINUTES) : null,
+      safe,
+      burning: !dive?.rig?.kind || (dive.rig.rounds !== null && dive.round > dive.rig.rounds),
+      lastSafe: safe === 0 && !!dive?.rig?.kind && dive.round === dive.rig.rounds,
+      lastDowntime: timed && st.left < DIVE_ROUND_MINUTES
+    };
   },
 
   _floorState(dive, key) {
@@ -174,20 +351,50 @@ export const DiveOps = {
   },
 
   /**
-   * Jack in to an architecture (Requirements for a Deep Dive: a deck, a cooling rig, a link). Quiet:
+   * Jack in to an architecture (Requirements for a Deep Dive: a deck, a rig, a way in, time). Quiet:
    * one more NET Action, Interface + 1d10 against every Watcher's (its Demon).
-   * @param {object} opts - { rig: iceBath|chair|cradle, quiet, event }
+   * @param {object} opts - { rig: one of rigs() by id (or a kind: iceBath, chromeSurfer, the old
+   *   "chair"...), band: null on site, 0-5 remote, live: run alongside a fight (no downtime spent),
+   *   passkey: step in through a portal, quiet, event }
    */
-  async jackIn(actor, archUuid, { rig = "chair", quiet = false, event = null } = {}) {
+  async jackIn(actor, archUuid, { rig = null, band = null, live = false, passkey = "", quiet = false, event = null } = {}) {
     if (this.dive(actor)) throw new RuleBlock(L("NEONHOME.Dive.Already", { name: actor.name }));
     const item = await fromUuid(archUuid);
     const arch = this.arch(item);
     if (!arch?.floors.length) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
     const { deck, rank } = CPR.netrunning(actor);
-    if (!deck && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Deck.NoDeck", { name: actor.name }));
-    if (!RIGS[rig] && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.NoRig"));
+    const gm = game.user.isGM;
+    if (!deck && !gm) throw new RuleBlock(L("NEONHOME.Deck.NoDeck", { name: actor.name }));
+    // no rig, no dive (the GM can throw them in anyway: Burnout from the first Turn)
+    const chosen = this._pickRig(actor, rig ?? "chromeSurfer") ?? (rig === null ? this.rigs(actor).find((r) => r.source !== "gm") : null);
+    if (!chosen && !gm) throw new RuleBlock(L("NEONHOME.Dive.NoRig", { name: actor.name }));
+    // The Wider NET: on site, or out through the CitiNet to a range band
+    const gear = this.gear(actor);
+    const far = reach({ rank, range: chosen?.range ?? 0, band, link: gear.link && !chosen?.lined, pro: gear.pro });
+    if (far.remote && chosen && RIGS[chosen.key].bath && far.over > 0 && !gm) throw new RuleBlock(L("NEONHOME.Dive.BathReach", { rig: chosen.name, n: far.reach }));
+    // a portal: the passkey of one cut into this architecture
+    const portal = passkey ? this.portals(arch.uuid).find((x) => x.passkey === String(passkey).trim().toUpperCase()) : null;
+    if (passkey && (!portal || !floorOf(arch, portal.floor))) throw new RuleBlock(L("NEONHOME.Dive.NoPortal"));
+    // the ice, and the time: the rig's setup and the first Round, from their downtime
+    const ice = chosen?.ice && (!gm || CPR.wealth(actor) >= chosen.ice) ? chosen.ice : 0;
+    if (ice && CPR.wealth(actor) < ice) throw new RuleBlock(L("NEONHOME.Dive.NoIce", { name: actor.name, eb: `${ice}eb` }));
+    const st = Downtime.state(actor);
+    const timed = !live && st.active && st.source === "hub";
+    const minutes = (chosen?.setup ?? 0) + DIVE_ROUND_MINUTES;
+    const label = L("NEONHOME.Dive.TimeLabel", { arch: arch.name });
+    if (timed) Downtime.require(actor, minutes);
+    // too deep: the current takes them before they're in
+    if (far.drowned) {
+      const rolls = [];
+      const text = await this.brain(actor, TOO_DEEP, rolls, { band: far.band, uplink: gear.uplink });
+      await this._card(actor, L(`NEONHOME.Dive.TooDeep.${rank < REMOTE_INTERFACE ? "rank" : "pull"}`, { name: esc(actor.name), arch: esc(arch.name), band: far.band, n: far.pull }) + ` ${text}`, "fa-solid fa-water", rolls);
+      return null;
+    }
     const dive = normalizeDive({ arch: arch.uuid, name: arch.name, startedAt: now(), layout: arch });
-    dive.rig = { kind: RIGS[rig] ? rig : null, until: RIGS[rig]?.minutes ? now() + RIGS[rig].minutes * 60 : null };
+    dive.rig = normalizeRig(chosen ? { kind: chosen.key, name: chosen.name, range: chosen.range, rounds: chosen.rounds, setup: chosen.setup, suite: chosen.suite, lined: chosen.lined } : null);
+    dive.live = !!live;
+    dive.band = far.band;
+    dive.pull = far.pull;
     dive.turn.total = this.actions(actor, dive);
     dive.demon = arch.demon ? { rez: DEMONS[arch.demon.type].rez, derezzed: false } : null;
     this._spend(dive, quiet ? 2 : 1);
@@ -195,21 +402,58 @@ export const DiveOps = {
     let html = "";
     let check = "";
     if (quiet) {
-      dive.stealth = "unseen";
-      if (arch.demon) {
-        const me = await CPR.netCheck(actor, { ability: "cloak", event, mods: this._rigMods(dive) });
-        if (!me) return null;
-        const them = await roll(`1d10 + ${DEMONS[arch.demon.type].iface}`);
-        html = me.html;
-        if (me.total <= them.total) dive.stealth = "seen";
-        check = this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: shown(them) }), dive.stealth !== "seen");
-        verdict = L(`NEONHOME.Dive.Quiet.${dive.stealth}`, { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: them.total });
-      } else verdict = L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" });
+      const q = await this._quiet(actor, dive, arch, event);
+      if (!q) return null;
+      ({ html, check, verdict } = q);
     }
+    if (portal) {
+      dive.at = portal.floor;
+      dive.seen = [...new Set([...dive.seen, ...pathTo(arch, portal.floor).map((f) => f.key)])];
+      verdict += ` ${L("NEONHOME.Dive.ThroughPortal", { floor: floorOf(arch, portal.floor).depth })}`;
+    }
+    // a Paladin: one Armor Program Rezzed for no NET Action
+    const special = RIGS[dive.rig.kind] ?? {};
+    if (special.paladin) {
+      const armor = this.programs(actor).find((x) => /^armor$/i.test(x.name) && !x.system?.isRezzed);
+      if (armor) {
+        await armor.update({ "system.isRezzed": true });
+        verdict += ` ${L("NEONHOME.Dive.Special.paladinIn", { rig: esc(dive.rig.name) })}`;
+      }
+    }
+    // a Wayfinder: any open portal in the place, known at once
+    if (special.wayfinder) {
+      const open = this.portals(arch.uuid).filter((x) => floorOf(arch, x.floor));
+      if (open.length) verdict += ` ${L("NEONHOME.Dive.Special.wayfinderIn", { rig: esc(dive.rig.name), floors: open.map((x) => floorOf(arch, x.floor).depth).join(", ") })}`;
+    }
+    const where = far.remote ? L("NEONHOME.Dive.FromBand", { rig: esc(dive.rig.name || L("NEONHOME.Dive.NoRigShort")), band: L(`NEONHOME.Dive.Band.${far.band}`), pull: far.pull ? L("NEONHOME.Dive.PullNote", { n: far.pull }) : "" }) : L("NEONHOME.Dive.FromSite", { rig: esc(dive.rig.name || L("NEONHOME.Dive.NoRigShort")) });
+    verdict += ` <small>${where}${dive.live ? ` ${L("NEONHOME.Dive.LiveNote")}` : timed ? ` ${L("NEONHOME.Dive.TimeNote", { time: formatMinutes(minutes) })}` : ""}</small>`;
+    if (ice) await CPR.changeWealth(actor, -ice, L("NEONHOME.Dive.IceLedger"));
+    if (timed) await Downtime.spend(actor, minutes, { label, data: { action: "dive", arch: arch.uuid } });
     this._log(dive, verdict);
     await this._save(actor, dive);
     await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
     return dive;
+  },
+
+  /** A Quiet Jack In (at the door, and at every architecture of a fortress): Cloak against the Demon watching. */
+  async _quiet(actor, dive, arch, event) {
+    dive.stealth = "unseen";
+    if (!arch.demon) return { html: "", check: "", verdict: L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" }) };
+    const me = await this._roll(actor, dive, { ability: "cloak", event });
+    if (!me) return null;
+    const them = await roll(`1d10 + ${DEMONS[arch.demon.type].iface}`);
+    if (me.total <= them.total) this._seen(dive);
+    return {
+      html: me.html,
+      check: this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: shown(them) }), dive.stealth !== "seen"),
+      verdict: L(`NEONHOME.Dive.Quiet.${dive.stealth}`, { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: them.total })
+    };
+  },
+
+  /** A Watcher has found the runner. In a Digital Ghost they know it, and may Jack Out safely for no NET Action. */
+  _seen(dive) {
+    if (dive.stealth === "unseen" && RIGS[dive.rig.kind]?.ghost) dive.ghost = true;
+    dive.stealth = "seen";
   },
 
   /** Load the architecture a dive is in. */
@@ -264,7 +508,7 @@ export const DiveOps = {
       if (it.derezzed || it.met) continue;
       const def = BLACK_ICE[it.id];
       const unseen = dive.stealth === "unseen";
-      const me = await CPR.netCheck(actor, { ability: unseen ? "cloak" : "speed", event, mods: this._rigMods(dive) });
+      const me = await this._roll(actor, dive, { ability: unseen ? "cloak" : "speed", event });
       if (!me) return;
       const them = await roll(`1d10 + ${unseen ? def.per : def.spd}`);
       it.met = true;
@@ -324,8 +568,8 @@ export const DiveOps = {
     }
     this._spend(dive, 1);
     // Skunks still up on this floor make Sliding harder
-    const mods = [...this._rigMods(dive), ...(action === "slide" ? (st.ice ?? []).filter((i) => i.id === "skunk" && !i.derezzed).map(() => ({ value: -2, source: "Skunk" })) : [])];
-    const me = await CPR.netCheck(actor, { ability, event, mods });
+    const mods = action === "slide" ? (st.ice ?? []).filter((i) => i.id === "skunk" && !i.derezzed).map(() => ({ value: -2, source: "Skunk" })) : [];
+    const me = await this._roll(actor, dive, { ability, event, mods });
     if (!me) {
       dive.turn.used -= 1;
       return null;
@@ -348,7 +592,7 @@ export const DiveOps = {
       case "control":
         ok = me.total > (here.dv ?? 0);
         if (ok) st.controlled = true;
-        // taking a Control Node always breaks stealth
+        // taking a Control Node always breaks stealth (the alarm, not a Watcher's eye: no Ghost's warning)
         dive.stealth = "seen";
         verdict = L(`NEONHOME.Dive.Result.control.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: here.dv, node: esc(here.label || L("NEONHOME.Dive.Kind.node")) });
         break;
@@ -400,6 +644,7 @@ export const DiveOps = {
           who.rez = Math.max(0, who.rez - dmg.total);
           if (!who.rez) who.derezzed = true;
           verdict = L("NEONHOME.Dive.Result.zap.ok", { name: esc(actor.name), target: isDemon ? DEMONS[arch.demon.type].name : BLACK_ICE[st.ice[target].id].name, n: dmg.total, rez: who.rez });
+          if (!who.rez && !isDemon) verdict += this._soulEater(dive);
         } else verdict = L("NEONHOME.Dive.Result.zap.fail", { name: esc(actor.name), them: them.total });
         break;
       }
@@ -413,8 +658,11 @@ export const DiveOps = {
         const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
         ok = me.total > target;
         against = `DV${target}`;
-        if (ok) dive.virus = { text: String(text ?? ""), total: me.total };
+        // at the deepest floor of a Data Fortress, a Virus reaches every architecture in it
+        const all = dive.above.length && !arch.below.length ? [...dive.above.map((l) => l.name), arch.name] : null;
+        if (ok) dive.virus = { text: String(text ?? ""), total: me.total, reach: all };
         verdict = L(`NEONHOME.Dive.Result.virus.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, text: esc(text) });
+        if (ok && all) verdict += ` ${L("NEONHOME.Dive.Fortress.virus", { archs: all.map(esc).join(", ") })}`;
         break;
       }
     }
@@ -482,7 +730,13 @@ export const DiveOps = {
     const p = actor.items.get(programId);
     if (!p || p.type !== "program") throw new RuleBlock(L("NEONHOME.Error.NotFound"));
     if (on && dive.turn.rezzed.includes(programId) && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.OncePerRound", { program: p.name }));
-    this._spend(dive, 1);
+    // a Paladin's Armor can't be Derezzed
+    if (!on && RIGS[dive.rig.kind]?.paladin && p.id === this._shielded(actor, dive)?.id) throw new RuleBlock(L("NEONHOME.Dive.Special.paladinHolds", { program: p.name }));
+    // a System Admin's Secret: the first NET Action a Round spent activating Black ICE activates a second too
+    const blackIce = on && /blackice/i.test(p.system?.class ?? "");
+    const second = blackIce && RIGS[dive.rig.kind]?.admin && dive.turn.admin === "free";
+    if (!second) this._spend(dive, 1);
+    if (blackIce && RIGS[dive.rig.kind]?.admin) dive.turn.admin = dive.turn.admin === "" ? "free" : "used";
     if (on) dive.turn.rezzed.push(programId);
     await p.update({ "system.isRezzed": !!on });
     this._log(dive, L(`NEONHOME.Dive.Log.${on ? "rez" : "derez"}`, { program: p.name }));
@@ -504,10 +758,22 @@ export const DiveOps = {
     const victim = isDemon ? dive.demon : (st.ice ?? [])[target];
     if (!victim || victim.derezzed) throw new RuleBlock(L("NEONHOME.Dive.Need.target"));
     this._spend(dive, 1);
-    const me = await CPR.netCheck(actor, { program: p, executionType: "atk", event, mods: this._rigMods(dive) });
+    let me = await this._roll(actor, dive, { program: p, executionType: "atk", event });
     if (!me) {
       dive.turn.used -= 1;
       return null;
+    }
+    // a Musashi Ronin: the first Sword or Banhammer a Round is rolled twice, the better kept, and deals 1d6 more
+    const ronin = RIGS[dive.rig.kind]?.ronin && /^(sword|banhammer)$/i.test(p.name) && !dive.turn.ronin;
+    let twice = "";
+    if (ronin) {
+      dive.turn.ronin = true;
+      const again = await this._roll(actor, dive, { program: p, executionType: "atk", event: { ctrlKey: true } });
+      if (again) {
+        twice = `<p class="nah-check">${L("NEONHOME.Dive.Special.roninTwice", { rig: esc(dive.rig.name), a: me.total, b: again.total })}</p>`;
+        if (again.total > me.total) me = { ...again, html: `${me.html ?? ""}${again.html ?? ""}` };
+        else me = { ...me, html: `${me.html ?? ""}${again.html ?? ""}` };
+      }
     }
     const def = isDemon ? DEMONS[arch.demon.type].iface : BLACK_ICE[victim.id].def;
     const them = await roll(`1d10 + ${def}`);
@@ -519,19 +785,40 @@ export const DiveOps = {
     if (ok) {
       // The damage is the runner's roll too: Cyberpunk RED's own prompt and card (Ctrl-click the attack to skip both prompts).
       const dmg = await CPR.netCheck(actor, { program: p, executionType: "damage", event: event?.ctrlKey ? event : null }) ?? await CPR.netCheck(actor, { program: p, executionType: "damage", event: { ctrlKey: true } });
-      const n = dmg?.total ?? 0;
+      let n = dmg?.total ?? 0;
       if (dmg?.roll) rolls.push(dmg.roll);
       damageHtml = dmg?.html || (dmg?.roll ? `<p class="nah-check">${esc(p.name)}: ${shown(dmg.roll)}</p>` : "");
+      if (ronin) {
+        const more = await roll("1d6");
+        rolls.push(more);
+        n += more.total;
+        damageHtml += `<p class="nah-check">${L("NEONHOME.Dive.Special.roninMore", { rig: esc(dive.rig.name), n: shown(more) })}</p>`;
+      }
       victim.rez = Math.max(0, victim.rez - n);
       if (!victim.rez) victim.derezzed = true;
       verdict = L("NEONHOME.Dive.Result.attack.ok", { name: esc(actor.name), program: esc(p.name), target: name, n, rez: victim.rez });
+      if (!victim.rez && !isDemon) verdict += this._soulEater(dive);
     } else verdict = L("NEONHOME.Dive.Result.attack.fail", { name: esc(actor.name), program: esc(p.name), target: name, them: them.total });
     if (/attacker/.test(p.system?.class ?? "")) await p.update({ "system.isRezzed": false });
     this._log(dive, verdict.replace(/<[^>]+>/g, ""));
     await this._save(actor, dive);
     const check = this._check(p.name, me.total, L("NEONHOME.Dive.Check.their", { who: name, total: shown(them) }), ok);
-    await ChatMessage.create({ content: `${me.html}${damageHtml}${HomeOps._card("fa-solid fa-burst", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    await ChatMessage.create({ content: `${me.html}${twice}${damageHtml}${HomeOps._card("fa-solid fa-burst", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     return { ok };
+  },
+
+  /** A Soul Eater Seat: the first Black ICE Derezzed each Round gives a NET Action. Returns what to say of it. */
+  _soulEater(dive) {
+    if (!RIGS[dive.rig.kind]?.soulEater || dive.turn.soul) return "";
+    dive.turn.soul = true;
+    dive.turn.total += 1;
+    return ` ${L("NEONHOME.Dive.Special.soulEaterGain", { rig: esc(dive.rig.name) })}`;
+  },
+
+  /** A Paladin's one Rezzed Armor Program, which can't be Derezzed or destroyed. */
+  _shielded(actor, dive) {
+    if (!RIGS[dive?.rig?.kind]?.paladin) return null;
+    return this.programs(actor).find((x) => /^armor$/i.test(x.name) && x.system?.isRezzed) ?? null;
   },
 
   /* ---------------------------------------- */
@@ -559,7 +846,7 @@ export const DiveOps = {
       target = rezzed.length ? rezzed[Math.floor(Math.random() * rezzed.length)] : null;
       defense = target ? await roll(`1d10 + ${Number(target.system?.def) || 0}`) : null;
     } else {
-      const me = await CPR.netCheck(actor, { ability: "defense", event: { ctrlKey: true } });
+      const me = await this._roll(actor, dive, { ability: "defense", event: { ctrlKey: true } });
       defense = me ? { total: me.total } : await roll("1d10");
       mine = me?.html ?? "";
     }
@@ -570,18 +857,21 @@ export const DiveOps = {
   },
 
   /** A Black ICE's Effect on the runner (or, for Anti-Program ICE, one of their Programs). */
-  async applyIce(actor, key, index, { program = null, leaving = false } = {}) {
+  async applyIce(actor, key, index, { program = null, leaving = false, level = null } = {}) {
     const dive = this.dive(actor);
-    const arch = await this._arch(dive);
+    // on the way out of a fortress: the ICE of an architecture above, as it was left
+    const arch = level?.arch ?? await this._arch(dive);
     const floor = floorOf(arch, key);
-    const it = this._ice(dive, floor)[index];
+    const it = level ? level.floors[key].ice[index] : this._ice(dive, floor)[index];
     const def = BLACK_ICE[it.id];
     const lines = [];
     const rolls = [];
-    const programs = this.programs(actor);
+    const shield = this._shielded(actor, dive);
+    const programs = this.programs(actor).filter((p) => p.id !== shield?.id);
     if (def.program) {
-      const target = program ?? programs.filter((p) => p.system?.isRezzed)[0];
-      if (target) {
+      const target = program ?? programs.filter((p) => p.system?.isRezzed)[0] ?? (shield && !program ? shield : null);
+      if (target && target.id === shield?.id) lines.push(L("NEONHOME.Dive.Special.paladinHolds", { program: esc(target.name) }));
+      else if (target) {
         const dmg = await roll(def.program);
         rolls.push(dmg);
         const rez = Math.max(0, (Number(target.system?.rez?.value) || 0) - dmg.total);
@@ -627,15 +917,64 @@ export const DiveOps = {
     if (def.ejects && !leaving) await this.jackOut(actor, { unsafe: true, except: `${key}:${index}` });
   },
 
-  /** Brain damage: straight to HP, no armor, no Critical Injuries. A Rezzed Armor program takes 4 off. */
-  async brain(actor, formula, rolls = []) {
+  /**
+   * Brain damage: straight to HP, no armor, no Critical Injuries. A Rezzed Armor program takes 4
+   * off. On a remote dive every hit is +1 a range band (a Satellite Uplink takes 3 off at band 5).
+   * Then what the rig does about the wound: a Safety Seat's Speedheal, a Biomon Support's dose.
+   * @param {object} [far] - { band, uplink } for a hit before the dive exists (too deep at the door)
+   */
+  async brain(actor, formula, rolls = [], far = null) {
     const r = await roll(formula);
     rolls.push(r);
+    const dive = this.dive(actor);
+    const gear = far ? null : this.gear(actor);
+    const band = far ? far.band : dive?.band;
+    const noise = band ? band : 0;
+    const uplink = band === 5 && (far ? far.uplink : gear?.uplink) ? 3 : 0;
     const armor = this.programs(actor).some((p) => p.system?.isRezzed && /^armor$/i.test(p.name));
-    const n = Math.max(0, r.total - (armor ? 4 : 0));
+    const n = Math.max(0, r.total + noise - uplink - (armor ? 4 : 0));
     const hp = CPR.hp(actor);
-    await actor.update({ "system.derivedStats.hp.value": Math.max(0, hp.value - n) });
-    return L(`NEONHOME.Dive.Effect.brain${armor ? "Armor" : ""}`, { n, rolled: r.total });
+    const left = Math.max(0, hp.value - n);
+    await actor.update({ "system.derivedStats.hp.value": left });
+    let text = L(`NEONHOME.Dive.Effect.brain${armor ? "Armor" : ""}`, { n, rolled: r.total });
+    if (noise) text += ` ${L("NEONHOME.Dive.Effect.noise", { n: noise, band })}`;
+    if (uplink) text += ` ${L("NEONHOME.Dive.Effect.uplink", { n: uplink })}`;
+    if (dive && n) text += await this._wounded(actor, dive, gear, { value: left, max: hp.max });
+    return text;
+  },
+
+  /**
+   * Hurt while under: a Safety Seat RED with a Biomonitor gives its Speedheal at half HP or less; a
+   * Biomon Support on a chair fires at Seriously and at Mortally Wounded. Each once a dive.
+   */
+  async _wounded(actor, dive, gear, hp) {
+    const once = { ...dive.once };
+    let text = "";
+    const half = Math.ceil(hp.max / 2);
+    const chair = dive.rig.kind && !RIGS[dive.rig.kind].bath;
+    if (RIGS[dive.rig.kind]?.speedheal && !once.speedheal && hp.value <= half) {
+      const dose = actor.items.find((i) => i.type === "drug" && /^speedheal$/i.test(i.name) && (Number(i.system?.amount) || 0) >= 1);
+      const monitor = actor.items.some((i) => /biomonitor/i.test(i.name ?? ""));
+      if (dose && monitor) {
+        once.speedheal = true;
+        const amount = (Number(dose.system?.amount) || 0) - 1;
+        if (amount > 0) await dose.update({ "system.amount": amount });
+        else await actor.deleteEmbeddedDocuments("Item", [dose.id]);
+        // Speedheal: BODY + WILL HP at once, not when Mortally Wounded
+        const heal = hp.value < 1 ? 0 : (Number(actor.system?.stats?.body?.value) || 0) + (Number(actor.system?.stats?.will?.value) || 0);
+        if (heal) await actor.update({ "system.derivedStats.hp.value": Math.min(hp.max, hp.value + heal) });
+        text += ` ${L(`NEONHOME.Dive.Special.speedheal${heal ? "" : "Mortal"}`, { rig: esc(dive.rig.name), n: heal })}`;
+      }
+    }
+    if (gear?.biomon && chair) {
+      const state = hp.value < 1 ? "mortal" : hp.value < half ? "serious" : null;
+      if (state && !once[`biomon_${state}`]) {
+        once[`biomon_${state}`] = true;
+        text += ` ${L("NEONHOME.Dive.Gear.biomonFires", { state: L(`NEONHOME.Dive.Wound.${state}`) })}`;
+      }
+    }
+    if (JSON.stringify(once) !== JSON.stringify(dive.once)) await actor.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.once`]: once });
+    return text;
   },
 
   async _destroyProgram(actor, program) {
@@ -663,13 +1002,14 @@ export const DiveOps = {
     const arch = await this._arch(dive);
     const dem = DEMONS[arch.demon.type];
     const them = await roll(`1d10 + ${dem.iface}`);
-    const me = await CPR.netCheck(actor, { ability: what === "search" ? "cloak" : "defense", event: { ctrlKey: true } });
+    const me = await this._roll(actor, dive, { ability: what === "search" ? "cloak" : "defense", event: { ctrlKey: true } });
     const won = them.total > (me?.total ?? 0);
     let text;
     const rolls = [them];
     if (what === "search") {
-      if (won) dive.stealth = "seen";
+      if (won) this._seen(dive);
       text = L(`NEONHOME.Dive.Demon.${won ? "searchFound" : "searchMissed"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
+      if (won && dive.ghost) text += ` ${L("NEONHOME.Dive.Special.ghost", { rig: esc(dive.rig.name) })}`;
       await this._save(actor, dive);
     } else {
       text = L(`NEONHOME.Dive.Demon.${won ? "zapHit" : "zapMiss"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
@@ -683,45 +1023,350 @@ export const DiveOps = {
   /*  Turns and leaving                       */
   /* ---------------------------------------- */
 
-  /** A new Turn: the NET Actions back, a Kraken's hold let go, Burnout past the rig's safe time. */
-  async newTurn(actor) {
+  /**
+   * A new Turn, and a new Dive Round: ten minutes of the runner's downtime (none when it's run live,
+   * or outside a timed downtime), and with none left to pay for it they're pulled out where they
+   * stand: an unsafe Jack Out. Then the NET Actions back, a Kraken's hold let go, and Burnout past
+   * the rig's safe time.
+   * @param {object} [opts] - { live: this Round is one of a fight's (no downtime spent) }
+   */
+  async newTurn(actor, { live = false } = {}) {
     const dive = this.dive(actor);
     if (!dive) return null;
-    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: false, slid: false, rezzed: [] };
+    const st = Downtime.state(actor);
+    // a Turn that comes round in a fight is a live one, whatever the dive was set to
+    const timed = !dive.live && !live && st.active && st.source === "hub";
+    if (timed) {
+      if (st.left < DIVE_ROUND_MINUTES) {
+        await this._card(actor, L("NEONHOME.Dive.OutOfTime", { name: esc(actor.name) }), "fa-solid fa-hourglass-end");
+        await this.jackOut(actor, { unsafe: true });
+        return null;
+      }
+      await Downtime.spend(actor, DIVE_ROUND_MINUTES, { label: L("NEONHOME.Dive.TimeLabel", { arch: dive.name }), data: { action: "dive", arch: dive.arch, round: dive.round + 1 } });
+    }
+    dive.round += 1;
+    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: false, slid: false, rezzed: [], soul: false, ronin: false, admin: "" };
     await this._save(actor, dive);
+    const clock = this.clock(actor, dive);
     // past the rig's safe time (or diving with no rig at all, on the GM's say-so): Burnout
-    const burning = !dive.rig.kind || (dive.rig.until !== null && now() > dive.rig.until);
-    if (burning) {
+    if (clock.burning && !RIGS[dive.rig.kind]?.noBurnout) {
       const rolls = [];
       const text = await this.brain(actor, "1d6", rolls);
       await this._card(actor, L("NEONHOME.Dive.Burnout", { name: esc(actor.name) }) + ` ${text}`, "fa-solid fa-temperature-high", rolls);
     }
+    // the last Round of each: leave one for the door
+    const warn = [clock.lastSafe ? L("NEONHOME.Dive.LastSafe", { rig: esc(dive.rig.name) }) : "", clock.lastDowntime ? L("NEONHOME.Dive.LastDowntime") : ""].filter(Boolean);
+    if (warn.length) await this._card(actor, `<b>${esc(actor.name)}</b>: ${warn.join(" ")}`, "fa-solid fa-hourglass-half");
     return this.dive(actor);
   },
 
+  /** GM: run the dive live (alongside a fight: 3-second Rounds that cost the rig's safe time but no downtime), or back on Dive Time. */
+  async setLive(actor, on = true) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    dive.live = !!on;
+    this._log(dive, L(`NEONHOME.Dive.Live.${on ? "on" : "off"}`, { name: actor.name }));
+    await this._save(actor, dive);
+    await this._card(actor, L(`NEONHOME.Dive.Live.${on ? "on" : "off"}`, { name: esc(actor.name) }), "fa-solid fa-stopwatch");
+  },
+
   /**
-   * Jack Out. Safely (a NET Action): the architecture resets. Unsafe (ejected, out of range, the rig
-   * cut out): every Rezzed enemy Black ICE met on the way out hits.
+   * Jack Out. Safely (a NET Action; none for a Digital Ghost a Watcher has just found): the
+   * architecture resets. Unsafe (ejected, out of range, the rig cut out, the time run out): every
+   * Rezzed enemy Black ICE met on the way out hits, in every architecture of a fortress.
    */
   async jackOut(actor, { unsafe = false, except = null } = {}) {
     const dive = this.dive(actor);
     if (!dive) return;
     if (!unsafe && dive.turn.locked && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Locked"));
+    if (!unsafe && !dive.ghost) {
+      if (!game.user.isGM && dive.turn.used + 1 > dive.turn.total) throw new RuleBlock(L("NEONHOME.Dive.NoActionsOut"));
+    }
     if (unsafe) {
       // every enemy Black ICE met and still Rezzed hits on the way out (ICE that never noticed a hidden runner doesn't)
-      const arch = await this._arch(dive);
-      const hits = [];
-      for (const [key, st] of Object.entries(dive.floors)) {
-        (st.ice ?? []).forEach((it, i) => {
-          if (it.active && !it.derezzed && `${key}:${i}` !== except) hits.push([key, i]);
-        });
-      }
-      for (const [key, i] of hits) {
-        if (floorOf(arch, key)) await this.applyIce(actor, key, i, { leaving: true });
+      const here = await this._arch(dive);
+      const levels = [{ arch: here, floors: dive.floors }, ...dive.above.map((l) => ({ arch: l.layout, floors: l.floors }))];
+      for (const lvl of levels) {
+        const hits = [];
+        for (const [key, st] of Object.entries(lvl.floors)) {
+          (st.ice ?? []).forEach((it, i) => {
+            if (it.active && !it.derezzed && `${key}:${i}` !== except) hits.push([key, i]);
+          });
+        }
+        for (const [key, i] of hits) {
+          if (lvl.arch && floorOf(lvl.arch, key)) await this.applyIce(actor, key, i, { leaving: true, level: lvl });
+        }
       }
     }
     await actor.unsetFlag(MODULE_ID, DIVE_FLAG);
     await this._card(actor, L(`NEONHOME.Dive.Out.${unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name) }), "fa-solid fa-plug-circle-xmark");
+  },
+
+  /* ---------------------------------------- */
+  /*  Data Fortresses                         */
+  /* ---------------------------------------- */
+
+  /** The architectures under the one the runner's in, once they stand on its bottom floor with nothing in the way. */
+  async deeper(actor) {
+    const dive = this.dive(actor);
+    if (!dive) return [];
+    const arch = await this._arch(dive);
+    const here = floorOf(arch, dive.at);
+    if (!arch.below.length || !here || here.key !== arch.virus || (this.blocks(dive, here) && !game.user.isGM)) return [];
+    return arch.below.map((uuid) => this.arch(fromUuidSync(uuid))).filter((a) => a?.floors.length);
+  },
+
+  /**
+   * Go down from the bottom floor into the next architecture of a Data Fortress. It costs nothing,
+   * but they arrive seen unless they make a new Quiet Jack In there (one NET Action, against its
+   * own Demon). What was done above is kept: its ICE still hits on an unsafe Jack Out.
+   */
+  async descend(actor, archUuid, { quiet = false, event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const next = (await this.deeper(actor)).find((a) => a.uuid === archUuid);
+    if (!next) throw new RuleBlock(L("NEONHOME.Dive.Fortress.notHere"));
+    if (dive.turn.locked && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Locked"));
+    const from = await this._arch(dive);
+    dive.above = [...dive.above, normalizeLevel({ ...dive, layout: dive.layout ?? from })];
+    Object.assign(dive, normalizeLevel({ arch: next.uuid, name: next.name, layout: next }));
+    dive.demon = next.demon ? { rez: DEMONS[next.demon.type].rez, derezzed: false } : null;
+    let html = "";
+    let check = "";
+    let verdict = L("NEONHOME.Dive.Fortress.down", { name: esc(actor.name), arch: esc(next.name), from: esc(from.name) });
+    if (quiet) {
+      this._spend(dive, 1);
+      const q = await this._quiet(actor, dive, next, event);
+      if (!q) return null;
+      ({ html, check } = q);
+      verdict += ` ${q.verdict}`;
+    }
+    this._log(dive, verdict);
+    await this._save(actor, dive);
+    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-layer-group", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
+    return this.dive(actor);
+  },
+
+  /** Back up from the top of an architecture into the one above it in the fortress, onto its bottom floor. */
+  async ascend(actor) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    if (!dive.above.length || dive.at) throw new RuleBlock(L("NEONHOME.Dive.Fortress.notTop"));
+    const up = dive.above.at(-1);
+    dive.above = dive.above.slice(0, -1);
+    Object.assign(dive, up);
+    this._log(dive, L("NEONHOME.Dive.Fortress.up", { arch: up.name }));
+    await this._save(actor, dive);
+    return this.dive(actor);
+  },
+
+  /* ---------------------------------------- */
+  /*  Inscribe and Track                      */
+  /* ---------------------------------------- */
+
+  /** The portals cut into an architecture, by whoever cut them: [{ arch, floor, passkey, by, at }]. */
+  portals(archUuid) {
+    const out = [];
+    for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
+      const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
+      for (const x of Array.isArray(list) ? list : []) if (x?.arch === archUuid && x.passkey) out.push({ ...x, by: a.name, owner: a.id });
+    }
+    return out;
+  },
+
+  /** A 24-hour lockout still running (world time): a failed Inscribe in an architecture, a lost Track of a runner. */
+  _lockedOut(actor, kind, id) {
+    return (Number(actor.getFlag?.(MODULE_ID, LOCKS_FLAG)?.[kind]?.[id]) || 0) > now();
+  },
+
+  async _lockOut(actor, kind, id) {
+    const all = foundry.utils.deepClone(actor.getFlag(MODULE_ID, LOCKS_FLAG) ?? {});
+    // the ones that have run out go
+    for (const k of Object.keys(all)) for (const [i, until] of Object.entries(all[k] ?? {})) if ((Number(until) || 0) <= now()) delete all[k][i];
+    (all[kind] ??= {})[id] = now() + LOCKOUT_SECONDS;
+    await actor.setFlag(MODULE_ID, LOCKS_FLAG, all);
+  },
+
+  /**
+   * Inscribe: on a floor with an access point, or the bottom floor, cut a portal (the GM sets the
+   * DV). It has a passkey; anyone with it can Jack In straight onto that floor. A failure locks
+   * Inscribing in that architecture for 24 hours. A Rezzed Hyperfocus: +2.
+   * @param {object} opts - { dv: the GM's DV (default: the architecture's), event }
+   */
+  async inscribe(actor, { dv = null, event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const arch = await this._arch(dive);
+    const here = floorOf(arch, dive.at);
+    if ((!here || !(here.access || here.key === arch.virus)) && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Need.inscribe"));
+    if (!here) throw new RuleBlock(L("NEONHOME.Dive.Need.inscribe"));
+    if (this._lockedOut(actor, "inscribe", arch.uuid) && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.InscribeLocked"));
+    this._spend(dive, 1);
+    const mods = this.gear(actor).hyperfocus ? [{ value: 2, source: "Hyperfocus" }] : [];
+    const me = await this._roll(actor, dive, { ability: "inscribe", title: L("NEONHOME.Dive.Act.inscribe"), event, mods });
+    if (!me) {
+      dive.turn.used -= 1;
+      return null;
+    }
+    const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
+    const ok = me.total > target;
+    let passkey = "";
+    if (ok) {
+      passkey = Array.from({ length: 6 }, () => PASSKEY[Math.floor(Math.random() * PASSKEY.length)]).join("");
+      const mine = actor.getFlag(MODULE_ID, PORTALS_FLAG);
+      await actor.setFlag(MODULE_ID, PORTALS_FLAG, [...(Array.isArray(mine) ? mine : []), { arch: arch.uuid, archName: arch.name, floor: here.key, passkey, at: now() }]);
+    } else await this._lockOut(actor, "inscribe", arch.uuid);
+    const verdict = L(`NEONHOME.Dive.Result.inscribe.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, floor: here.depth, passkey });
+    // the passkey is the runner's to keep: the log and the public card don't carry it
+    this._log(dive, L(`NEONHOME.Dive.Result.inscribe.${ok ? "ok" : "fail"}`, { name: actor.name, dv: target, floor: here.depth, passkey: "…" }));
+    await this._save(actor, dive);
+    await ChatMessage.create({
+      content: `${me.html}${HomeOps._card("fa-solid fa-dungeon", this._check(L("NEONHOME.Dive.Act.inscribe"), me.total, `DV${target}`, ok) + verdict)}`,
+      speaker: ChatMessage.getSpeaker({ actor }), whisper: this._private(actor)
+    });
+    return { ok, total: me.total, passkey };
+  },
+
+  /**
+   * Someone else's portal on this floor (in a Wayfinder Familiar: any portal in the architecture):
+   * an Interface Check against the GM's DV tells where it goes; a Wayfinder reads its passkey too.
+   */
+  async readPortal(actor, { dv = null, event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const arch = await this._arch(dive);
+    const wayfinder = !!RIGS[dive.rig.kind]?.wayfinder;
+    const found = this.portals(arch.uuid).filter((x) => x.owner !== actor.id && floorOf(arch, x.floor) && (wayfinder || x.floor === dive.at));
+    if (!found.length) throw new RuleBlock(L("NEONHOME.Dive.Need.portal"));
+    this._spend(dive, 1);
+    const mods = this.gear(actor).hyperfocus ? [{ value: 2, source: "Hyperfocus" }] : [];
+    const me = await this._roll(actor, dive, { ability: "inscribe", title: L("NEONHOME.Dive.Act.inscribe"), event, mods });
+    if (!me) {
+      dive.turn.used -= 1;
+      return null;
+    }
+    const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
+    const ok = me.total > target;
+    const lines = ok ? found.map((x) => L(`NEONHOME.Dive.Result.portal.${wayfinder ? "key" : "where"}`, { floor: floorOf(arch, x.floor).depth, by: esc(x.by), passkey: x.passkey })) : [];
+    const verdict = ok ? L("NEONHOME.Dive.Result.portal.ok", { name: esc(actor.name) }) + ` ${lines.join(" ")}` : L("NEONHOME.Dive.Result.portal.fail", { name: esc(actor.name), dv: target });
+    await this._save(actor, dive);
+    await ChatMessage.create({
+      content: `${me.html}${HomeOps._card("fa-solid fa-dungeon", this._check(L("NEONHOME.Dive.Act.inscribe"), me.total, `DV${target}`, ok) + verdict)}`,
+      speaker: ChatMessage.getSpeaker({ actor }), whisper: this._private(actor)
+    });
+    return { ok, portals: ok ? found.map((x) => ({ floor: x.floor, passkey: wayfinder ? x.passkey : null })) : [] };
+  },
+
+  /** GM: close a portal (they don't last: big systems hunt for them). */
+  async closePortal(passkey) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
+      const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
+      if (Array.isArray(list) && list.some((x) => x.passkey === passkey)) await a.setFlag(MODULE_ID, PORTALS_FLAG, list.filter((x) => x.passkey !== passkey));
+    }
+  },
+
+  /** Who a card is for when the other side mustn't know: the GMs and the runner's own players. */
+  _private(actor) {
+    return game.users?.filter?.((u) => u.isGM || actor.testUserPermission?.(u, "OWNER"))?.map?.((u) => u.id) ?? [];
+  },
+
+  /** The runners someone could Track now: under in the same architecture, or anywhere from a Netrunning Chair. */
+  trackable(actor) {
+    const dive = this.dive(actor);
+    if (!dive) return [];
+    const chair = !!dive.rig.kind && !RIGS[dive.rig.kind].bath;
+    return (game.actors?.filter?.((a) => a.type === "character" && a.id !== actor.id) ?? []).filter((a) => {
+      const d = this.dive(a);
+      return d && (chair || d.arch === dive.arch);
+    });
+  },
+
+  /** The Tracks a runner holds that still stand: not run out (a week; a Bounty Hunter Lounger keeps them), and the same deck. */
+  tracks(actor) {
+    const list = actor?.getFlag?.(MODULE_ID, TRACKS_FLAG);
+    return (Array.isArray(list) ? list : []).filter((t) => {
+      if (t.until !== null && (Number(t.until) || 0) <= now()) return false;
+      const target = fromUuidSync(t.target);
+      return !!target && (!t.deck || !!target.items?.get?.(t.deck));
+    });
+  },
+
+  /**
+   * Track (Pathfinder): find another runner who's online. Their Pathfinder Check against the
+   * other's Cloak Check; win and they have that deck's position for a week, and the other doesn't
+   * know. Lose, and that runner can't be tried again for 24 hours. A Bounty Hunter Lounger: +1,
+   * and the Track is kept; a Digital Ghost is Tracked at −2.
+   */
+  async track(actor, targetId, { event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const target = this.trackable(actor).find((a) => a.id === targetId);
+    if (!target) throw new RuleBlock(L("NEONHOME.Dive.Need.track"));
+    if (this._lockedOut(actor, "track", target.uuid) && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.TrackLocked", { target: target.name }));
+    const theirs = this.dive(target);
+    this._spend(dive, 1);
+    const rig = RIGS[dive.rig.kind] ?? {};
+    const mods = [];
+    if (rig.track) mods.push({ value: rig.track, source: dive.rig.name });
+    const hidden = RIGS[theirs.rig.kind]?.tracked ?? 0;
+    if (hidden) mods.push({ value: -hidden, source: theirs.rig.name });
+    const me = await this._roll(actor, dive, { ability: "pathfinder", event, mods });
+    if (!me) {
+      dive.turn.used -= 1;
+      return null;
+    }
+    // their Cloak: what they've already rolled to hide their traces, else rolled for them now (they don't know)
+    const them = theirs.cloak !== null ? { total: theirs.cloak } : await roll(`1d10 + ${this.iface(target, theirs)}`);
+    const ok = me.total > them.total;
+    if (ok) {
+      const mine = actor.getFlag(MODULE_ID, TRACKS_FLAG);
+      const kept = (Array.isArray(mine) ? mine : []).filter((t) => t.target !== target.uuid);
+      await actor.setFlag(MODULE_ID, TRACKS_FLAG, [...kept, { target: target.uuid, name: target.name, deck: CPR.netrunning(target).deck?.id ?? "", at: now(), until: rig.track ? null : now() + TRACK_SECONDS }]);
+    } else await this._lockOut(actor, "track", target.uuid);
+    const verdict = L(`NEONHOME.Dive.Result.track.${ok ? (rig.track ? "kept" : "ok") : "fail"}`, { name: esc(actor.name), target: esc(target.name) });
+    this._log(dive, verdict);
+    await this._save(actor, dive);
+    await ChatMessage.create({
+      content: `${me.html}${HomeOps._card("fa-solid fa-crosshairs", this._check(L("NEONHOME.Dive.Act.track"), me.total, L("NEONHOME.Dive.Check.their", { who: esc(target.name), total: them.result ? shown(them) : them.total }), ok) + verdict)}`,
+      speaker: ChatMessage.getSpeaker({ actor }), whisper: this._private(actor), rolls: them.result ? [them] : []
+    });
+    return { ok, total: me.total };
+  },
+
+  /* ---------------------------------------- */
+  /*  Decks                                   */
+  /* ---------------------------------------- */
+
+  /** The other decks a runner could switch to under: only in a rig that runs more than one. */
+  spareDecks(actor) {
+    const dive = this.dive(actor);
+    const { deck } = CPR.netrunning(actor);
+    if (!dive || (rigOf(dive.rig.kind)?.decks ?? 1) < 2) return [];
+    return actor.items.filter((i) => i.type === "cyberdeck" && i.id !== deck?.id);
+  },
+
+  /**
+   * Switch decks under. It's a Meat Action, and the only Meat Action under is Jack Out: so only
+   * in a Messiah Black, where it's a NET Action (the GM can do it for any rig that runs two).
+   */
+  async switchDeck(actor, deckId) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const next = this.spareDecks(actor).find((i) => i.id === deckId);
+    if (!next) throw new RuleBlock(L("NEONHOME.Error.NotFound"));
+    if (!RIGS[dive.rig.kind]?.deckSwitch && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Need.deckSwitch"));
+    if (RIGS[dive.rig.kind]?.deckSwitch) this._spend(dive, 1);
+    const { deck } = CPR.netrunning(actor);
+    if (deck) await CPR.setEquipped(actor, deck, "carried");
+    await CPR.setEquipped(actor, next, "equipped");
+    dive.turn.total = Math.max(dive.turn.used, this.actions(actor, dive));
+    const verdict = L("NEONHOME.Dive.Switched", { name: esc(actor.name), deck: esc(next.name) });
+    this._log(dive, verdict);
+    await this._save(actor, dive);
+    await this._card(actor, verdict, "fa-solid fa-microchip");
+    return { ok: true };
   },
 
   /** World time moved: Black ICE effects that ran their hour come off. */

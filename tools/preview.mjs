@@ -216,21 +216,19 @@ game.modules.delete("cpr-neon-hub");
   await writeFile(path.join(out, "dive-architect.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
   await DiveOps.jackOut(actor);
 }
-// Street Drug Synthesis: Vex as a Medtech too, with a kit and two recipes
+// Cooking Your Own: Vex as a Medtech too (Medicine 5), a dose of Stardust dropped into Fabricate
 {
   const drugs = await import("../scripts/data/drugs.js");
   const M = "cpr-neon-at-home";
-  await actor.createEmbeddedDocuments("Item", [
-    { name: "Medtech", type: "role", system: { rank: 4, abilities: [{ name: "Medical Tech (Pharmaceuticals)", rank: 4 }, { name: "Medical Tech Skill", rank: 4 }, { name: "Surgery", rank: 0 }] } },
-    drugs.labItem(drugs.DRUG_LAB[1], M), drugs.labItem(drugs.DRUG_LAB[5], M),
-    drugs.recipeItem({ name: "Lite-Smash", tier: "simple", cost: 20, ingredients: "Smash, water", makes: drugs.mixedDrugItem(drugs.MIXED_DRUGS[0], M) }, M),
-    drugs.recipeItem({ name: "Black Lace", tier: "standard", cost: 50, book: true }, M)
+  const [, dust] = await actor.createEmbeddedDocuments("Item", [
+    { name: "Medtech", type: "role", system: { rank: 5, abilities: [{ name: "Medical Tech Skill", rank: 4 }, { name: "Surgery", rank: 0 }] } },
+    drugs.mixedDrugItem(drugs.MIXED_DRUGS.find((r) => r[0] === "Stardust"), M)
   ]);
   app.tab = "downtime";
   game.user = game.users[0];
-  app.uiState.downtime = { action: "synth", params: { synth: { doses: 3 } } };
+  app.uiState.downtime = { action: "fabricate", params: { fabricate: { domain: "chem", item: dust.uuid, itemInfo: { name: dust.name, img: dust.img, price: 500, skill: drugs.DOSE_SKILL, stat: drugs.DOSE_STAT, dose: true, type: "drug", id: dust.id, held: true } } } };
   await writeFile(path.join(out, "downtime-synth.html"), page(`Neon At Home: ${actor.name}`, render("shell.hbs", await app._prepareContext())));
-  app.uiState.downtime = { action: "invent", params: { invent: { domain: "pharma", tier: "complex", name: "Steadyhand" } } };
+  app.uiState.downtime = { action: "invent", params: { invent: { domain: "chem", name: "Steadyhand" } } };
   await writeFile(path.join(out, "downtime-drug-invent.html"), page(`Neon At Home: ${actor.name}`, render("shell.hbs", await app._prepareContext())));
 }
 // Spend IP: a Solo / Medtech with a spread of skills, a few picked, Control folded away

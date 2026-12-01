@@ -1,10 +1,11 @@
-// Write the Drug Lab compendium sources (packs/_source/drug-lab) from scripts/data/drugs.js: the
-// synthesis tools and upgrades, the Mixed Drugs, and a recipe for each mixed drug and each of the
-// book's street drugs (Core Rules, Chapter 08). Run with `npm run build:packs`.
+// Write the Mixed Drugs compendium sources (packs/_source/drug-lab) from scripts/data/drugs.js:
+// the Mixed Drugs of the Core Rules, Chapter 08, as drug items at their ready-made price. (The pack
+// keeps its old id; the synthesis tools and recipes it once held went with the Maker rules.)
+// Run with `npm run build:packs`.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { DRUG_LAB, MIXED_DRUGS, BOOK_DRUGS, labItem, mixedDrugItem, recipeItem } from "../scripts/data/drugs.js";
+import { MIXED_DRUGS, mixedDrugItem } from "../scripts/data/drugs.js";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dest = path.join(root, "packs", "_source", "drug-lab");
@@ -16,30 +17,16 @@ const stats = { systemId: "cyberpunk-red-core", systemVersion: "0.92.4", coreVer
 await rm(dest, { recursive: true, force: true });
 await mkdir(dest, { recursive: true });
 
-const FOLDERS = { tools: "Tools & Upgrades", drugs: "Mixed Drugs", recipes: "Recipes" };
-const folderId = Object.fromEntries(Object.keys(FOLDERS).map((k) => [k, id(`drug-lab-folder-${k}`)]));
-let fsort = 0;
-for (const [k, name] of Object.entries(FOLDERS)) {
-  const _id = folderId[k];
-  await writeFile(path.join(dest, `folder_${k}_${_id}.json`), `${JSON.stringify({ _id, _key: `!folders!${_id}`, name, type: "Item", folder: null, sorting: "a", sort: (fsort += 100), color: "#39ff88", flags: {} }, null, 2)}\n`);
-}
+// the same folder and item ids as before, so links to the drugs in worlds still resolve
+const folder = id("drug-lab-folder-drugs");
+await writeFile(path.join(dest, `folder_drugs_${folder}.json`), `${JSON.stringify({ _id: folder, _key: `!folders!${folder}`, name: "Mixed Drugs", type: "Item", folder: null, sorting: "a", sort: 100, color: "#39ff88", flags: {} }, null, 2)}\n`);
 
 let sort = 0;
-let n = 0;
-async function write(data, folder, key) {
-  const _id = id(`drug-lab-${folder}-${key}`);
-  const doc = { ...data, _id, _key: `!items!${_id}`, folder: folderId[folder], sort: (sort += 100), effects: [], ownership: { default: 0 }, _stats: stats };
-  await writeFile(path.join(dest, `${data.type}_${key}_${_id}.json`), `${JSON.stringify(doc, null, 2)}\n`);
-  n++;
-}
-
-for (const row of DRUG_LAB) await write(labItem(row, MODULE_ID), "tools", slug(row[0]));
 for (const row of MIXED_DRUGS) {
-  const drug = mixedDrugItem(row, MODULE_ID);
-  await write(drug, "drugs", slug(row[0]));
-  // the recipe carries the drug it makes
-  await write(recipeItem({ name: row[0], tier: row[1], cost: row[2], ingredients: row[3], makes: drug }, MODULE_ID), "recipes", `recipe-${slug(row[0])}`);
+  const data = mixedDrugItem(row, MODULE_ID);
+  const key = slug(row[0]);
+  const _id = id(`drug-lab-drugs-${key}`);
+  const doc = { ...data, _id, _key: `!items!${_id}`, folder, sort: (sort += 100), effects: [], ownership: { default: 0 }, _stats: stats };
+  await writeFile(path.join(dest, `${data.type}_${key}_${_id}.json`), `${JSON.stringify(doc, null, 2)}\n`);
 }
-// the book's street drugs: Standard recipes at their listing's cost (the drug itself comes from Cyberpunk RED's compendium)
-for (const [name, eb] of BOOK_DRUGS) await write(recipeItem({ name, tier: "standard", cost: eb, book: true }, MODULE_ID), "recipes", `recipe-${slug(name)}`);
-console.log(`wrote ${n} Drug Lab items`);
+console.log(`wrote ${MIXED_DRUGS.length} Mixed Drugs`);

@@ -136,7 +136,13 @@ test("the Hustle: a week, 1d6 on the Role's table, the pay into the wealth ledge
   const res = await DowntimeOps.perform(rocker, "hustle");
   assert.equal(res.eb, 500);
   assert.equal(rocker.system.wealth.value, 1500);
-  assert.match(rocker.system.wealth.transactions[0][1], /Hustle \(Rockerboy\)/);
+  assert.match(rocker.system.wealth.transactions[0][1], /Hustle \(Rocker\)/, "the system's Rockerboy item is the 2070 Rocker");
+  // a Role item named the new way is the same Role
+  const renamed = character("Johnny", [["Rocker", 6]]);
+  assert.deepEqual(CPR.roles(renamed), { rockerboy: 6 });
+  dice.next = [3];
+  assert.equal((await DowntimeOps.perform(renamed, "hustle")).eb, 500);
+  dice.next = [];
   assert.match(chat.at(-1).content, /rolled <b>3<\/b>/);
   // a d100 of 01 (the dice's default): a Jackpot, two developments
   assert.equal(res.interesting.length, 2);
@@ -210,6 +216,55 @@ test("therapy restores Humanity to the patient, never to yourself", async () => 
   rolls(19);
   const extreme = await DowntimeOps.perform(doc, "therapy", { patient: patient.id, therapy: "extreme" });
   assert.equal(extreme.ok, false, "DV20 in 2070");
+});
+
+test("the Immunosuppressant: Medicine 6+, DV15 and 500eb for one dose; 1d6 Humanity for two weeks; +2 to therapy until a Check fails", async () => {
+  asUser(true);
+  const mt = [{ name: "Medical Tech Skill", rank: 4 }];
+  rolls(15);
+  await assert.rejects(DowntimeOps.perform(character("Junior", [["Medtech", 5, mt]]), "pharma", { drug: "immunosuppressant" }), /Medicine Rank 6/);
+  const doc = character("Mags", [["Medtech", 6, mt]]);
+  doc.system.wealth.value = 5000;
+  assert.deepEqual(await DowntimeOps.perform(doc, "pharma", { drug: "immunosuppressant" }), { ok: true, doses: 1 });
+  assert.equal(doc.system.wealth.value, 4500);
+  rolls(14);
+  assert.equal((await DowntimeOps.perform(doc, "pharma", { drug: "immunosuppressant" })).ok, false, "DV15, not 13");
+  rolls(15);
+  await DowntimeOps.perform(doc, "pharma", { drug: "immunosuppressant" });
+  const dose = doc.items.find((i) => i.name === "Immunosuppressant");
+  assert.equal(dose.system.amount, 2, "the second dose goes onto the first");
+  // dosing: 1d6 = 5, but only up to the maximum
+  const patient = character("Rook");
+  patient.system.derivedStats.humanity = { value: 47, max: 50 };
+  game.time.worldTime = 1000;
+  dice.next = [5];
+  assert.deepEqual(await DowntimeOps.perform(doc, "dose", { patient: patient.id }), { ok: true, gained: 3 });
+  assert.equal(patient.system.derivedStats.humanity.value, 50);
+  assert.equal(dose.system.amount, 1);
+  await assert.rejects(DowntimeOps.perform(doc, "dose", { patient: patient.id }), /last two weeks/);
+  const blocked = character("Blocked");
+  await blocked.createEmbeddedDocuments("ActiveEffect", [{ name: "Immunoblockers" }]);
+  await assert.rejects(DowntimeOps.perform(doc, "dose", { patient: blocked.id }), /Immunoblockers/);
+  // therapy on the dosed patient: +2; a failure spends it
+  rolled.length = 0;
+  rolls(10);
+  await DowntimeOps.perform(doc, "therapy", { patient: patient.id, therapy: "standard" });
+  assert.deepEqual(rolled.at(-1).mods, [4, 2]);
+  assert.match(chat.at(-1).content, /spent until Rook is dosed again/);
+  await DowntimeOps.perform(doc, "therapy", { patient: patient.id, therapy: "standard" });
+  assert.deepEqual(rolled.at(-1).mods, [4], "spent");
+  // two weeks on, what it gave goes
+  game.time.worldTime = 1000 + 14 * 86400 - 1;
+  await DowntimeOps.expireDoses();
+  assert.equal(patient.system.derivedStats.humanity.value, 50);
+  game.time.worldTime += 1;
+  await DowntimeOps.expireDoses();
+  assert.equal(patient.system.derivedStats.humanity.value, 47);
+  assert.equal(DowntimeOps.immuno(patient), null);
+  await DowntimeOps.perform(doc, "dose", { patient: patient.id });
+  assert.equal(doc.items.find((i) => i.name === "Immunosuppressant"), undefined, "the last dose is used");
+  game.time.worldTime = 0;
+  dice.next = [];
 });
 
 test("therapy takes the patient's week too, logged in their downtime", async () => {

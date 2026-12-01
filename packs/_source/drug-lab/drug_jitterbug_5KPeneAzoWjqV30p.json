@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Exotic mixed drug.</b> Lasts 1 hour.</p><p><b>Primary:</b> +4 Melee, Evasion and Dance; −1 COOL, Stealth and Ranged. No rushing penalties. Running gives attackers −2 to hit you. You can't end a Turn without moving; restrained, you take 1d6 HL.</p><p><b>Secondary (DV17):</b> Move Action or Action each Turn unless dosed. The world runs too fast or too slow.</p><p><b>Recipe:</b> Lite-Smash, Fishnet, The Juice, Synthcoke ×3, exotic chemical.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 1 hour.</p><p><b>Primary:</b> +4 Melee, Evasion and Dance; −1 COOL, Stealth and Ranged. No rushing penalties. Running gives attackers −2 to hit you. You can't end a Turn without moving; restrained, you take 1d6 HL.</p><p><b>Secondary (DV17):</b> Move Action or Action each Turn unless dosed. The world runs too fast or too slow.</p>"
     },
     "price": {
       "market": 1000
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "exotic",
         "dv": 17,
         "lasts": "1 hour"
       }
@@ -28,7 +27,7 @@
   "_id": "5KPeneAzoWjqV30p",
   "_key": "!items!5KPeneAzoWjqV30p",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 3300,
+  "sort": 1300,
   "effects": [],
   "ownership": {
     "default": 0

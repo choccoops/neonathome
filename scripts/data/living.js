@@ -99,7 +99,7 @@ export function applyProgress(level, progress, double = false) {
 /*  Self Sourcing (Chapter 12)                */
 /* ------------------------------------------ */
 
-/** The Sourcing DV by Price Category (Media and Rockerboy roll it). */
+/** The Sourcing DV by Price Category (Media and Rocker roll it). */
 export const SOURCING_DV = { expensive: 13, veryExpensive: 15, luxury: 17, superLuxury: 21 };
 export const SOURCE_CATEGORIES = Object.keys(SOURCING_DV);
 
@@ -111,7 +111,8 @@ export const SOURCERS = {
   fixer: { reach: [1, 4, 7, 9], mult: 1, check: null, goods: null },
   media: { reach: [4, 7, 9, 10], mult: 2, check: ["Streetwise", "Library Search"], goods: null },
   rockerboy: { reach: [4, 6, 8, 10], mult: 2, check: ["Charismatic Impact"], goods: null },
-  netrunner: { reach: [1, 4, 7, 9], mult: 1, check: null, goods: ["program", "cyberdeck", "netarch", "itemUpgrade"] },
+  // Expensive only, from Interface 3, at double price (Role Tweaks): the rarer categories never open.
+  netrunner: { reach: [3, Infinity, Infinity, Infinity], mult: 2, check: null, goods: ["program", "cyberdeck", "itemUpgrade"] },
   nomad: { reach: [1, 1, 1, 1], mult: 1, check: null, goods: ["vehicle", "itemUpgrade"] }
 };
 

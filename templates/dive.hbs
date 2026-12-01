@@ -9,6 +9,7 @@
   {{#if devices.length}}<span class="nah-dive-devs">{{#each devices}}<img class="{{#if held}}is-held{{/if}} {{#unless working}}is-off{{/unless}}" src="{{img}}" alt="" data-tooltip="{{name}} · {{kindLabel}} · {{sceneName}}">{{/each}}</span>{{/if}}
   {{#if deviceCount}}<small class="nah-dive-file"><i class="fa-solid fa-plug"></i> {{deviceCount}}</small>{{/if}}
   {{#if virus}}<span class="nah-dive-tag"><i class="fa-solid fa-virus"></i></span>{{/if}}
+  {{#if access}}<span class="nah-dive-tag" data-tooltip="{{localize 'NEONHOME.Dive.AccessCol'}}"><i class="fa-solid fa-door-open"></i></span>{{/if}}
   {{#if demon}}<span class="nah-dive-tag is-demon"><i class="fa-solid fa-ghost"></i></span>{{/if}}
   {{#if here}}<span class="nah-dive-avatar"><i class="fa-solid fa-user-astronaut"></i></span>{{/if}}
   {{#each runners}}<img class="nah-dive-runner" src="{{img}}" alt="" data-tooltip="{{name}}">{{/each}}
@@ -56,9 +57,9 @@
       {{#if arch}}
       <header class="nah-dive-hud">
         <div><span class="nah-kicker">{{localize "NEONHOME.Dive.Architecture"}}</span><b>{{arch.name}}</b><small>{{arch.difficulty}} &middot; DV{{arch.dv}}{{#if arch.demon}} &middot; <i class="fa-solid fa-ghost"></i> {{arch.demon}}{{/if}}</small></div>
-        <div><span class="nah-kicker">{{localize "NEONHOME.Dive.Shape"}}</span><b>{{arch.floors}}</b><small>{{localize "NEONHOME.Dive.ShapeHint" depth=arch.depth branches=arch.branches}}</small></div>
+        <div><span class="nah-kicker">{{localize "NEONHOME.Dive.Shape"}}</span><b>{{arch.floors}}</b><small>{{localize "NEONHOME.Dive.ShapeHint" depth=arch.depth branches=arch.branches}}{{#if arch.fortress}} &middot; <i class="fa-solid fa-layer-group"></i> {{arch.fortress}}{{/if}}</small></div>
         <div class="nah-dive-hud-act">
-          <select name="diveRig" aria-label="{{localize 'NEONHOME.Dive.RigLabel'}}">{{#each rigs}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+          <select name="diveRig" aria-label="{{localize 'NEONHOME.Dive.RigLabel'}}">{{#each rigs}}<option value="{{key}}" {{#if selected}}selected{{/if}} title="{{tip}}">{{label}} ({{group}})</option>{{/each}}</select>
           <button type="button" data-action="diveSend"><i class="fa-solid fa-plug"></i> {{localize "NEONHOME.Dive.Send" name=actorName}}</button>
           <button type="button" data-action="diveRegen" data-tooltip="{{localize 'NEONHOME.Dive.RegenTip'}}"><i class="fa-solid fa-rotate"></i></button>
         </div>
@@ -68,7 +69,7 @@
       <details class="nah-dive-edit">
         <summary><i class="fa-solid fa-pen-to-square"></i> {{localize "NEONHOME.Dive.EditFloors"}}</summary>
         <table>
-          <thead><tr><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.KindCol"}}</th><th>DV</th><th>{{localize "NEONHOME.Dive.IceCol"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.NoteCol"}}</th><th>{{localize "NEONHOME.Dive.ShardCol"}}</th></tr></thead>
+          <thead><tr><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.KindCol"}}</th><th>DV</th><th>{{localize "NEONHOME.Dive.IceCol"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.NoteCol"}}</th><th>{{localize "NEONHOME.Dive.ShardCol"}}</th><th>{{localize "NEONHOME.Dive.AccessCol"}}</th></tr></thead>
           <tbody>
           {{#each rows}}
           <tr data-floor-row="{{key}}">
@@ -79,12 +80,19 @@
             <td><input type="text" name="label" value="{{label}}"></td>
             <td><input type="text" name="note" value="{{note}}"></td>
             <td>{{#if isFile}}<select name="shard">{{#each shards}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>{{/if}}</td>
+            <td><input type="checkbox" name="access" {{checked access}}></td>
           </tr>
           {{/each}}
           </tbody>
         </table>
         <p class="nah-hint">{{localize "NEONHOME.Dive.IceHint" list=iceList}}</p>
         <p class="nah-hint">{{localize "NEONHOME.Dive.ShardHint"}} <button type="button" data-action="diveNewShard"><i class="fa-solid fa-sd-card"></i> {{localize "NEONHOME.Dive.NewShard"}}</button></p>
+        {{#if belows.length}}
+        <label class="nah-dive-below"><i class="fa-solid fa-layer-group"></i> {{localize "NEONHOME.Dive.Fortress.BelowLabel"}}
+          <select name="archBelow" multiple size="4">{{#each belows}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        </label>
+        <p class="nah-hint">{{localize "NEONHOME.Dive.Fortress.BelowHint"}}</p>
+        {{/if}}
         <button type="button" data-action="diveSave"><i class="fa-solid fa-floppy-disk"></i> {{localize "NEONHOME.Dive.SaveFloors"}}</button>
       </details>
       {{else}}
@@ -101,8 +109,11 @@
       <h2>{{localize "NEONHOME.Dive.JackInTitle"}}</h2>
       {{#unless hasDeck}}<p class="nah-maint-note nah-locked"><i class="fa-solid fa-microchip"></i> {{localize "NEONHOME.Dive.NeedDeck"}}</p>{{/unless}}
       <label>{{localize "NEONHOME.Dive.Architecture"}}<select name="diveArch">{{#each archs}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{else}}<option value="">{{localize "NEONHOME.Dive.NoArchs"}}</option>{{/each}}</select></label>
-      <label>{{localize "NEONHOME.Dive.RigLabel"}}<select name="diveRig">{{#each rigs}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      <label>{{localize "NEONHOME.Dive.RigLabel"}}<select name="diveRig">{{#each rigs}}<option value="{{key}}" {{#if selected}}selected{{/if}} title="{{tip}}">{{label}} ({{group}})</option>{{/each}}</select></label>
+      <label>{{localize "NEONHOME.Dive.BandLabel"}}<select name="diveBand">{{#each bands}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+      <label>{{localize "NEONHOME.Dive.PasskeyLabel"}}<input type="text" name="divePasskey" maxlength="12" autocomplete="off"></label>
       <label class="nah-check"><input type="checkbox" name="diveQuiet"> {{localize "NEONHOME.Dive.QuietIn"}}</label>
+      <label class="nah-check"><input type="checkbox" name="diveLive"> {{localize "NEONHOME.Dive.LiveIn"}}</label>
       <button type="button" class="nah-cta" data-action="diveJackIn" {{#unless archs.length}}disabled{{/unless}}><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.JackIn"}}</button>
       <p class="nah-hint">{{localize "NEONHOME.Dive.JackInHint"}}</p>
     </div>
@@ -111,10 +122,11 @@
   {{else}}
   {{!-- ================= UNDER ================= --}}
   <header class="nah-dive-hud">
-    <div><span class="nah-kicker">{{localize "NEONHOME.Dive.Architecture"}}</span><b>{{name}}</b><small>{{difficulty}}</small></div>
-    <div class="nah-dive-net"><span class="nah-kicker">{{localize "NEONHOME.Dive.NetActions"}}</span><span class="nah-dive-pips">{{#each pips}}<i class="{{#if used}}used{{/if}}"></i>{{/each}}</span><small>{{localize "NEONHOME.Dive.Left" n=left}} &middot; {{localize "NEONHOME.Deck.Interface"}} {{iface}}</small></div>
+    <div><span class="nah-kicker">{{localize "NEONHOME.Dive.Architecture"}}</span><b>{{name}}</b><small>{{difficulty}} &middot; {{band}}{{#if fortress}} &middot; {{fortress}}{{/if}}</small></div>
+    <div class="nah-dive-net"><span class="nah-kicker">{{localize "NEONHOME.Dive.NetActions"}}</span><span class="nah-dive-pips">{{#each pips}}<i class="{{#if used}}used{{/if}}"></i>{{/each}}</span><small>{{localize "NEONHOME.Dive.Left" n=left}} &middot; {{localize "NEONHOME.Deck.Interface"}} {{iface}}{{#if pullNote}} ({{pullNote}}){{/if}}</small></div>
     <div class="nah-dive-stealth is-{{stealth}}"><span class="nah-kicker">{{localize "NEONHOME.Dive.StealthLabel"}}</span><b><i class="fa-solid {{#if (eq stealth 'unseen')}}fa-eye-slash{{else}}fa-eye{{/if}}"></i> {{stealthLabel}}</b>{{#if cloak}}<small>{{localize "NEONHOME.Dive.Cloaked" n=cloak}}</small>{{/if}}</div>
-    <div class="{{#if burning}}is-burning{{/if}}"><span class="nah-kicker">{{rig}}</span><b>{{safe}}</b><small>{{localize "NEONHOME.Dive.SafeTime"}}</small></div>
+    <div class="nah-dive-clock {{#if burning}}is-burning{{/if}} {{#if lastSafe}}is-burning{{/if}}" data-tooltip="{{rigSpecial}}"><span class="nah-kicker">{{rig}}</span><b>{{safe}}</b><small>{{localize "NEONHOME.Dive.SafeTime"}}{{#if safeTime}} ({{safeTime}}){{/if}}</small></div>
+    <div class="nah-dive-clock {{#if lastDowntime}}is-burning{{/if}}"><span class="nah-kicker">{{localize "NEONHOME.Dive.Round" n=round}}</span><b>{{downtime}}</b><small>{{#if lastDowntime}}{{localize "NEONHOME.Dive.LastDowntimeShort"}}{{else}}{{localize "NEONHOME.Dive.DowntimeLeft"}}{{/if}}</small></div>
     <div class="nah-dive-brain"><span class="nah-kicker">{{localize "NEONHOME.Dive.Brain"}}</span><b>{{hp}}<small>/{{hpMax}}</small></b><span class="nah-meter"><b style="width:{{hpPct}}%"></b></span></div>
   </header>
   <div class="nah-dive-body">
@@ -125,7 +137,11 @@
       <h3 class="nah-kicker">{{#if here}}{{localize "NEONHOME.Dive.Floor" n=here.depth}}{{here.branch}} &middot; {{here.label}}{{else}}{{localize "NEONHOME.Dive.AccessPoint"}}{{/if}}</h3>
       {{#if blocked}}<p class="nah-maint-note nah-locked"><i class="fa-solid fa-ban"></i> {{blocked}}</p>{{/if}}
       {{#if locked}}<p class="nah-maint-note nah-locked"><i class="fa-solid fa-link"></i> {{localize "NEONHOME.Dive.Locked"}}</p>{{/if}}
+      {{#if ghost}}<p class="nah-maint-note"><i class="fa-solid fa-ghost"></i> {{localize "NEONHOME.Dive.Special.ghostOut"}}</p>{{/if}}
       <div class="nah-dive-acts">
+        {{#each deeper}}<button type="button" class="nah-primary" data-action="diveDescend" data-arch="{{uuid}}"><i class="fa-solid fa-layer-group"></i> {{label}}</button>{{/each}}
+        {{#if deeper.length}}<label class="nah-check"><input type="checkbox" name="diveDownQuiet"> {{localize "NEONHOME.Dive.Fortress.DownQuiet"}}</label>{{/if}}
+        {{#if ascend}}<button type="button" data-action="diveAscend"><i class="fa-solid fa-arrow-up"></i> {{ascend}}</button>{{/if}}
         {{#each downs}}<button type="button" data-action="diveMove" data-key="{{key}}"><i class="fa-solid fa-arrow-down"></i> {{label}}</button>{{/each}}
         {{#if canUp}}<button type="button" data-action="diveMove" data-key="{{up}}"><i class="fa-solid fa-arrow-up"></i> {{localize "NEONHOME.Dive.Up"}}</button>{{/if}}
       </div>
@@ -138,6 +154,9 @@
         {{#if can.virus}}<input type="text" name="diveText" placeholder="{{localize 'NEONHOME.Dive.VirusHint'}}">{{#if gm}}<input type="number" name="diveDv" placeholder="DV" min="0" max="30">{{/if}}<button type="button" class="nah-primary" data-action="diveAct" data-act="virus"><i class="fa-solid fa-virus"></i> {{localize "NEONHOME.Dive.Act.virus"}}</button>{{/if}}
         <button type="button" data-action="diveAct" data-act="pathfinder"><i class="fa-solid fa-map"></i> {{localize "NEONHOME.Dive.Act.pathfinder"}}</button>
         <button type="button" data-action="diveAct" data-act="cloak"><i class="fa-solid fa-user-secret"></i> {{localize "NEONHOME.Dive.Act.cloak"}}</button>
+        {{#if canInscribe}}{{#if gm}}<input type="number" name="diveInscribeDv" placeholder="DV" min="0" max="30">{{/if}}<button type="button" data-action="diveInscribe"><i class="fa-solid fa-dungeon"></i> {{localize "NEONHOME.Dive.Act.inscribe"}}</button>{{/if}}
+        {{#if canReadPortal}}<button type="button" data-action="diveInscribe" data-read="1"><i class="fa-solid fa-dungeon"></i> {{localize "NEONHOME.Dive.Act.readPortal"}}</button>{{/if}}
+        {{#if trackable.length}}<select name="diveTrack" aria-label="{{localize 'NEONHOME.Dive.TrackTarget'}}">{{#each trackable}}<option value="{{id}}">{{name}}</option>{{/each}}</select><button type="button" data-action="diveTrack"><i class="fa-solid fa-crosshairs"></i> {{localize "NEONHOME.Dive.Act.track"}}</button>{{/if}}
         {{#if can.zap}}<select name="diveTarget" aria-label="{{localize 'NEONHOME.Dive.Target'}}">{{#each targets}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select><button type="button" data-action="diveAct" data-act="zap"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Act.zap"}}</button>{{/if}}
       </div>
 
@@ -190,10 +209,18 @@
         {{else}}<li class="nah-hint">{{localize "NEONHOME.Dive.NoPrograms"}}</li>{{/each}}
       </ul>
 
+      <h3 class="nah-kicker"><i class="fa-solid fa-chair"></i> {{rig}}</h3>
+      <p class="nah-hint">{{rigStats}}{{#if rigSpecial}} &middot; {{rigSpecial}}{{/if}}</p>
+      {{#if gear.length}}<ul class="nah-dive-gear">{{#each gear}}<li class="nah-hint"><i class="fa-solid fa-microchip"></i> {{this}}</li>{{/each}}</ul>{{/if}}
+      {{#if spareDecks.length}}<div class="nah-dive-acts">{{#each spareDecks}}<button type="button" data-action="diveSwitchDeck" data-deck="{{id}}"><i class="fa-solid fa-right-left"></i> {{label}}</button>{{/each}}</div>{{/if}}
+      {{#if portals.length}}<p class="nah-hint"><i class="fa-solid fa-dungeon"></i> {{localize "NEONHOME.Dive.Portals"}}: {{#each portals}}<span>{{this}}</span> {{/each}}</p>{{/if}}
+      {{#if tracks.length}}<p class="nah-hint"><i class="fa-solid fa-crosshairs"></i> {{localize "NEONHOME.Dive.Tracks"}}: {{#each tracks}}<span>{{name}}{{#if kept}} ({{localize "NEONHOME.Dive.TrackKept"}}){{/if}}</span> {{/each}}</p>{{/if}}
+
       <div class="nah-dive-acts is-turn">
         <button type="button" data-action="diveTurn"><i class="fa-solid fa-forward"></i> {{localize "NEONHOME.Dive.NewTurn"}}</button>
         <button type="button" data-action="diveOut"><i class="fa-solid fa-plug-circle-xmark"></i> {{localize "NEONHOME.Dive.JackOut"}}</button>
-        {{#if gm}}<button type="button" class="is-danger" data-action="diveOut" data-unsafe="1"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Eject"}}</button>{{/if}}
+        {{#if gm}}<button type="button" class="is-danger" data-action="diveOut" data-unsafe="1"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Eject"}}</button>
+        <button type="button" class="{{#if live}}active{{/if}}" data-action="diveLive" data-on="{{#if live}}0{{else}}1{{/if}}"><i class="fa-solid fa-stopwatch"></i> {{#if live}}{{localize "NEONHOME.Dive.LiveToggleOff"}}{{else}}{{localize "NEONHOME.Dive.LiveToggle"}}{{/if}}</button>{{/if}}
       </div>
       {{#if virus}}<p class="nah-hint"><i class="fa-solid fa-virus"></i> {{localize "NEONHOME.Dive.VirusLeft" text=virus.text}}</p>{{/if}}
 

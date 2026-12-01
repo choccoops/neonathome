@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Simple mixed drug.</b> Lasts 1 hour.</p><p><b>Primary:</b> 1d6 HL (returned if you resist). Ignore Seriously Wounded.</p><p><b>Secondary (DV15):</b> HL kept. REF −2 unless dosed.</p><p><b>Recipe:</b> Black Lace, water.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 1 hour.</p><p><b>Primary:</b> 1d6 HL (returned if you resist). Ignore Seriously Wounded.</p><p><b>Secondary (DV15):</b> HL kept. REF −2 unless dosed.</p>"
     },
     "price": {
       "market": 50
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "simple",
         "dv": 15,
         "lasts": "1 hour"
       }
@@ -28,7 +27,7 @@
   "_id": "obtfrkX32eKVtsEu",
   "_key": "!items!obtfrkX32eKVtsEu",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 1500,
+  "sort": 400,
   "effects": [],
   "ownership": {
     "default": 0

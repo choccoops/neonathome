@@ -18,7 +18,7 @@ import { Dive } from "./apps/dive.js";
 import { DiveApp } from "./apps/dive-app.js";
 import { DiveOps, DIVE_FLAG } from "./home/dive-ops.js";
 import { generate as generateArch } from "./data/netarch.js";
-import { DrugOps } from "./home/drug-ops.js";
+import { MakerOps, makerDomains } from "./home/maker-ops.js";
 import { LifeOps } from "./home/life-ops.js";
 import { DeckOps } from "./home/deck-ops.js";
 import { PerkOps, PERK_EFFECT } from "./home/perk-ops.js";
@@ -95,16 +95,39 @@ Hooks.once("init", () => {
     dive: (actor) => DiveOps.dive(actor),
     /** GM: roll a NET Architecture by the book's tables ({ difficulty, name, demon }); save: true makes the item. */
     generateArch: (opts = {}, { save = false } = {}) => (save ? DiveOps.create(opts) : generateArch(opts)),
-    /** Jack a character in to a NET Architecture (its uuid): { rig: iceBath|chair|cradle, quiet }. */
+    /** The rigs a character can dive from: their own, their Headquarters' Deep Dive Suite, a tub of ice (the GM: any). */
+    diveRigs: (actor) => DiveOps.rigs(actor),
+    /**
+     * Jack a character in to a NET Architecture (its uuid): { rig: one of diveRigs() by id, or a kind
+     * (iceBath, chromeSurfer, the old "chair", cradle...), band: null on site or 0-5 remote, live: run
+     * alongside a fight (no downtime spent), passkey: through a portal, quiet }.
+     */
     jackIn: (actor, archUuid, opts = {}) => DiveOps.jackIn(actor, archUuid, opts),
     /** Jack a character out ({ unsafe: true }: every Rezzed Black ICE they've met hits on the way out). */
     jackOut: (actor, opts = {}) => DiveOps.jackOut(actor, opts),
-    /** Cook doses of a drug recipe the character holds (Street Drug Synthesis): { made, tried }. */
-    cookDrug: (actor, recipeItemId, doses = 1) => DrugOps.cook(actor, { recipe: recipeItemId, doses }),
-    /** A character's drug recipes and their best synthesis tool. */
-    drugLab: (actor) => ({ recipes: DrugOps.recipes(actor).map((r) => ({ id: r.item.id, ...r.recipe })), tools: DrugOps.tools(actor) }),
+    /** GM: run a dive live (3-second Rounds alongside a fight: the rig's safe time, no downtime), or back on Dive Time. */
+    diveLive: (actor, on = true) => DiveOps.setLive(actor, on),
+    /** Track another runner who's online (Pathfinder against their Cloak); tracks(actor) lists the ones that stand. */
+    track: (actor, target) => DiveOps.track(actor, target?.id ?? target),
+    tracks: (actor) => DiveOps.tracks(actor),
+    /** Inscribe a portal on the runner's floor ({ dv }: the GM's DV); portals(archUuid) lists an architecture's; GM: closePortal(passkey). */
+    inscribe: (actor, opts = {}) => DiveOps.inscribe(actor, opts),
+    portals: (archUuid) => DiveOps.portals(archUuid),
+    closePortal: (passkey) => DiveOps.closePortal(passkey),
+    /** Go down into the next architecture of a Data Fortress, from the bottom floor ({ quiet }). */
+    descend: (actor, archUuid, opts = {}) => DiveOps.descend(actor, archUuid, opts),
+    /**
+     * Make a dose of a street drug, poison or pharmaceutical (Cooking Your Own): a Fabrication project
+     * for the item (its uuid, or the id of one the character holds; a recipe item from the old
+     * synthesis rules stands for the drug it made). opts: { domain: "chem"|"tech", now }.
+     */
+    cookDrug: (actor, item, opts = {}) => ProjectOps.start(actor, "fabricate", { item: actor.items.get(item)?.uuid ?? item, ...(opts && typeof opts === "object" ? opts : {}) }, { minutes: opts?.now ?? "all" }),
+    /** What Maker work a character can do, and as what: tech, ripperdoc, cryo, chem (a Medtech's drugs), net (a Netrunner's decks, Hardware and Programs). */
+    makerDomains: (actor, kind = null) => makerDomains(actor, kind),
+    /** A Medtech gives a patient a dose of Immunosuppressant they carry: { ok, gained }. */
+    immunosuppress: (medtech, patient) => DowntimeOps._dose(medtech, { patient: patient?.id ?? patient }),
     /** A Ripperdoc (4+) blueprints a real piece of cyberware they have, to fabricate it from. */
-    blueprintCyberware: (actor, itemId) => DrugOps.blueprintPiece(actor, itemId),
+    blueprintCyberware: (actor, itemId) => MakerOps.blueprintPiece(actor, itemId),
     /** Open a character's Perk Tree on this client (an Actor or uuid; default: your own character). */
     perkTree: (actor = null) => PerksApp.open(actor),
     /** A character's perks: { owned: [{ id, stat, free }], awards, points: { total, spent, available } }. */
@@ -121,8 +144,10 @@ Hooks.once("init", () => {
     upgradeIp: (actor, itemIds) => IPOps.upgrade(actor, itemIds),
     /** Refund one level of each Skill or Role item id: { lines, total }. */
     refundIp: (actor, itemIds) => IPOps.refund(actor, itemIds),
-    /** Add a Role at Rank 1 for 60 IP (exec, fixer, lawman, media, medtech, netrunner, nomad, rockerboy, solo, tech). */
+    /** Add a Role at Rank 1 for 60 IP (exec, fixer, lawman, media, medtech, netrunner, nomad, rockerboy (the Rocker), solo, tech). */
     addRole: (actor, key) => IPOps.addRole(actor, key),
+    /** GM: grant (+1) or take back (-1) a Rank in a Role as a reward or consequence, at no IP. grantRoleRank(actor, "medtech", 1) */
+    grantRoleRank: (actor, key, delta = 1) => IPOps.grantRank(actor, key, delta),
     /** Add a Skill at Level 0: { family: language|science|localExpert|martialArt|playInstrument, specialty } or { name, category, stat, difficulty }. */
     addSkill: (actor, spec) => IPOps.addSkill(actor, spec),
     /** GM: open each listed user's own home suite (default: every connected player). */
@@ -175,7 +200,6 @@ Hooks.once("init", () => {
       if (["fabricate", "upgrade", "invent"].includes(id)) return ProjectOps.start(actor, id, params, { minutes: params.now ?? "all" });
       if (id === "salvage") return SalvageOps.trip(actor, params);
       if (id === "strip") return SalvageOps.strip(actor, params.picks, params.tier, params.count);
-      if (id === "synth") return DrugOps.cook(actor, params);
       if (["train", "source", "art", "market", "bodysculpt"].includes(id)) return LifeOps[id](actor, params);
       return DowntimeOps.perform(actor, id, params);
     },
@@ -506,6 +530,7 @@ Hooks.on("updateWorldTime", () => {
   expiry = setTimeout(() => {
     MaintOps.expireMalfunctions().catch((err) => console.warn(`${MODULE_ID} | malfunction expiry failed`, err));
     DiveOps.expire().catch((err) => console.warn(`${MODULE_ID} | Black ICE effect expiry failed`, err));
+    DowntimeOps.expireDoses().catch((err) => console.warn(`${MODULE_ID} | Immunosuppressant expiry failed`, err));
   }, 500);
 });
 
@@ -527,6 +552,11 @@ Hooks.on(`${NEON_HUB_ID}.calendarChanged`, watchRent);
 Hooks.on(`${NEON_HUB_ID}.lifestyleChanged`, watchRent);
 // Neon Hub's lifestyle era sets the salvage tables (unless the GM picked an era)
 Hooks.on(`${NEON_HUB_ID}.lifestyleEraChanged`, () => HomeApp.refresh());
+// a Headquarters bought a room or a Deep Dive Suite tier: the Maker panels and the rigs on offer change
+Hooks.on(`${NEON_HUB_ID}.hqChanged`, () => {
+  HomeApp.refresh();
+  if (DiveApp.instance?.rendered) DiveApp.instance.render();
+});
 Hooks.once("ready", () => MaintOps.primeRent());
 
 /**
@@ -811,12 +841,13 @@ for (const hook of ["createItem", "updateItem", "deleteItem"]) {
   });
 }
 
-// In combat, a diving netrunner's Turn comes round: their NET Actions back (and Burnout past the rig's safe time).
+// In combat, a diving netrunner's Turn comes round: their NET Actions back (and Burnout past the rig's safe
+// time). These are the fight's 3-second Rounds: each counts as a Dive Round of safe time, and costs no downtime.
 Hooks.on("updateCombat", (combat, changes) => {
   if (!HomeOps.isLeadGM || !("turn" in changes || "round" in changes)) return;
   const actor = combat.combatant?.actor;
   if (!actor || !DiveOps.dive(actor)) return;
-  DiveOps.newTurn(actor).catch((err) => console.warn(`${MODULE_ID} | a new NET Turn for ${actor.name} failed`, err));
+  DiveOps.newTurn(actor, { live: true }).catch((err) => console.warn(`${MODULE_ID} | a new NET Turn for ${actor.name} failed`, err));
 });
 
 /* ------------------------------------------ */

@@ -180,7 +180,7 @@ export const LifeOps = {
 
   /**
    * Source an item (Self Sourcing): a week. Fixers, Netrunners (their goods) and Nomads (vehicles)
-   * at market; Media and Rockerboys pass a Check at the Sourcing DV and pay double.
+   * at market; Media and Rockers pass a Check at the Sourcing DV and pay double.
    * @param {object} p - { item: uuid, role }
    */
   async source(actor, { item: uuid, role = null } = {}, { event = null } = {}) {
@@ -202,7 +202,7 @@ export const LifeOps = {
     let ok = true;
     let res = null;
     if (s.check) {
-      // Media: Streetwise or Library Search; Rockerboy: Charismatic Impact (COOL + its rank)
+      // Media: Streetwise or Library Search; Rocker: Charismatic Impact (COOL + its rank)
       res = await DowntimeOps._timedRoll(actor, MIN.week, label, { action: "source", item: doc.name }, () => (who.role === "rockerboy"
         ? CPR.skillCheck(actor, "__Charismatic Impact", { event, stat: "cool", mods: [{ value: who.rank, source: "Charismatic Impact" }] })
         : CPR.skillCheck(actor, (CPR.skill(actor, "Library Search")?.system?.level ?? 0) > (CPR.skill(actor, "Streetwise")?.system?.level ?? 0) ? "Library Search" : "Streetwise", { event, stat: "int" })));

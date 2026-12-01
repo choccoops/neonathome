@@ -9,13 +9,16 @@ import { TRAINING, PERK_BY_ID } from "../data/perks.js";
 import { PerkOps } from "./perk-ops.js";
 import { restDay, REST_PLACES } from "../data/living.js";
 import {
-  MIN, hustle, HUSTLES, interesting, INTERESTING, INTERESTING_EXAMPLES, PHARMA, PHARMA_DV, PHARMA_MATERIALS, THERAPY, RUMORS, believability, TREATMENT_MINUTES, treatments,
+  MIN, hustle, HUSTLES, interesting, INTERESTING, INTERESTING_EXAMPLES, PHARMA, pharmaJob, IMMUNO, immunoState, THERAPY, RUMORS, believability, TREATMENT_MINUTES, treatments,
   NIGHT_MARKET_RANK
 } from "../data/downtime.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
 const eb = (n) => `${Number(n || 0).toLocaleString()}eb`;
+
+/** Actor flag: the Immunosuppressant a patient is on: { at, until (world seconds), gained, spent }. */
+export const IMMUNO_FLAG = "immuno";
 
 /** The skill an item is worked on with (its maintenance kind's repair skill). */
 export const workSkill = (item, moduleId = MODULE_ID) => KINDS[kindOf(item, moduleId)]?.skill ?? "Basic Tech";
@@ -65,8 +68,8 @@ export const DowntimeOps = {
   },
 
   /** A TECH roll with a role sub-ability's rank as the skill (a Medtech's Surgery or Medical Tech). */
-  _abilityCheck(actor, ability, label, event) {
-    return CPR.skillCheck(actor, `__${ability}`, { event, stat: "tech", mods: [{ value: CPR.abilityRank(actor, ability), source: label }] });
+  _abilityCheck(actor, ability, label, event, mods = []) {
+    return CPR.skillCheck(actor, `__${ability}`, { event, stat: "tech", mods: [{ value: CPR.abilityRank(actor, ability), source: label }, ...mods] });
   },
 
   /** A chat card with the roll and what came of it. */
@@ -239,7 +242,8 @@ export const DowntimeOps = {
 
   /**
    * Synthesize Pharmaceuticals: an hour, DV13 Medical Tech, 200eb of materials (lost on a failure)
-   * for as many doses as the Medtech's Medical Tech Skill.
+   * for as many doses as the Medtech's Medical Tech Skill. The Immunosuppressant (Medicine 6+): DV15,
+   * 500eb, one dose.
    * @param {object} p - { drug: a key of PHARMA }
    */
   async _pharma(actor, { drug = "speedheal" } = {}, event) {
@@ -247,19 +251,26 @@ export const DowntimeOps = {
     if (!PHARMA[drug]) throw new RuleBlock(L("NEONHOME.Downtime.PickDrug"));
     const skill = CPR.abilityRank(actor, "Medical Tech Skill");
     if (!skill) throw new RuleBlock(L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name }));
-    this._canAfford(actor, PHARMA_MATERIALS);
+    const job = pharmaJob(drug, skill);
+    if ((CPR.roles(actor).medtech ?? 0) < job.medicine) throw new RuleBlock(L("NEONHOME.Downtime.NeedsMedicine", { name: actor.name, n: job.medicine }));
+    this._canAfford(actor, job.materials);
     const name = L(`NEONHOME.Downtime.Drug.${drug}`);
     const label = L("NEONHOME.Downtime.PharmaLabel", { drug: name });
     const res = await this._timedRoll(actor, MIN.hour, label, { action: "pharma", drug }, () => this._abilityCheck(actor, "Medical Tech Skill", L("NEONHOME.Downtime.MedicalTech"), event));
     if (!res) return null;
-    await this._pay(actor, PHARMA_MATERIALS, label);
-    const ok = res.total >= PHARMA_DV;
-    if (ok) await actor.createEmbeddedDocuments("Item", [await this._drugData(drug, name, skill)], { [MODULE_ID]: { checked: true } });
+    await this._pay(actor, job.materials, label);
+    const ok = res.total >= job.dv;
+    if (ok) {
+      // onto the doses they already carry, else a new item
+      const have = actor.items.find((i) => i.type === "drug" && i.name === name);
+      if (have) await have.update({ "system.amount": (Number(have.system?.amount) || 0) + job.doses });
+      else await actor.createEmbeddedDocuments("Item", [await this._drugData(drug, name, job.doses)], { [MODULE_ID]: { checked: true } });
+    }
     await this._post(actor, res.html, {
-      icon: "fa-solid fa-syringe", title: label, dv: PHARMA_DV, total: res.total, ok,
-      verdict: L(`NEONHOME.Downtime.Pharma.${ok ? "ok" : "fail"}`, { name: esc(actor.name), drug: esc(name), n: skill })
+      icon: "fa-solid fa-syringe", title: label, dv: job.dv, total: res.total, ok,
+      verdict: L(`NEONHOME.Downtime.Pharma.${ok ? "ok" : "fail"}`, { name: esc(actor.name), drug: esc(name), n: job.doses })
     });
-    return { ok, doses: ok ? skill : 0 };
+    return { ok, doses: ok ? job.doses : 0 };
   },
 
   /** The pharmaceutical's item from Cyberpunk RED's compendium (or a plain one), with the doses. */
@@ -272,7 +283,7 @@ export const DowntimeOps = {
     } catch (err) {
       console.warn(`${MODULE_ID} | couldn't read ${name} from the drugs compendium`, err);
     }
-    data ??= { name, type: "drug", img: "icons/svg/pill.svg", system: { description: { value: `<p>${esc(PHARMA[drug])}</p>` } } };
+    data ??= { name, type: "drug", img: "icons/svg/pill.svg", system: { description: { value: `<p>${esc(PHARMA[drug])}</p>` }, ...(drug === IMMUNO.key ? { price: { market: IMMUNO.materials } } : {}) } };
     delete data._id;
     foundry.utils.setProperty(data, "system.amount", doses);
     return data;
@@ -294,7 +305,10 @@ export const DowntimeOps = {
     const label = L("NEONHOME.Downtime.TherapyLabel", { therapy: L(`NEONHOME.Downtime.Therapy.${therapy}`), patient: who.name });
     // a week for the patient too (p.230): they have to be in this downtime with the week left
     Downtime.require(who, MIN.week);
-    const res = await this._timedRoll(actor, MIN.week, label, { action: "therapy", patient: who.uuid }, () => this._abilityCheck(actor, "Medical Tech Skill", L("NEONHOME.Downtime.MedicalTech"), event));
+    // a patient on an Immunosuppressant: +2, until a failed Check spends it
+    const dosed = this.immuno(who);
+    const mods = dosed?.bonus ? [{ value: IMMUNO.therapy, source: L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`) }] : [];
+    const res = await this._timedRoll(actor, MIN.week, label, { action: "therapy", patient: who.uuid }, () => this._abilityCheck(actor, "Medical Tech Skill", L("NEONHOME.Downtime.MedicalTech"), event, mods));
     if (!res) return null;
     // the roll's made: the patient's week goes in their log (through the GM if this user can't)
     const week = { label, data: { action: "therapy", doctor: actor.uuid } };
@@ -307,11 +321,69 @@ export const DowntimeOps = {
       const roll = await new Roll(t.heal).evaluate();
       healed = await this._patient(actor, who, { op: "humanity", amount: roll.total, reason: label });
     }
+    if (!ok && dosed?.bonus) await this._patient(actor, who, { op: "immunoSpent" });
     await this._post(actor, res.html, {
       icon: "fa-solid fa-couch", title: label, dv: t.dv, total: res.total, ok,
       verdict: L(`NEONHOME.Downtime.TherapyResult.${ok ? (t.heal ? "ok" : "addiction") : "fail"}`, { name: esc(actor.name), patient: esc(who.name), n: healed })
+        + (!ok && dosed?.bonus ? ` <small>${L("NEONHOME.Immuno.Spent", { patient: esc(who.name) })}</small>` : "")
     });
-    return { ok, healed };
+    return { ok, healed, immuno: !!dosed?.bonus };
+  },
+
+  /* ---------------------------------------- */
+  /*  The Immunosuppressant (2070)            */
+  /* ---------------------------------------- */
+
+  /** A patient's Immunosuppressant, while it lasts: { until, gained, bonus } or null. */
+  immuno(patient) {
+    return immunoState(patient?.getFlag?.(MODULE_ID, IMMUNO_FLAG), Number(game.time?.worldTime) || 0);
+  },
+
+  /** Is the patient on Immunoblockers (an effect of that name on them)? The two don't work together. */
+  _onBlockers(patient) {
+    return [...(patient?.effects ?? [])].some((e) => !e.disabled && /immunoblocker/i.test(String(e.name ?? e.label ?? "")));
+  },
+
+  /**
+   * A Medtech gives a patient a dose of Immunosuppressant they carry: 1d6 Humanity back for two
+   * weeks, up to the patient's maximum. One dose a person in that time; not alongside
+   * Immunoblockers. An Action, not downtime work: no time is spent.
+   * @param {object} p - { patient: an actor id }
+   */
+  async _dose(actor, { patient } = {}) {
+    this._requireRole(actor, "medtech");
+    const who = game.actors.get(patient);
+    if (!who) throw new RuleBlock(L("NEONHOME.Downtime.PickPatient"));
+    const name = L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`);
+    const dose = actor.items.find((i) => i.type === "drug" && i.name.toLowerCase() === name.toLowerCase() && (Number(i.system?.amount) || 0) >= 1);
+    if (!dose) throw new RuleBlock(L("NEONHOME.Immuno.NoDose", { name: actor.name }));
+    if (this.immuno(who)) throw new RuleBlock(L("NEONHOME.Immuno.TooSoon", { patient: who.name }));
+    if (this._onBlockers(who)) throw new RuleBlock(L("NEONHOME.Immuno.Blockers", { patient: who.name }));
+    const left = (Number(dose.system?.amount) || 0) - 1;
+    if (left > 0) await dose.update({ "system.amount": left });
+    else await actor.deleteEmbeddedDocuments("Item", [dose.id]);
+    const roll = await new Roll(IMMUNO.humanity).evaluate();
+    const gained = await this._patient(actor, who, { op: "humanity", amount: roll.total, reason: name });
+    const at = Number(game.time?.worldTime) || 0;
+    await this._patient(actor, who, { op: "immuno", data: { at, until: at + IMMUNO.minutes * 60, gained } });
+    await ChatMessage.create({
+      content: HomeOps._card("fa-solid fa-shield-virus", L("NEONHOME.Immuno.Dosed", { name: esc(actor.name), patient: esc(who.name), n: gained, rolled: roll.total })),
+      speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll]
+    });
+    return { ok: true, gained };
+  },
+
+  /** World time moved: an Immunosuppressant that ran its two weeks takes back the Humanity it gave. */
+  async expireDoses() {
+    const t = Number(game.time?.worldTime) || 0;
+    for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
+      const raw = a.getFlag?.(MODULE_ID, IMMUNO_FLAG);
+      if (!raw || raw.ended || (Number(raw.until) || 0) > t) continue;
+      const gained = Math.max(0, Math.floor(Number(raw.gained) || 0));
+      if (gained) await CPR.changeHumanity(a, -gained, L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`));
+      await a.unsetFlag(MODULE_ID, IMMUNO_FLAG);
+      await ChatMessage.create({ content: HomeOps._card("fa-solid fa-shield-virus", L("NEONHOME.Immuno.Ended", { patient: esc(a.name), n: gained })), speaker: ChatMessage.getSpeaker({ actor: a }) });
+    }
   },
 
   /* ---------------------------------------- */
@@ -428,7 +500,16 @@ export const DowntimeOps = {
     return HomeSocket.request("downtimePatient", { doctor: doctor.uuid, patient: patient.uuid, change });
   },
 
-  async _applyPatient(patient, { op, injury, item, amount = 0, reason = "" }) {
+  async _applyPatient(patient, { op, injury, item, amount = 0, reason = "", data = null }) {
+    if (op === "immuno") {
+      await patient.setFlag(MODULE_ID, IMMUNO_FLAG, { at: Number(data?.at) || 0, until: Number(data?.until) || 0, gained: Math.max(0, Math.floor(Number(data?.gained) || 0)) });
+      return 0;
+    }
+    if (op === "immunoSpent") {
+      const raw = patient.getFlag(MODULE_ID, IMMUNO_FLAG);
+      if (raw) await patient.setFlag(MODULE_ID, IMMUNO_FLAG, { ...raw, spent: true });
+      return 0;
+    }
     if (op === "deleteInjury") {
       if (patient.items.get(injury)) await patient.deleteEmbeddedDocuments("Item", [injury]);
       return 0;
@@ -477,7 +558,7 @@ export const DowntimeOps = {
     const patient = await fromUuid(patientUuid);
     if (!doctor || !patient) throw new Error(L("NEONHOME.Error.NotFound"));
     if (!doctor.testUserPermission(user, "OWNER")) throw new Error(L("NEONHOME.Error.NoPermission"));
-    if (!["deleteInjury", "humanity", "humanityLoss", "repair", "repairArmor", "repairVehicle"].includes(change?.op)) throw new Error("Not allowed");
+    if (!["deleteInjury", "humanity", "humanityLoss", "repair", "repairArmor", "repairVehicle", "immuno", "immunoSpent"].includes(change?.op)) throw new Error("Not allowed");
     return this._applyPatient(patient, change);
   }
 };

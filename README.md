@@ -31,7 +31,8 @@ the workbench, the garage, maintenance) can wait for **downtime**.
   (fabricating, upgrading and inventing, pharmaceuticals and therapy, rumors and stories, Night
   Markets). Salvaging from R. Talsorian's *Salvaging Night City* DLC, in 2045 or a 2070 version.
   Maker work is paid for in **Tech Materials** items, salvaged, stripped from gear, or sourced.
-  **Street Drug Synthesis** and **the Medtech as Maker** from *Cyberpunk: The Unification Era*.
+  **Cooking Your Own**, **the Medtech as Maker** and the **Netrunner's building** from
+  *Cyberpunk: The Unification Era*.
 - **Perk Tree** (its own window). The Perk System of *Cyberpunk: The Unification Era* (Chapter 16):
   every perk in a skill tree, Perk Points, and each perk the character has as an effect on their
   sheet that switches on and off.
@@ -354,7 +355,7 @@ can set it by hand.
 
 **Roles.** Techs count their Lifestyle a level higher for any gear, Solos and Lawmen for weapons and
 armor, Netrunners for cyberdecks, bodyweight suits and VR goggles, Medias for cameras and
-microphones, Rockerboys for instruments, microphones and amps. Gear an Exec's employer, a Medtech's
+microphones, Rockers for instruments, microphones and amps. Gear an Exec's employer, a Medtech's
 Role Ability or a Nomad's family looks after can be marked so in its item settings.
 
 **Maintenance Checks.** Anything pricier than the Lifestyle covers needs a Check each month: the
@@ -452,8 +453,7 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | Anyone | **Train a Skill** | A week with a teacher (self-study and Training BDs on the side or dedicated, Street, Professional, NCU, a Master, a crewmate): Training Progress toward the next level, Skill Chips, Elementary's focus, Push Training, topping off with IP (Chapter 15) |
 | Anyone | **Make art** | The quality's materials and time, then the roll: an Artwork item that adds Humanity every month on display (Chapter 13) |
 | Anyone | **Find a Night Market** | A day: Streetwise DV13 or Trading DV15; found, two categories on sale and what's on the shelves (Chapter 17) |
-| Anyone | **Cook street drugs** | Street Drug Synthesis: a recipe, the tools, a roll a dose (Chapter 08) |
-| Fixer, Media, Rockerboy, Netrunner, Nomad | **Source an item** | A week per item within the Role's reach; Media and Rockerboys roll the Sourcing DV and pay double (Chapter 12) |
+| Fixer, Media, Rocker, Netrunner, Nomad | **Source an item** | A week per item within the Role's reach; Media and Rockers roll the Sourcing DV and pay double (Chapter 12) |
 | Anyone | **Treat a critical injury** | Four hours; the injury's skill and DV (Cybertech on a cyberlimb); not on yourself, except the injuries a Quick Fix cures (a minute) (pp.222-223) |
 | Anyone | **Salvage** | A week; Basic Tech sets the worth found; picked out as Destroyed items or Tech Materials (*Salvaging Night City*) |
 | Anyone | **Maintenance and repairs** | What's due, and repair projects for what's Destroyed (p.140) |
@@ -463,10 +463,13 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | Tech | **Invent** (a project) | Described for the GM, who gives its planned value (or just its price category), which sets the DV and time: Super Luxury, a month per 10,000eb (pp.148-149); makes a **blueprint** item, sellable and transferable |
 | Tech | **Fabricate from a blueprint** | Drop the blueprint into Fabricate: it makes the item the GM linked to it (the blueprint's **Home** settings → *Blueprint* → *Fabrication makes*), at the invention's value |
 | Tech | **Strip for parts** | Gear broken down into Tech Materials, several items' worth toward one tier |
-| Medtech | **Synthesize pharmaceuticals** | An hour, DV13 Medical Tech, 200eb: doses equal to the skill (p.149) |
+| Medtech | **Synthesize pharmaceuticals** | An hour, DV13 Medical Tech, 200eb: doses equal to the skill (p.149). The Immunosuppressant (Medicine 6+): DV15, 500eb, one dose |
+| Medtech | **Give an Immunosuppressant** | A dose they carry, to a patient: 1d6 Humanity for two weeks; +2 to Therapy on them until a Check fails (2070, Chapter 04) |
 | Medtech | **Therapy** | A week for both; Addiction (DV15, 500eb), Standard (DV17, 1,000eb, 2d6 Humanity) or Extreme (DV20, 2,500eb, 4d6) (2070, Chapter 08) |
 | Medtech | **Bodysculpting** | Four hours, Surgery DV15 (Standard, 100eb) or DV17 (Exotic, 500eb, 4d6 HL to the patient); not on yourself (Chapter 08) |
-| Medtech (4+ in a Specialty) | **Fabricate / Upgrade / Invent** | The Medtech as Maker: Ripperdoc cyberware, Pharmaceuticals drug recipes, Cryosystem gear |
+| Medtech (4+ in a Specialty) | **Fabricate / Upgrade / Invent** | The Medtech as Maker: Ripperdoc cyberware, Cryosystem gear |
+| Medtech (4 points in Pharmaceuticals) | **Fabricate / Upgrade / Invent** | Cooking: street drugs, poisons and pharmaceuticals, INT + Science (Chemistry) (Chapter 04) |
+| Netrunner (Interface 5+) | **Fabricate / Upgrade / Invent** | Building: cyberdecks, deck Hardware and Programs, TECH + Electronics/Security Tech (Chapter 04) |
 | Media | **Chase a rumor** | An information skill against the Active DV (p.151) |
 | Media | **Publish a story** | 1d10 against Believability, by Credibility and evidence (pp.151-153) |
 | Fixer | **Set up a Night Market** | Operator Rank 5, once a month (p.160) |
@@ -540,24 +543,33 @@ summaries in Neon At Home's own words (the 2070 ones are Neon At Home's own); th
 Salvage Tables* compendium has them all as roll tables: import one and edit it, and Neon At Home
 uses your wording (a category table's results can be renamed to other categories).
 
-**Street Drug Synthesis** (*Cyberpunk: The Unification Era*, Chapter 08): *Cook street drugs* takes
-a recipe the character holds and the tools for its complexity: Simple (DV9, an hour a dose, a Metal
-Pot), Standard (DV13, a day, a High School Chemistry Kit), Complex (DV15, a week, a Standard
-Chemistry Kit), Exotic (DV20, a month, a Biotechnica Mobile Lab Tower); a better tool adds +1 a step
-down. Each dose is a roll, INT + Science (Chemistry) + 1d10, with a Medtech's Medical Tech (a point
-of Pharmaceuticals) or a Tech's Fabrication Expertise; its time and ingredients are spent whether
-it works or not. A Fabrication Station on a Standard Kit or Lab Tower halves a book drug's
-ingredients. Pharmaceutical recipes are for Medtechs. The *Neon At Home: Drug Lab (2070)*
-compendium has the tools, the Mixed Drugs and a recipe for each, and recipes for the book's street
-drugs (they cook into Cyberpunk RED's own drug items).
+**Cooking Your Own** (*Cyberpunk: The Unification Era*, Chapters 04 and 08): street drugs, poisons
+and pharmaceuticals are Maker work, with no recipe and no kit. A Medtech with **4 points in Pharmaceuticals**
+drops the dose into *Fabricate*: **INT + Science (Chemistry) + 1d10** against the Maker DV for the
+dose's Price Category, in that category's time, with Tech Materials one category lower; one job
+makes one dose, and a failure is caught halfway with the materials unharmed. They have no Expertise
+to add. A **Tech** fabricates a dose with the same roll plus Fabrication Expertise. Inventing a new
+drug makes a blueprint (the GM writes it up); upgrading a dose is noted for the GM. The five book
+pharmaceuticals keep their quick synthesis, and the **Immunosuppressant** has its own (above). The
+*Neon At Home: Mixed Drugs (2070)* compendium has the Mixed Drugs at their ready-made prices.
+
+**The Netrunner's building** (Chapter 04): from **Interface 5**, a Netrunner gets the Maker panels
+for cyberdecks, deck Hardware and Programs (quickhacks too): **TECH + Electronics/Security Tech +
+1d10**, no Expertise.
+
+**A crew Headquarters** (Neon Hub): an upgraded **Medbay** adds a Medtech's Medical Tech Skill to
+their cooking, and an upgraded **Server Room** a Netrunner's Interface Rank to their building;
+either lets a lower Rank do that work there.
 
 **The Medtech as Maker** (Chapter 04): with 4 points in a Specialty, a Medtech gets the Maker
 panels for that Specialty's work, with the same DVs and times. **Ripperdoc**: implantable
 cyberware, TECH + Cybertech + their Ripperdoc points; to fabricate a piece they first blueprint a
-real one (drop it in Fabricate: *Blueprint this piece*). **Pharmaceuticals**: inventing new street
-drugs and pharmaceuticals, TECH + Medical Tech; the invention is a recipe (the GM sets its
-complexity and what a dose takes). **Cryosystem**: Cryotank and Cryopump mods and upgrades, TECH +
-Medical Tech. A character who's a Tech too picks which they're working as.
+real one (drop it in Fabricate: *Blueprint this piece*). **Cryosystem**: Cryotank and Cryopump mods
+and upgrades, TECH + Medical Tech. A character who's a Tech too picks which they're working as.
+
+*Worlds from before these rules:* recipe items, chemistry kits and the other Drug Lab tools are
+plain gear now. A recipe dropped into *Fabricate* stands for the drug it made. A drug invention
+already under way finishes as a blueprint.
 
 Other Roles' abilities aren't downtime work; they Hustle. A Tech also adds Field Expertise to
 maintenance, inspection and repair checks (p.147). The corebook doesn't say how long chasing a
@@ -569,10 +581,45 @@ A netrunner under in a NET Architecture, from *Cyberpunk: The Unification Era* (
 Chapter 10, Part 2), in a window of its own: the **Deep Dive** button in the Cyberdeck tab, or the
 GM's in the Actors sidebar.
 
-- **Jacking in.** Pick the architecture and the cooling rig: an Ice Bath (safe for an hour), a
-  Netrunning Chair (8 hours) or an Immersion Cradle (indefinitely, +1 to every Interface Check).
+- **Jacking in.** Pick the architecture, the **rig** and the **way in**. No rig, no dive: the rigs
+  on offer are the ones the character owns (Neon Hub's Dive Rig items, or any item named as one in
+  the catalogue; an old "Netrunning Chair" dives as a Chrome Surfer One Seater), their crew
+  Headquarters' Deep Dive Suite, and a tub of ice (50eb a dive). The GM can sit them in any rig.
   Jacking in is a NET Action; **quietly** is one more, with Cloak against the Demon watching to
   stay unseen. The character needs a deck equipped (the GM can send anyone in).
+- **Dive Time.** One Round of a dive is **ten minutes** outside. The rig's safe time is counted in
+  Rounds (six an hour), and each Round spends ten minutes of the runner's **downtime** (Neon Hub's),
+  plus the rig's setup when they jack in. With none left to pay for the next Round they're pulled
+  out where they stand: an unsafe Jack Out. The window shows the Rounds of safe time and of
+  downtime left, and warns at the last of each. **Run live** (a tick when jacking in; the GM's
+  toggle after) for a dive alongside a fight: Rounds cost no downtime, only the rig's safe time.
+  Without Neon Hub's timed downtime only the rig's safe time counts.
+- **The Wider NET.** On site (any Interface), or **remote** to a range band 0–5 (Interface 3+):
+  each band past the rig's Range is −1 Interface (fewer NET Actions, a smaller number on every
+  Check), and every hit to HP is +1 a band. A Long Distance Link in the deck adds 1 Range; the
+  Professional grade forgives one more band. Interface 0 or less that way, or a remote dive below
+  Interface 3: 3d6 brain damage, and no dive. An Ice Bath only dives on site or within its Range.
+- **Rigs.** Each chair's Range, safe time and special. Done by the dive: Soul Eater Seat (+1 NET
+  Action for the first Black ICE Derezzed a Round), Musashi Ronin (first Sword or Banhammer a Round
+  rolled twice, +1d6), Paladin (Armor Rezzed free at the door, and it can't be Derezzed or
+  destroyed), Digital Ghost (a free Jack Out once a Watcher finds them; −2 to Track them), Bounty
+  Hunter Lounger (+1 Track, kept), Safety Seat RED (Speedheal at half HP, with a Biomonitor and a
+  dose carried), System Admin's Secret (a second Black ICE on the first activation a Round),
+  Wayfinder Familiar (portals known at the door, passkeys read), Messiah Black (switch decks for a
+  NET Action), Immersion Cradle (no Burnout, +1 Interface Checks). The rest is shown as text.
+- **Gear, by item name.** Microtech Hydra (a natural 1 on a dive doesn't implode), Hyperfocus
+  (Rezzed: +2 Inscribe), Biomon Support (a card when it fires at Seriously and Mortally Wounded),
+  Biolock (shown), Satellite Uplink (a Professional Link built in; −3 to hits at band 5).
+- **Track and Inscribe.** **Track** another runner who's online (in the same architecture, or
+  anywhere from a chair): Pathfinder against their Cloak; a win holds their deck for a week, a miss
+  locks that runner out for 24 hours. **Inscribe** on the bottom floor (or one the GM marked as an
+  access point) cuts a portal with a passkey, against the GM's DV; a failure locks Inscribing there
+  for 24 hours. Type a passkey when jacking in to step straight onto its floor. Both cards go to
+  the runner and the GM only.
+- **Data Fortresses.** In the Architect, chain architectures under one's bottom floor (two to six,
+  60 floors top to bottom). A runner on the bottom floor goes **down into** the next: free, but
+  seen unless they make a new Quiet Jack In there. A Virus on the deepest floor reaches every
+  architecture in the fortress. An unsafe Jack Out runs through the ICE left up in all of them.
 - **The map.** Floors by depth, branches side by side, linked by lines that light up as the runner
   breaks through. The runner sees where they've been, the doors right below them, and what
   Pathfinder has mapped (not the DVs); the rest is unknown. Their HUD: the architecture, NET
@@ -592,7 +639,7 @@ GM's in the Actors sidebar.
   Giant's ejection. The GM has ICE attack and the Demon Zap or Search from the runner's view.
 - **Turns.** **New Turn** gives the NET Actions back (in combat it happens on the runner's turn).
   Past the rig's safe time, Burnout: 1d6 brain damage at the start of each Turn. **Jack Out**
-  safely, or (the GM) **eject** them: every Rezzed Black ICE they've met hits on the way out.
+  safely (a NET Action), or (the GM) **eject** them: every Rezzed Black ICE they've met hits on the way out.
 - **The Architect (GM).** Roll an architecture by the book's steps: 3d6 floors, a branch for each
   d10 of 7+ (from floor 3 down, shorter than the trunk), the Lobby on 1d6 and the difficulty's
   Body table on 3d6 (no doubled ICE or Passwords), and a Demon if you want one. It's saved as a
@@ -687,8 +734,7 @@ Every item sheet has a **Home** button for the GM, with Neon At Home's settings 
 - where an armor upgrade fits, which classes, built-in effects, what it requires, bonus slots;
 - benefit lines and *fixed* (weapon attachments);
 - maintenance: what kind of gear it is, its malfunction table, and who looks after it;
-- a blueprint's *Fabrication makes* item, and a drug recipe (gear): its complexity, ingredients a
-  dose, whether it's a book drug or Medtech-only, and the drug item it makes.
+- a blueprint's *Fabrication makes* item.
 
 ## Module settings
 
@@ -731,10 +777,14 @@ home.slotIntoDeck(actor, itemId);   // slot a quickhack, Program or Hardware int
 home.deepDive(actor);               // open the Deep Dive window
 home.dive(actor);                   // where they are in an architecture (null when not under)
 home.generateArch({ difficulty: "uncommon", demon: "imp" }, { save: true }); // GM: roll one
-home.jackIn(actor, archUuid, { rig: "chair", quiet: true });
+home.diveRigs(actor);               // the rigs they can dive from (owned, the Headquarters' suite, a tub of ice)
+home.jackIn(actor, archUuid, { rig: "chromeSurfer", band: 2, quiet: true }); // band: null on site, 0-5 remote; live: true alongside a fight
 home.jackOut(actor, { unsafe: false });
-home.drugLab(actor);                // their drug recipes and best synthesis tool
-home.cookDrug(actor, recipeItemId, 3); // cook three doses
+home.diveLive(actor, true);         // GM: run the dive live (no downtime spent), or back on Dive Time
+home.track(actor, targetActorId);   // Track another runner; home.inscribe(actor, { dv }) cuts a portal
+home.makerDomains(actor);           // tech, ripperdoc, cryo, chem (a Medtech's cooking), net (a Netrunner's building)
+home.cookDrug(actor, drugItemUuid); // Fabricate a dose of a drug, poison or pharmaceutical
+home.immunosuppress(medtech, patient); // give a dose of Immunosuppressant
 home.blueprintCyberware(actor, itemId); // a Ripperdoc blueprints a real piece
 home.downtimeAction(actor, "train", { skill: skillId, teacher: "professional" }); // also: source, art, market, bodysculpt
 home.perkTree(actor);               // open the Perk Tree

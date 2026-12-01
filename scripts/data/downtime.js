@@ -107,6 +107,8 @@ export const UPGRADES = {
   simplify: { apply: null },
   conceal: { apply: "conceal" },
   quality: { apply: "quality" },
+  // a dose (Cooking Your Own): a longer Primary, a lower addiction DV, a cleaner comedown, at the GM's word
+  dose: { apply: null, dose: true },
   exoticSlot: { apply: "slot" },
   exoticAmmo: { apply: null },
   sp: { apply: "sp" },
@@ -172,7 +174,7 @@ export function inventPrice(category, value = 0) {
 /*  Medicine (Medtech, pp.149-150, 229-230)   */
 /* ------------------------------------------ */
 
-/** Pharmaceuticals: DV13 Medical Tech, an hour, 200eb of materials for doses equal to the skill. */
+/** Pharmaceuticals: DV13 Medical Tech, an hour, 200eb of materials for doses equal to the skill (the Immunosuppressant: see IMMUNO). */
 export const PHARMA = {
   antibiotic: "Heals 2 more HP a day for a week, once natural healing has started.",
   rapidetox: "Purges a drug, poison or intoxicant at once.",
@@ -182,6 +184,36 @@ export const PHARMA = {
 };
 export const PHARMA_DV = 13;
 export const PHARMA_MATERIALS = 200;
+
+/**
+ * The Immunosuppressant (2070, Chapter 04): the sixth pharmaceutical. Medicine Rank 6+, made a dose
+ * at a time on its own DV and materials; it gives back 1d6 Humanity for two weeks (never past the
+ * therapy maximum), one dose a person in that time, and not alongside Immunoblockers. Therapy on a
+ * dosed patient is at +2, until a failed Check spends it.
+ */
+export const IMMUNO = { key: "immunosuppressant", medicine: 6, dv: 15, materials: 500, doses: 1, humanity: "1d6", minutes: 14 * 1440, therapy: 2 };
+PHARMA[IMMUNO.key] = "Gives back 1d6 Humanity for two weeks, up to the therapy maximum; one dose a person in that time, never with Immunoblockers. Therapy on a dosed patient is at +2.";
+
+/**
+ * What synthesizing a pharmaceutical takes: its DV, materials, the doses a go makes, and the
+ * Medicine Rank it needs. The book's five: DV13, 200eb, as many doses as the Medical Tech Skill.
+ */
+export function pharmaJob(drug, medicalTech = 0) {
+  if (drug === IMMUNO.key) return { dv: IMMUNO.dv, materials: IMMUNO.materials, doses: IMMUNO.doses, medicine: IMMUNO.medicine };
+  return { dv: PHARMA_DV, materials: PHARMA_MATERIALS, doses: Math.max(0, Math.floor(Number(medicalTech) || 0)), medicine: 0 };
+}
+
+/**
+ * Where a patient's Immunosuppressant stands at a time (world seconds): null without a dose that
+ * still counts; else { until, gained, bonus: the +2 to therapy is still there }.
+ * @param {object} raw - the patient's stored dose: { at, until, gained, spent, ended }
+ */
+export function immunoState(raw, now = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const until = Number(raw.until) || 0;
+  if (raw.ended || until <= now) return null;
+  return { until, gained: Math.max(0, Math.floor(Number(raw.gained) || 0)), bonus: !raw.spent };
+}
 
 /**
  * Therapy (2070, Chapter 08): a week for the Medtech and the patient; a Medical Tech Check at the

@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Simple mixed drug.</b> Lasts 10 minutes.</p><p><b>Primary:</b> +1 COOL.</p><p><b>Secondary (DV13):</b> COOL −1; cravings.</p><p><b>Recipe:</b> Synth-tobacco, rolls or a vape.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 10 minutes.</p><p><b>Primary:</b> +1 COOL.</p><p><b>Secondary (DV13):</b> COOL −1; cravings.</p>"
     },
     "price": {
       "market": 10
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "simple",
         "dv": 13,
         "lasts": "10 minutes"
       }
@@ -28,7 +27,7 @@
   "_id": "F5M7tuC7oFOfi4ph",
   "_key": "!items!F5M7tuC7oFOfi4ph",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 1100,
+  "sort": 200,
   "effects": [],
   "ownership": {
     "default": 0

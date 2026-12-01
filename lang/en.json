@@ -952,7 +952,7 @@
         "lawman": "Lawman",
         "netrunner": "Netrunner",
         "media": "Media",
-        "rockerboy": "Rockerboy",
+        "rockerboy": "Rocker",
         "ganger": "Ganger"
       },
       "Time": {
@@ -1192,7 +1192,7 @@
       "Doses": "{n} doses",
       "HealsHp": "{n} HP (BODY {body} a day)",
       "HustleRoll": "1d6 on the {role} table (Rank {rank})",
-      "MakerRoll": "TECH + {skill} + {expertise} {rank} + 1d10",
+      "MakerRoll": "{stat} + {skill} + {expertise} {rank} + 1d10",
       "UpgradeNoted": "Noted on the item for the GM to apply.",
       "InventNote": "Describe it to the GM first; the GM sets its price category (Expensive at the least) and writes its rules.",
       "TherapyBoth": "A week for the Medtech and for {patient} (from their downtime too, if they're in it).",
@@ -1252,22 +1252,22 @@
         "salvage": "Salvage",
         "strip": "Strip for parts",
         "perkTraining": "Perk training",
-        "synth": "Cook street drugs",
         "train": "Train a Skill",
         "art": "Make art",
         "market": "Find a Night Market",
         "source": "Source an item",
-        "bodysculpt": "Bodysculpting"
+        "bodysculpt": "Bodysculpting",
+        "dose": "Give an Immunosuppressant"
       },
       "Blurb": {
         "hustle": "A week of work on the side between Jobs: roll 1d6 on your Role's table; the pay goes by your Role Ability Rank (Cyberpunk RED, p.381).",
         "rest": "Each full day of rest heals HP equal to BODY, once stabilized (p.222).",
         "treat": "A Treatment takes four hours and removes the injury for good, with the skill and DV the injury lists; Cybertech works in their place on a cyberlimb. Nobody can Treat themselves. A few injuries (Torn Muscle, Foreign Object, Concussion) are cured by a Quick Fix, a minute's work you can do on yourself (pp.222-223).",
         "workshop": "Maintenance Checks and repairs, from the Maintenance tab: each spends its time (Breaking Your Stuff; repairs, p.140).",
-        "fabricate": "Make an item from Tech Materials a price category lower, used when you start. TECH + the skill it's repaired with + Fabrication Expertise against its DV, rolled halfway through its time; a failure there starts it over, the materials unharmed (p.148).",
+        "fabricate": "Make an item from Tech Materials a price category lower, used when you start. TECH + the skill it's repaired with + Fabrication Expertise against its DV, rolled halfway through its time; a failure there starts it over, the materials unharmed (p.148). A dose of a drug or poison is INT + Science (Chemistry). A Medtech (Medicine 5+) cooks doses this way with no Expertise, and a Netrunner (Interface 5+) builds decks, Hardware and Programs with Electronics/Security Tech.",
         "upgrade": "One upgrade per item, from Tech Materials of its price category (a vehicle's: Very Expensive), used when you start. The check comes halfway; a failure there starts it over, the materials and the item unharmed (p.148).",
         "invent": "Invent an upgrade or an item. The GM sets its price category, which sets the DV and time; the check comes halfway, and a failure sends you back to the drawing board. A finished invention is a blueprint item the character keeps, and can sell or hand over; Fabrication or Upgrade makes it real (pp.148-149).",
-        "pharma": "An hour and 200eb of materials make as many doses as your Medical Tech Skill, on a DV13 Medical Tech Check; a failure wastes the materials (p.149).",
+        "pharma": "An hour and 200eb of materials make as many doses as your Medical Tech Skill, on a DV13 Medical Tech Check; a failure wastes the materials (p.149). The Immunosuppressant (Medicine 6+) is made one dose at a time: DV15 and 500eb.",
         "therapy": "A week for you and your patient, materials bought from Biotechnica, a Medical Tech Check at the end; a failure wastes the week and the materials. You can't treat yourself (p.229).",
         "rumor": "Hunt a rumor down with an information skill, against the Active DV for how detailed it is (p.151).",
         "story": "Publish: 1d10 against your Believability, set by Credibility and raised by hard evidence. LUCK can't help (pp.151-153).",
@@ -1276,15 +1276,15 @@
         "salvage": "A week picking through the ruins, and no other downtime that week. Take whatever turns up (1d6 on the place's table) or hunt one category (a harder DV). A Basic Tech Check sets the worth found: pick out Destroyed items of that category (to repair later) or Tech Materials, up to that worth; the rest is lost. A Critical Failure finds nothing and runs into the place's perils (Salvaging Night City).",
         "strip": "Break gear down into Tech Materials for Maker work: pick items whose worth adds up to the materials you want (Damaged gear is worth a price category less, Destroyed two). Stacks of materials break down or combine the same way. What's past the materials' worth is lost. A few items take no time; a big batch does: past the first 5, each item takes 30 minutes of downtime (materials don't count).",
         "perkTraining": "A week of intense training aimed at the perk you want (Chapter 16): 2,500eb rolls 2d6, 5,000eb (very intense) rolls 3d6. Each 6 is a Perk Point. Once a month.",
-        "synth": "Street Drug Synthesis (Chapter 08): a recipe, its ingredients, the tools for its complexity, and the time. Each dose is its own roll: INT + Science (Chemistry) + 1d10 against the recipe's DV. Medtechs with a point of Pharmaceuticals add Medical Tech; Techs add Fabrication Expertise. A failure wastes that dose's ingredients.",
         "train": "Training (Chapter 15): a week with a teacher earns Training Progress toward a Skill's next level, counted like IP. Self-study and Training BDs can run alongside other downtime at the side rate. You can't train past the teacher's maximum, a Skill (×2) needs double, and only a BD, a teacher or a Skill Chip opens a Skill from zero. Push Training once a week: DV15 Endurance (physical) or Concentration for +5.",
         "art": "Making art (Chapter 13): spend the materials and the time, then roll. A finished piece on an Augmented Reality Art Display (one per piece, no more than the home sleeps) adds Humanity every month.",
         "market": "Hear of a Night Market this week (Chapter 17): Streetwise DV13 or Trading DV15. Prices are market; anything up to Super Luxury can turn up. Cyberware is installed free on the spot; weapons come with a box of Basic ammo; no refunds.",
-        "source": "Self Sourcing (Chapter 12): a week of calls and meets for one item, within your Role's reach, and you have to know it exists. Fixers, Netrunners (their goods) and Nomads (vehicles) pay market; Medias and Rockerboys pass a Check at the Sourcing DV and pay double.",
-        "bodysculpt": "Bodysculpting (Chapter 08): Standard reshapes a face or a build (no Humanity); Exotic goes further (fur, tails, scales) for 4d6 Humanity Loss. Four hours on the table, a day off their feet after. Nobody sculpts themselves."
+        "source": "Self Sourcing (Chapter 12): a week of calls and meets for one item, within your Role's reach, and you have to know it exists. Fixers, Netrunners (their goods) and Nomads (vehicles) pay market; Medias and Rockers pass a Check at the Sourcing DV and pay double.",
+        "bodysculpt": "Bodysculpting (Chapter 08): Standard reshapes a face or a build (no Humanity); Exotic goes further (fur, tails, scales) for 4d6 Humanity Loss. Four hours on the table, a day off their feet after. Nobody sculpts themselves.",
+        "dose": "A dose of Immunosuppressant you carry, given to a patient: 1d6 Humanity back for two weeks, never past their maximum. One dose a person in that time, and not while they're on Immunoblockers. It takes an Action, not downtime. Your Therapy on a dosed patient is at +2 until a Check fails."
       },
       "Role": {
-        "rockerboy": "Rockerboy",
+        "rockerboy": "Rocker",
         "solo": "Solo",
         "netrunner": "Netrunner",
         "tech": "Tech",
@@ -1311,14 +1311,16 @@
         "exoticAmmo": "An Exotic Weapon fires one Non-Basic Ammunition",
         "sp": "+1 SP (armor that has SP)",
         "vehicle": "A vehicle upgrade needing Nomad Rank 1",
-        "invented": "An upgrade the Tech invented"
+        "invented": "An upgrade the Tech invented",
+        "dose": "A better dose (longer, cleaner or less addictive: the GM's word)"
       },
       "Drug": {
         "antibiotic": "Antibiotic",
         "rapidetox": "Rapidetox",
         "speedheal": "Speedheal",
         "stim": "Stim",
-        "surge": "Surge"
+        "surge": "Surge",
+        "immunosuppressant": "Immunosuppressant"
       },
       "Therapy": {
         "addiction": "Addiction",
@@ -1414,7 +1416,8 @@
       },
       "InterestingWeek": "An interesting week (d100 {n}):",
       "Jackpot": "A Jackpot (d100 {n}): two developments.",
-      "InterestingNote": "A d100 too: an Interesting Hustle at {z} or under on a dry week (Z), {l} low (L), {m} good (M), {h} great (H). 01 is a Jackpot."
+      "InterestingNote": "A d100 too: an Interesting Hustle at {z} or under on a dry week (Z), {l} low (L), {m} good (M), {h} great (H). 01 is a Jackpot.",
+      "NeedsMedicine": "{name} needs Medicine Rank {n} for this."
     },
     "Project": {
       "HowItGoes": "Kept on your projects: put downtime in now or later; the check comes halfway.",
@@ -1741,7 +1744,7 @@
         "freeCity": "Free City"
       },
       "Group": {
-        "rockerboy": "Rockerboy",
+        "rockerboy": "Rocker",
         "solo": "Solo",
         "netrunner": "Netrunner",
         "tech": "Tech",
@@ -1986,16 +1989,11 @@
         "ice": "Black ICE",
         "empty": "Empty"
       },
-      "Rig": {
-        "iceBath": "Ice Bath",
-        "chair": "Netrunning Chair",
-        "cradle": "Immersion Cradle"
-      },
       "NoRigShort": "No rig",
-      "RigLabel": "Cooling rig",
+      "RigLabel": "Dive rig",
       "Indefinite": "No limit",
       "BurningOut": "Burning out",
-      "SafeTime": "safe time left",
+      "SafeTime": "Rounds of safe time left",
       "Stealth": {
         "seen": "Seen",
         "unseen": "Unseen"
@@ -2022,7 +2020,7 @@
       "NeedDeck": "Equip a cyberdeck to dive (the Cyberdeck tab).",
       "QuietIn": "Quietly (one more NET Action: Cloak against the Demon watching)",
       "JackIn": "Jack in",
-      "JackInHint": "Jacking in takes a NET Action, and you get +1 NET Action a Turn while under. The rig sets how long you're safe: an Ice Bath 1 hour, a Netrunning Chair 8 hours, an Immersion Cradle indefinitely (and +1 to every Interface Check). Past that, Burnout: 1d6 brain damage at the start of each Turn.",
+      "JackInHint": "No rig, no dive. A Dive Round is ten minutes outside: the rig is safe for six Rounds an hour, and each Round spends ten minutes of your downtime (plus the rig's setup). Out of downtime, you're pulled out unsafely; past the safe time, Burnout: 1d6 brain damage at the start of each Turn. Jacking in takes a NET Action, and you get +1 NET Action a Turn while under. Remote dives take Interface 3 and a rig with the reach: each range band past it is −1 Interface.",
       "NetActions": "NET Actions",
       "Left": "{n} left",
       "Brain": "HP",
@@ -2036,7 +2034,10 @@
         "slideDown": "Slide down",
         "virus": "Plant Virus",
         "cloak": "Cloak",
-        "zap": "Zap"
+        "zap": "Zap",
+        "inscribe": "Inscribe",
+        "readPortal": "Read the portal",
+        "track": "Track"
       },
       "OperateHint": "What you do with it",
       "VirusHint": "What the Virus does",
@@ -2074,7 +2075,7 @@
       },
       "Already": "{name} is already under.",
       "NoArch": "That NET Architecture is gone, or has no floors.",
-      "NoRig": "Pick a cooling rig.",
+      "NoRig": "No rig, no dive: pick an Ice Bath or a Netrunning Chair {name} has.",
       "NotIn": "{name} isn't under.",
       "NotAdjacent": "You can only move one floor at a time: down, or back up.",
       "Blocked": "A {what} bars the way down.",
@@ -2092,7 +2093,11 @@
         "target": "Pick a target that's still Rezzed.",
         "eyed": "Eye-Dee the file first.",
         "untaken": "You already have this file.",
-        "shard": "There's nothing here to download."
+        "shard": "There's nothing here to download.",
+        "inscribe": "A portal is cut on a floor with an access point, or on the bottom floor.",
+        "portal": "There's no one else's portal here to read.",
+        "track": "Pick a runner who's online: in this architecture, or anywhere from a Netrunning Chair.",
+        "deckSwitch": "Switching decks is a Meat Action, and under the only one is Jack Out (a Messiah Black makes it a NET Action)."
       },
       "Meet": {
         "unseen": "<b>{name}</b> stays hidden from <b>{ice}</b> ({me} vs {them}).",
@@ -2139,6 +2144,21 @@
         "attack": {
           "ok": "<b>{name}</b>'s <b>{program}</b> hits <b>{target}</b> for {n}: REZ {rez} left.",
           "fail": "<b>{name}</b>'s <b>{program}</b> misses <b>{target}</b> ({them} to beat)."
+        },
+        "inscribe": {
+          "ok": "<b>{name}</b> cuts a portal on floor {floor} (DV{dv}). Passkey: <b>{passkey}</b>.",
+          "fail": "<b>{name}</b> fails to cut a portal on floor {floor} (DV{dv}): no Inscribing here for 24 hours."
+        },
+        "portal": {
+          "ok": "<b>{name}</b> reads the portal.",
+          "fail": "<b>{name}</b> can't read the portal (DV{dv}).",
+          "where": "{by}'s, opening onto floor {floor}.",
+          "key": "{by}'s, onto floor {floor}: passkey <b>{passkey}</b>."
+        },
+        "track": {
+          "ok": "<b>{name}</b> has <b>{target}</b>'s deck: its position for a week, wherever it goes. They don't know.",
+          "kept": "<b>{name}</b> has <b>{target}</b>'s deck, and the Lounger stores it: it won't lapse. They don't know.",
+          "fail": "<b>{name}</b> loses <b>{target}</b>'s trail: no trying them again for 24 hours."
         }
       },
       "IceAttack": {
@@ -2157,7 +2177,9 @@
         "fire": "Their deck and clothes are On Fire: 2 damage each Turn until it's put out.",
         "skunk": "−2 to Slide while it's Rezzed (it stacks).",
         "brain": "{n} damage to the brain.",
-        "brainArmor": "{n} damage to the brain (Armor took 4 of {rolled})."
+        "brainArmor": "{n} damage to the brain (Armor took 4 of {rolled}).",
+        "noise": "(+{n} for band {band})",
+        "uplink": "(−{n}: Satellite Uplink)"
       },
       "EffectName": "{ice}'s hit",
       "Demon": {
@@ -2188,7 +2210,141 @@
       "ShardCol": "Data shard",
       "ShardHint": "A File floor can hold a data shard (one of Night City Messenger's, from the Items sidebar). Its name shows once the file is Eye-Dee'd, and the runner can download a copy.",
       "NewShard": "New data shard",
-      "NewShardName": "Data shard"
+      "NewShardName": "Data shard",
+      "TubOfIce": "A tub of ice (Ice Bath)",
+      "NoIce": "{name} needs {eb} for the ice.",
+      "IceLedger": "Ice for a Deep Dive",
+      "Suite": {
+        "bath": "Cooling Bay ({hq})",
+        "chair": "{rig}, in the suite ({hq})",
+        "cradle": "Immersion Cradle ({hq})"
+      },
+      "RigSource": {
+        "item": "Yours",
+        "hq": "Headquarters",
+        "tub": "Improvised",
+        "gm": "Any rig (GM)"
+      },
+      "RigLine": "{name} · Range {range} · {safe} · {setup} to set up",
+      "RigStats": "Range {range} · {slots} Hardware slot(s) · {decks} deck(s)",
+      "SafeRounds": "{n} Rounds safe",
+      "SafeLeft": "{n} Rounds",
+      "LastSafeShort": "Last safe Round",
+      "DowntimeLeft": "Rounds of downtime left",
+      "DowntimeUntimed": "Not on the clock",
+      "DowntimeLive": "Running live",
+      "LastDowntimeShort": "Last Round: save a NET Action for the door",
+      "Round": "Dive Round {n}",
+      "TimeLabel": "Deep Dive: {arch}",
+      "TimeNote": "{time} of downtime: the rig's setup and the first Round.",
+      "LiveNote": "Running live: no downtime spent, the rig's safe time still counts.",
+      "OutOfTime": "<b>{name}</b> is out of downtime: pulled out where they stand.",
+      "LastSafe": "this is the last safe Round of the {rig}. After it, Burnout.",
+      "LastDowntime": "This is the last Round their downtime pays for: Jack Out now, or be pulled out unsafely.",
+      "Live": {
+        "on": "{name}'s dive is running live: 3-second Rounds alongside the fight. Each still counts as a Dive Round of the rig's safe time, and costs no downtime.",
+        "off": "{name}'s dive is back on Dive Time: ten minutes a Round, out of their downtime."
+      },
+      "LiveIn": "Run it live (alongside a fight: no downtime spent)",
+      "LiveToggle": "Run live",
+      "LiveToggleOff": "Back to Dive Time",
+      "NoActionsOut": "A safe Jack Out takes a NET Action, and there's none left this Turn.",
+      "Band": {
+        "site": "On site",
+        "0": "Band 0: your district",
+        "1": "Band 1: Night City",
+        "2": "Band 2: the Free State & NorCal",
+        "3": "Band 3: the same country",
+        "4": "Band 4: the same continent",
+        "5": "Band 5: anywhere on Earth"
+      },
+      "BandLabel": "The way in",
+      "BandShort": "Band {n}",
+      "Pull": "Range",
+      "PullNote": "Interface −{n} for the distance.",
+      "PullHud": "Interface −{pull}; +{noise} to every hit",
+      "FromSite": "On site, from a {rig}.",
+      "FromBand": "Remote, from a {rig}: {band}. {pull}",
+      "BathReach": "A {rig} can't reach that far: on site, or out to band {n}.",
+      "TooDeep": {
+        "rank": "<b>{name}</b> tries a remote dive on <b>{arch}</b> below Interface 3, and the current takes them.",
+        "pull": "<b>{name}</b> reaches for <b>{arch}</b> at band {band}, {n} past what the rig carries: nothing left to dive with, and the current takes them."
+      },
+      "Hydra": "Microtech Hydra: the 1 doesn't implode ({n} given back): <b>{total}</b>.",
+      "PasskeyLabel": "Portal passkey (if you have one)",
+      "NoPortal": "No portal in that architecture opens to that passkey.",
+      "ThroughPortal": "Through a portal, straight onto floor {floor}.",
+      "TrackTarget": "Runner to Track",
+      "InscribeLocked": "A failed Inscribe here: no trying again in this architecture for 24 hours.",
+      "TrackLocked": "{target} slipped the last Track: no trying them again for 24 hours.",
+      "Tracks": "Tracked decks",
+      "TrackKept": "stored",
+      "Portals": "Your portals",
+      "PortalLine": "{arch}, floor {floor}: {passkey}",
+      "PortalHere": "A portal opens here",
+      "AccessCol": "Access point",
+      "Switched": "<b>{name}</b> switches to <b>{deck}</b>.",
+      "SwitchDeck": "Switch to {deck}",
+      "Fortress": {
+        "Title": "Data Fortress",
+        "BelowLabel": "Architectures under its bottom floor (a Data Fortress)",
+        "BelowHint": "Two to six architectures chained, no more than 60 floors top to bottom. A runner on the bottom floor goes down into one of these.",
+        "Shape": "{n} architectures, {floors} floors top to bottom",
+        "loop": "That chain goes round in a circle.",
+        "many": "A Data Fortress is six architectures at most ({n} here).",
+        "deep": "A Data Fortress is 60 floors at most, top to bottom ({floors} here).",
+        "notHere": "The way down into the next architecture is from this one's bottom floor, with nothing in the way.",
+        "notTop": "The way back up is from the top of this architecture.",
+        "down": "<b>{name}</b> goes down from <b>{from}</b> into <b>{arch}</b>.",
+        "up": "Back up into {arch}.",
+        "Down": "Down into {arch}",
+        "DownQuiet": "Quietly (one NET Action)",
+        "Up": "Back up into {arch}",
+        "Depth": "Architecture {n} of the fortress",
+        "virus": "From the fortress's deepest floor it reaches every architecture in it: {archs}."
+      },
+      "Wound": {
+        "serious": "Seriously Wounded",
+        "mortal": "Mortally Wounded"
+      },
+      "Gear": {
+        "Title": "Dive gear",
+        "link": "Long Distance Link: Range +1",
+        "pro": "Professional Link: the first band past Range is free",
+        "uplink": "Satellite Uplink: a Professional Link built in; −3 to hits at band 5",
+        "hydra": "Microtech Hydra: a natural 1 doesn't implode",
+        "hyperfocus": "Hyperfocus (Rezzed): +2 to Inscribe",
+        "biolock": "Biolock: nobody else can use this deck",
+        "biomon": "Biomon Support: injects its dose at Seriously and Mortally Wounded (on a chair)",
+        "biomonFires": "<b>Biomon Support</b> fires ({state}): the dose in its reservoir goes in now."
+      },
+      "Special": {
+        "iceBath": "A tub of ice and coolant. On site or band 0 only. 50eb of ice a dive.",
+        "ntechBasic": "The bare minimum for getting out of your own district.",
+        "chromeSurfer": "No trick: a solid chair.",
+        "turboMagnum": "A powered chair you can ride while under (MOVE 4, someone else steering). 30 minutes on a battery when it isn't plugged in.",
+        "bountyHunter": "+1 to Track, and a Track you make is stored: it doesn't lapse after a week.",
+        "safetySeat": "Holds a dose of Speedheal: with a Biomonitor, it goes in when your HP falls to half or less (the dose is one you carry).",
+        "sysAdmin": "Your first NET Action each Round spent activating Black ICE activates a second too. Each can be placed on any floor of a system you control (the GM places them).",
+        "digitalGhost": "The moment a Watcher finds you, you know, and can Jack Out safely for no NET Action. Tracking you is at −2.",
+        "soulEater": "The first Black ICE you Derez each Round gives you a NET Action (a Netrunner dropped to 0 HP too: the GM's call).",
+        "paladin": "Jacking in Rezzes one Armor Program for no NET Action, and one Rezzed Armor can't be Derezzed or destroyed.",
+        "wayfinder": "Entering an architecture you know of any open portal in it, and can Inscribe to read its passkey.",
+        "musashi": "Your first Sword or Banhammer each Round: the attack is rolled twice, the better kept, and it deals 1d6 more.",
+        "worldStrider": "The whole planet, clean.",
+        "messiahBlack": "Switching decks is a NET Action, not a Meat Action.",
+        "cradle": "No Burnout, and +1 to every Interface Check inside an architecture.",
+        "paladinIn": "The {rig} Rezzes Armor for no NET Action.",
+        "paladinHolds": "{program} holds: the Paladin's Armor can't be Derezzed or destroyed.",
+        "wayfinderIn": "The {rig} finds open portals: floor {floors}.",
+        "roninTwice": "{rig}: rolled twice ({a}, {b}), the better kept.",
+        "roninMore": "{rig}: {n} more.",
+        "ghost": "The {rig} tells them: a safe Jack Out now costs no NET Action.",
+        "ghostOut": "Found: Jack Out now costs no NET Action",
+        "speedheal": "The {rig} injects Speedheal: {n} HP back.",
+        "speedhealMortal": "The {rig} injects Speedheal, but it does nothing for the Mortally Wounded.",
+        "soulEaterGain": "The {rig} feeds: +1 NET Action this Turn."
+      }
     },
     "Medtech": {
       "Field": {
@@ -2197,12 +2353,13 @@
       "Domain": {
         "tech": "Tech (Maker)",
         "ripperdoc": "Ripperdoc",
-        "pharma": "Pharmaceuticals",
-        "cryo": "Cryosystem"
+        "cryo": "Cryosystem",
+        "chem": "Medtech (cooking)",
+        "net": "Netrunner (building)"
       },
       "MakerRoll": "TECH + {skill} + {specialty} {rank} + 1d10",
       "MakerRollMT": "TECH + Medical Tech {rank} + 1d10",
-      "NeedPoints": "{name} needs 4 points in a Medtech Specialty to do Maker work with it.",
+      "NeedPoints": "{name} needs 4 points in a Specialty for its Maker work: Pharmaceuticals to cook drugs (or a Headquarters with an upgraded Medbay), Ripperdoc or Cryosystem for theirs.",
       "NeedRipperdoc": "{name} needs 4 points in Ripperdoc (Surgery) to blueprint cyberware.",
       "OnlyCyberware": "A Ripperdoc's Maker work is implantable cyberware only.",
       "OnlyCryo": "Cryosystem Maker work is Cryotank and Cryopump gear only.",
@@ -2215,64 +2372,6 @@
       "CryoFab": "Cryosystem: Cryotank and Cryopump mods and upgrades only.",
       "RipperdocInvent": "Ripperdoc: new implantable cyberware. The GM writes it up and sets its Price Category.",
       "CryoInvent": "Cryosystem: new Cryotank and Cryopump mods and upgrades. The GM writes it up and sets its Price Category."
-    },
-    "Drug": {
-      "Untitled": "Untitled drug",
-      "RecipeName": "Recipe: {name}",
-      "CostADose": "Ingredients {eb} a dose",
-      "PharmaOnly": "Pharmaceutical: Medtechs only",
-      "RecipeNote": "Teach it to anyone in an hour. Cook it with Street Drug Synthesis (Downtime).",
-      "Tier": {
-        "simple": "Simple",
-        "standard": "Standard",
-        "complex": "Complex",
-        "exotic": "Exotic"
-      },
-      "Kind": {
-        "street": "Street drug",
-        "pharma": "Pharmaceutical (Medtechs only)"
-      },
-      "Field": {
-        "tier": "Recipe complexity",
-        "doseCost": "Ingredients a dose (eb)",
-        "kind": "What it is",
-        "recipe": "Recipe",
-        "doses": "Doses"
-      },
-      "Fact": {
-        "perDose": "Time a dose",
-        "tool": "Tools",
-        "ingredients": "Recipe"
-      },
-      "DoseCostHint": "The GM's call. The Item Compendium's drugs run 10–1,500eb a dose.",
-      "DosesHint": "A roll, the time and the ingredients for each.",
-      "InventNote": "Pharmaceuticals (4+): invent a new street drug or pharmaceutical. The GM writes up what it does and sets its Price Category; the recipe's complexity sets how hard it is to cook.",
-      "MakesRecipe": "A recipe item for the drug, to cook with Street Drug Synthesis, teach or sell.",
-      "Invented": "<b>{name}</b> works out a new drug: <b>{recipe}</b> ({tier} recipe).",
-      "PickRecipe": "Pick a recipe.",
-      "NoRecipes": "{name} has no drug recipes.",
-      "WhereRecipes": "Recipes come from Night Markets and gang or corp stores (the Drug Lab compendium has the book's), or a Pharmaceuticals Medtech invents them.",
-      "NeedTool": "{name} needs a {tool} (or better) for this recipe.",
-      "ToolNone": "None (needs a {need})",
-      "Cost": "{each} a dose ({total})",
-      "CostHalved": "{each} a dose, halved by the Fabrication Station ({total})",
-      "Roll": "INT + Science (Chemistry) + 1d10 ({extra})",
-      "BetterTools": "Better tools",
-      "FailNote": "A failure wastes that dose's ingredients.",
-      "CookLabel": "Cooking {drug}",
-      "Cook": {
-        "ok": "<b>{name}</b> cooks a dose of <b>{drug}</b> ({n} of {of}).",
-        "fail": "<b>{name}</b> ruins a batch of <b>{drug}</b> ({n} of {of}): the ingredients are wasted."
-      },
-      "Section": "Drug recipe",
-      "IsRecipe": "A drug recipe",
-      "DrugName": "Drug",
-      "BookDrug": "A book street drug (Fabrication Station halves it)",
-      "Makes": "The drug it makes",
-      "DropDrug": "Drop the drug item here",
-      "MakesHint": "Cooking it makes this drug. Without one, the drug of that name from Cyberpunk RED's compendium, else a plain drug item.",
-      "ToolShort": "{tool} (needs a {need})",
-      "ToolBetter": "{tool} (+{bonus}: better tools)"
     },
     "Train": {
       "Field": {
@@ -2362,7 +2461,7 @@
         "netrunner": "Netrunners source quickhacks, deck gear and NET Architectures.",
         "nomad": "Nomads source vehicles and vehicle upgrades their Moto Rank unlocks."
       },
-      "NoRole": "{name} can't source: Fixers, Medias, Rockerboys, Netrunners and Nomads can.",
+      "NoRole": "{name} can't source: Fixers, Medias, Rockers, Netrunners and Nomads can.",
       "OffTheShelf": "{item} is off the shelf (Premium or less): just buy it.",
       "OutOfReach": "{item} ({category}) is past {name}'s reach.",
       "Label": "Sourcing {item}",
@@ -2514,7 +2613,21 @@
       "Complementary": "Complementary Check",
       "Help": "A crewmate helps (+1)",
       "Helped": "Helped: +1",
-      "HelpTip": "A crewmate's good roll in a related Skill: +1 on the halfway check (once; it doesn't stack)."
+      "HelpTip": "A crewmate's good roll in a related Skill: +1 on the halfway check (once; it doesn't stack).",
+      "Room": {
+        "chem": "Medical Tech (Medbay)",
+        "net": "Interface (Server Room)",
+        "ripperdoc": "Surgery Skill (Medbay)",
+        "cryo": "Medical Tech (Medbay)"
+      },
+      "NeedInterface": "{name} needs Interface Rank 5 to build decks, Hardware and Programs (or a Headquarters with an upgraded Server Room).",
+      "OnlyDoses": "A Medtech's cooking is street drugs, poisons and pharmaceuticals only.",
+      "OnlyNet": "A Netrunner builds cyberdecks, deck Hardware and Programs only.",
+      "RankRoll": "{stat} + {skill}{extra} + 1d10",
+      "ChemFab": "Cooking: one dose of a street drug, poison or pharmaceutical a job, at the Maker DV and time for its price. No kit and no recipe. An upgraded Medbay adds your Medical Tech Skill.",
+      "NetFab": "Building: a cyberdeck, deck Hardware or a Program (quickhacks too), at the Maker DV and time for its price. An upgraded Server Room adds your Interface Rank.",
+      "ChemInvent": "A new drug or poison. The GM writes up what it does and sets its Price Category (Expensive at least); then Fabricate doses from the blueprint.",
+      "NetInvent": "A new deck, piece of Hardware or Program. The GM writes it up and sets its Price Category; then Fabricate it from the blueprint."
     },
     "IP": {
       "Title": "Spend IP",
@@ -2724,7 +2837,27 @@
           "perfect": "<b>18+:</b> everything, specialization too"
         }
       },
-      "TooDear": "That takes {need} IP; there's {have} IP to spend."
+      "TooDear": "That takes {need} IP; there's {have} IP to spend.",
+      "Grant": {
+        "GmOnly": "Only the GM grants a Rank.",
+        "Earned": "That Role isn't granted here. Ganger and Exec follow Standing in Street Cred.",
+        "LedgerUp": "Granted in play",
+        "LedgerDown": "Taken back in play",
+        "CardUp": "<b>{name}</b> is granted <b>{role}</b> Rank <b>{rank}</b> ({ability}) for what happened in play. No IP spent.",
+        "CardDown": "<b>{name}</b>'s <b>{role}</b> drops to Rank <b>{rank}</b> ({ability}), a consequence of what happened in play."
+      }
+    },
+    "Immuno": {
+      "Spent": "The Immunosuppressant's +2 is spent until {patient} is dosed again.",
+      "NoDose": "{name} has no dose of Immunosuppressant.",
+      "TooSoon": "{patient} has had a dose in the last two weeks.",
+      "Blockers": "{patient} is on Immunoblockers: the two don't work together.",
+      "Dosed": "<b>{name}</b> gives <b>{patient}</b> an Immunosuppressant: <b>{n}</b> Humanity back for two weeks (rolled {rolled}).",
+      "Ended": "<b>{patient}</b>'s Immunosuppressant has worn off: the {n} Humanity it gave is gone.",
+      "Fact": {
+        "doses": "Doses carried"
+      },
+      "TherapyBonus": "{patient} is on an Immunosuppressant: +{n}"
     }
   }
 }
