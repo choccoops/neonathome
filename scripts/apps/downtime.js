@@ -196,9 +196,9 @@ function panel(actor, id, p, { roles, state }) {
     }
     const m = MEDTECH_MAKER[d];
     const bay = roomExpertise(actor, d);
-    const extra = bay ? ` + ${bay.source} ${bay.value}` : "";
+    const extra = bay && !bay.replaces ? ` + ${bay.source} ${bay.value}` : "";
     return (m.rank
-      ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: CPR.abilityRank(actor, m.ability), specialty: L(`NEONHOME.Medtech.Domain.${d}`) })
+      ? L("NEONHOME.Medtech.MakerRoll", { skill: m.skill, rank: bay?.replaces ? bay.value : CPR.abilityRank(actor, m.ability), specialty: bay?.replaces ? bay.source : L(`NEONHOME.Medtech.Domain.${d}`) })
       : L("NEONHOME.Medtech.MakerRollMT", { rank: CPR.abilityRank(actor, "Medical Tech Skill") })) + extra;
   };
   switch (id) {

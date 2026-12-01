@@ -2617,7 +2617,7 @@
       "Room": {
         "chem": "Medical Tech (Medbay)",
         "net": "Interface (Server Room)",
-        "ripperdoc": "Surgery Skill in place of the points (Medbay)",
+        "ripperdoc": "Surgery Skill (Medbay)",
         "cryo": "Medical Tech (Medbay)"
       },
       "NeedInterface": "{name} needs Interface Rank 5 to build decks, Hardware and Programs (or a Headquarters with an upgraded Server Room).",

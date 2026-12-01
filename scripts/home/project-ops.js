@@ -435,16 +435,17 @@ export const ProjectOps = {
     // Taking Less Time, and a crewmate's Complementary Check (+1, doesn't stack)
     if (PACE[p.data.pace]?.penalty) mods.push({ value: PACE[p.data.pace].penalty, source: L(`NEONHOME.Maker.Pace.${p.data.pace}`) });
     if (complementary || p.data.help) mods.push({ value: 1, source: L("NEONHOME.Maker.Complementary") });
-    const rank = p.ability ? CPR.abilityRank(actor, p.ability) : 0;
+    // a Headquarters' upgraded Medbay or Server Room: the Role's own Expertise for work done there
+    const room = roomExpertise(actor, p.data.domain);
+    // (a Ripperdoc's Surgery Skill there stands in for the Specialty's points)
+    const rank = p.ability && room?.replaces !== p.ability ? CPR.abilityRank(actor, p.ability) : 0;
     if (rank) mods.push({ value: rank, source: p.ability });
     // a repair isn't Maker work: a Tech adds Field Expertise (p.147)
     if (p.kind === "repair") {
       const fe = fieldExpertise(actor.items.map((i) => i.toObject()));
       if (fe) mods.push({ value: fe, source: L("NEONHOME.Maint.FieldExpertise") });
     }
-    // a Headquarters' upgraded Medbay or Server Room: the Role's own Expertise for work done there
-    const room = roomExpertise(actor, p.data.domain);
-    if (room) mods.push(room);
+    if (room) mods.push({ value: room.value, source: room.source });
     // a Medtech's Medical Tech is a role ability (TECH + its rank), not a skill
     const res = p.skill === "Medical Tech"
       ? await CPR.skillCheck(actor, "__Medical Tech Skill", { event, stat: "tech", mods: [{ value: CPR.abilityRank(actor, "Medical Tech Skill"), source: L("NEONHOME.Downtime.MedicalTech") }, ...mods] })

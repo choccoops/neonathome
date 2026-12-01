@@ -228,7 +228,7 @@ test("an upgraded Medbay: Surgery Skill for a Ripperdoc's cyberware, Medical Tec
   const doc = character("Mags", [["Medtech", 6, [{ name: "Surgery", rank: 4 }, { name: "Surgery Skill", rank: 8 }, { name: "Medical Tech Skill", rank: 3 }]]]);
   assert.equal(roomExpertise(doc, "ripperdoc"), null, "no Headquarters");
   await withHQ({ status: "active", crew: [doc.uuid], improvements: { medbay: room(true, 1), serverRoom: room(false) } }, () => {
-    assert.equal(roomExpertise(doc, "ripperdoc").value, 4, "Surgery Skill 8 in place of the 4 points the roll already adds");
+    assert.deepEqual([roomExpertise(doc, "ripperdoc").value, roomExpertise(doc, "ripperdoc").replaces], [8, "Surgery"], "the whole Surgery Skill, standing in for the 4 points");
     assert.equal(roomExpertise(doc, "cryo").value, 3);
   });
   await withHQ({ status: "active", crew: [doc.uuid], improvements: { medbay: room(true, 0), serverRoom: room(false) } }, () => {
