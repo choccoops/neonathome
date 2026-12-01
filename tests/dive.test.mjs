@@ -9,7 +9,8 @@ const { RulesConfig } = await import("../scripts/apps/rules-config.js");
 Settings.register(RulesConfig);
 await import("../scripts/main.js");
 const arch = await import("../scripts/data/netarch.js");
-const { DiveOps } = await import("../scripts/home/dive-ops.js");
+const DiveOpsModule = await import("../scripts/home/dive-ops.js");
+const { DiveOps } = DiveOpsModule;
 const { Dive } = await import("../scripts/apps/dive.js");
 const { DiveApp } = await import("../scripts/apps/dive-app.js");
 loadTemplates();
@@ -94,7 +95,9 @@ const LAYOUT = {
 };
 
 function runner(name = "Lattice", extra = []) {
-  return makeActor({ name, type: "character", system: { derivedStats: { hp: { value: 40, max: 40 } } } }, [
+  return makeActor({ name, type: "character", system: { stats: { body: { value: 6 }, will: { value: 5 } }, derivedStats: { hp: { value: 40, max: 40 } }, wealth: { value: 500, transactions: [] } } }, [
+    // an old world's one chair: it dives as a Chrome Surfer One Seater
+    { _id: "chair", name: "Netrunning Chair", type: "gear", system: {} },
     { _id: "role", name: "Netrunner", type: "role", system: { rank: 4, abilities: [] } },
     { _id: "deck", name: "Zetatech Parraline 6000", type: "cyberdeck", system: { equipped: "equipped", installedItems: { list: ["sword"], slots: 9 } } },
     { _id: "sword", name: "Sword", type: "program", system: { class: "antiprogramattacker", atk: 3, def: 0, rez: { value: 0, max: 0 }, isRezzed: false, damage: { standard: "3d6", blackIce: "3d6" } } },
@@ -108,15 +111,16 @@ async function newArch(layout = LAYOUT) {
   return item;
 }
 
-test("jacking in: a NET Action, the rig's safe time, and the architecture kept with the dive", async () => {
+test("jacking in: a NET Action, the rig's safe time in Dive Rounds, and the architecture kept with the dive", async () => {
   const item = await newArch();
   const a = runner();
   asUser(false);
-  game.time.worldTime = 1000;
   const dive = await DiveOps.jackIn(a, item.uuid, { rig: "iceBath" });
   assert.equal(dive.turn.used, 1);
   assert.equal(dive.turn.total, 4, "Interface 4: 3, +1 immersion");
-  assert.equal(dive.rig.until, 1000 + 3600, "an Ice Bath is safe for an hour");
+  assert.deepEqual([dive.rig.kind, dive.rig.rounds, dive.round], ["iceBath", 6, 1], "an Ice Bath's hour is six Rounds");
+  assert.equal(a.system.wealth.value, 450, "50eb of ice");
+  assert.equal(dive.band, null, "on site");
   assert.equal(DiveOps.dive(a).layout.floors.length, 5, "the layout rides with the dive");
   // a player who can't read the GM's item still runs it
   game.items.delete(item.id);
@@ -126,7 +130,13 @@ test("jacking in: a NET Action, the rig's safe time, and the architecture kept w
   await assert.rejects(DiveOps.jackIn(a, item.uuid), /already under/);
   await DiveOps.jackOut(a);
   assert.equal(DiveOps.dive(a), null);
-  game.time.worldTime = 0;
+  // no rig, no dive; the GM can throw them in anyway
+  const bare = makeActor({ name: "Bare", type: "character", system: { derivedStats: { hp: { value: 40, max: 40 } } } }, [
+    { _id: "role", name: "Netrunner", type: "role", system: { rank: 4, abilities: [] } },
+    { _id: "deck", name: "Deck", type: "cyberdeck", system: { equipped: "equipped", installedItems: { list: [], slots: 7 } } }
+  ]);
+  await assert.rejects(DiveOps.jackIn(bare, item.uuid, { rig: "worldStrider" }), /No rig, no dive/);
+  await assert.rejects(DiveOps.jackIn(bare, item.uuid, { rig: "iceBath" }), /50eb for the ice/);
 });
 
 test("down the elevator: a Password bars the way until Backdoored; Black ICE is met at its door", async () => {
@@ -202,14 +212,14 @@ test("Black ICE that wins the Speed Check hits at once; an unsafe Jack Out runs 
 
 test("hidden runners: a quiet Jack In past the Demon, and Black ICE that never notices", async () => {
   const item = await newArch({ ...LAYOUT, demon: { type: "imp", at: "a4" } });
-  const a = runner("Ghost");
+  const a = runner("Ghost", [{ _id: "cradle", name: "Immersion Cradle", type: "gear", system: {} }]);
   asUser(false);
   // Cloak 4 + 9 = 13 vs the Imp's 3 + 1d10 (2)
   dice.next = [9, 2];
   let d = await DiveOps.jackIn(a, item.uuid, { rig: "cradle", quiet: true });
   assert.equal(d.stealth, "unseen");
   assert.equal(d.turn.used, 2, "a quiet Jack In takes one more NET Action");
-  assert.equal(d.rig.until, null, "an Immersion Cradle: no safe-time limit");
+  assert.equal(d.rig.rounds, null, "an Immersion Cradle: no safe-time limit");
   assert.equal(d.demon.rez, arch.DEMONS.imp.rez);
   await DiveOps.move(a, "a1");
   dice.next = [6];
@@ -249,20 +259,25 @@ test("Programs: Rez once a Round, attack ICE, Attackers switch off after", async
   await DiveOps.jackOut(a);
 });
 
-test("Burnout: past the rig's safe time, 1d6 brain damage at the start of each Turn", async () => {
+test("Burnout: past the rig's safe Rounds, 1d6 brain damage at the start of each Turn", async () => {
   const item = await newArch();
   const a = runner("Cinder");
   asUser(false);
-  game.time.worldTime = 0;
   await DiveOps.jackIn(a, item.uuid, { rig: "iceBath" });
-  await DiveOps.newTurn(a);
-  assert.equal(a.system.derivedStats.hp.value, 40, "inside the hour");
-  game.time.worldTime = 3601;
+  chat.length = 0;
+  for (let n = 2; n <= 6; n++) await DiveOps.newTurn(a);
+  assert.equal(DiveOps.dive(a).round, 6);
+  assert.equal(a.system.derivedStats.hp.value, 40, "inside the six Rounds");
+  assert.ok(chat.some((m) => /last safe Round/.test(m.content)), "warned at the last one");
+  assert.equal(DiveOps.clock(a, DiveOps.dive(a)).lastSafe, true);
   dice.next = [5];
   await DiveOps.newTurn(a);
-  assert.equal(a.system.derivedStats.hp.value, 35);
-  await DiveOps.jackOut(a);
+  assert.equal(a.system.derivedStats.hp.value, 35, "Round 7");
+  // world time isn't what counts any more
+  game.time.worldTime = 999999;
+  assert.equal(DiveOps.clock(a, DiveOps.dive(a)).burning, true);
   game.time.worldTime = 0;
+  await DiveOps.jackOut(a);
 });
 
 test("Pathfinder maps down to the roll, stopping at an obstruction whose DV beats it", async () => {
@@ -282,6 +297,598 @@ test("Pathfinder maps down to the roll, stopping at an obstruction whose DV beat
 });
 
 /* ------------------------------------------ */
+/*  Dive Time                                 */
+/* ------------------------------------------ */
+
+const HUB = "cpr-neon-hub";
+/** Neon Hub's downtime (a call the runner takes part in) and Headquarters, as its API gives them. */
+function hub(actor, total, hq = {}) {
+  const call = { id: "c", label: "Downtime", total, participants: [actor.uuid], status: "open", entries: [] };
+  const spent = (a) => call.entries.filter((e) => e.actor === a?.uuid).reduce((n, e) => n + e.minutes, 0);
+  game.modules.set(HUB, { active: true, api: {
+    ...(total === null ? {} : { downtime: {
+      current: () => call,
+      balance: (a) => (call.participants.includes(a?.uuid) ? { total: call.total, spent: spent(a), left: call.total - spent(a), taking: true } : { total: 0, spent: 0, left: 0, taking: false }),
+      log: (a) => call.entries.filter((e) => e.actor === a?.uuid),
+      spend: async (a, minutes, details) => call.entries.push({ id: `e${call.entries.length}`, actor: a.uuid, minutes, ...details }),
+      refund: async () => null
+    } }),
+    hq
+  } });
+  return call;
+}
+const gearItem = (id, name, extra = {}) => ({ _id: id, name, type: "gear", system: {}, ...extra });
+const hardware = (id, name) => ({ _id: id, name, type: "itemUpgrade", system: { type: "cyberdeck", isInstalled: true } });
+/** A runner with these extra items; the ones named in `inDeck` go into the deck. */
+function rigged(name, extra = [], inDeck = [], rank = 4) {
+  const a = runner(name, extra);
+  a.items.get("role").system.rank = rank;
+  a.items.get("deck").system.installedItems.list.push(...inDeck);
+  return a;
+}
+
+test("Dive Time: ten minutes of downtime a Round, plus the rig's setup; out of downtime, pulled out unsafely", async () => {
+  const item = await newArch();
+  const a = runner("Clock");
+  asUser(true);
+  // 41 minutes: the chair's minute and Round 1 (11), then three more Rounds
+  const call = hub(a, 41);
+  try {
+    await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+    assert.deepEqual(call.entries.map((e) => e.minutes), [11], "1 minute to set up, and the first Round");
+    assert.equal(call.entries[0].source, M);
+    // meet the Hellhound, so there's something to be pulled out through (it wins: 2d6 = 4)
+    await DiveOps.move(a, "a1");
+    dice.next = [2, 9, 4];
+    await DiveOps.move(a, "a2");
+    assert.equal(a.system.derivedStats.hp.value, 36);
+    chat.length = 0;
+    await DiveOps.newTurn(a);
+    await DiveOps.newTurn(a);
+    assert.equal(DiveOps.clock(a, DiveOps.dive(a)).downtime, 1);
+    await DiveOps.newTurn(a);
+    assert.deepEqual(call.entries.map((e) => e.minutes), [11, 10, 10, 10]);
+    assert.equal(DiveOps.clock(a, DiveOps.dive(a)).lastDowntime, true);
+    assert.ok(chat.some((m) => /last Round their downtime pays for/.test(m.content)), "warned at the last Round");
+    // the window says so
+    const ctx = await Dive.prepare({ uiState: {}, actor: a }, a);
+    assert.deepEqual([ctx.dive.round, ctx.dive.lastDowntime, ctx.dive.downtime], [4, true, "0 Rounds"]);
+    assert.ok(render("dive.hbs", ctx).includes("save a NET Action for the door"));
+    // nothing left to pay for Round 5: out, through the Hellhound (2d6 = 6)
+    dice.next = [6];
+    assert.equal(await DiveOps.newTurn(a), null);
+    assert.equal(DiveOps.dive(a), null);
+    assert.equal(a.system.derivedStats.hp.value, 30, "an unsafe Jack Out");
+    assert.equal(call.entries.length, 4, "nothing more spent");
+    // not enough for the setup and a Round: no dive
+    await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "chair" }), /needs 11m/);
+  } finally {
+    game.modules.delete(HUB);
+    dice.next = [];
+  }
+});
+
+test("running live: Rounds cost no downtime, only the rig's safe time; untimed downtime counts only the rig", async () => {
+  const item = await newArch();
+  const a = runner("Live");
+  asUser(true);
+  const call = hub(a, 600);
+  try {
+    await DiveOps.jackIn(a, item.uuid, { rig: "iceBath", live: true });
+    await DiveOps.newTurn(a);
+    assert.equal(call.entries.length, 0, "no downtime");
+    assert.deepEqual([DiveOps.dive(a).round, DiveOps.clock(a, DiveOps.dive(a)).safe], [2, 4], "a Dive Round of safe time each");
+    // back on Dive Time: the next Round is paid for
+    await DiveOps.setLive(a, false);
+    await DiveOps.newTurn(a);
+    assert.deepEqual(call.entries.map((e) => e.minutes), [10]);
+    asUser(false);
+    await assert.rejects(DiveOps.setLive(a, true), /GM/);
+    asUser(true);
+    await DiveOps.jackOut(a);
+  } finally {
+    game.modules.delete(HUB);
+  }
+  // no Neon Hub: nothing to spend, and no pulling out
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  for (let n = 0; n < 5; n++) await DiveOps.newTurn(a);
+  assert.deepEqual([DiveOps.dive(a).round, DiveOps.clock(a, DiveOps.dive(a)).timed, DiveOps.clock(a, DiveOps.dive(a)).safe], [6, false, 30], "a Chrome Surfer: 36 Rounds");
+  await DiveOps.jackOut(a);
+});
+
+test("a safe Jack Out is a NET Action", async () => {
+  const item = await newArch();
+  const a = runner("Door");
+  asUser(false);
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  for (let n = 0; n < 3; n++) await DiveOps.act(a, "cloak");
+  await assert.rejects(DiveOps.jackOut(a), /takes a NET Action/);
+  await DiveOps.newTurn(a);
+  await DiveOps.jackOut(a);
+  assert.equal(DiveOps.dive(a), null);
+});
+
+/* ------------------------------------------ */
+/*  Rigs                                      */
+/* ------------------------------------------ */
+
+test("the rig catalogue: Range, safe time, slots and decks; old kinds and names still mean something", () => {
+  assert.equal(arch.RIG_KEYS.length, 15);
+  const row = (k) => [arch.RIGS[k].range, arch.RIGS[k].minutes, arch.RIGS[k].slots, arch.RIGS[k].decks];
+  assert.deepEqual(row("iceBath"), [0, 60, 0, 1]);
+  assert.deepEqual(row("chromeSurfer"), [2, 360, 1, 2]);
+  assert.deepEqual(row("sysAdmin"), [0, 720, 3, 2]);
+  assert.deepEqual(row("messiahBlack"), [4, 1440, 2, 3]);
+  assert.deepEqual(row("cradle"), [5, null, 3, 3]);
+  assert.equal(arch.rigOf("worldStrider").rounds, 72, "six Rounds an hour");
+  assert.equal(arch.rigOf("iceBath").setup, 10);
+  assert.equal(arch.rigOf("paladin").setup, 1);
+  assert.equal(arch.rigKey("chair"), "chromeSurfer", "the old Netrunning Chair");
+  assert.equal(arch.rigKey("Netrunning Chair"), "chromeSurfer");
+  assert.equal(arch.rigKey("Safety Seat RED"), "safetySeat");
+  assert.equal(arch.rigKey("cradle"), "cradle");
+  assert.equal(arch.rigKey("Office Chair"), null);
+  // a dive stored before Dive Rounds and range bands
+  const old = (kind) => ({ arch: "Item.x", rig: { kind, until: 28800 }, turn: { used: 1, total: 4 } });
+  const { normalizeDive } = DiveOpsModule;
+  assert.deepEqual([normalizeDive(old("chair")).rig.kind, normalizeDive(old("chair")).rig.rounds, normalizeDive(old("chair")).round, normalizeDive(old("chair")).band], ["chromeSurfer", 36, 1, null]);
+  assert.equal(normalizeDive(old("cradle")).rig.rounds, null);
+  assert.equal(normalizeDive(old("iceBath")).rig.rounds, 6);
+  assert.deepEqual(normalizeDive(old("chair")).above, []);
+});
+
+test("the rig comes from what the runner owns: Neon Hub's rig items, a tub of ice, the Headquarters' suite", async () => {
+  const a = makeActor({ name: "Owner", type: "character", system: { derivedStats: { hp: { value: 40, max: 40 } }, wealth: { value: 100 } } }, [
+    { _id: "role", name: "Netrunner", type: "role", system: { rank: 6, abilities: [] } },
+    { _id: "deck", name: "Deck", type: "cyberdeck", system: { equipped: "equipped", installedItems: { list: [], slots: 7 } } },
+    // as Neon Hub's pack carries them; a renamed one is still what its flag says
+    gearItem("bh", "Bounty Hunter Lounger", { flags: { [HUB]: { diveRig: { range: 3, safeMinutes: 360, slots: 0, decks: 1, special: "bountyHunter" } } } }),
+    gearItem("mine", "Old Faithful", { flags: { [HUB]: { diveRig: { range: 2, safeMinutes: 480, slots: 1, decks: 1, special: "safetySeat" } } } })
+  ]);
+  asUser(false);
+  let list = DiveOps.rigs(a);
+  assert.deepEqual(list.map((r) => [r.id, r.key, r.range, r.rounds]), [["item:bh", "bountyHunter", 3, 36], ["item:mine", "safetySeat", 2, 48], ["tub", "iceBath", 0, 6]]);
+  assert.equal(list[1].name, "Old Faithful");
+  asUser(true);
+  assert.equal(DiveOps.rigs(a).filter((r) => r.source === "gm").length, 15, "the GM can sit them in any");
+  asUser(false);
+  // the suite, as Neon Hub's api.hq.deepDive gives it (tier 2, then tier 3)
+  const bath = { range: 1, safeMinutes: 120, slots: 0, decks: 1, special: "iceBath", setupMinutes: 1, freeIce: true };
+  const chairs = { bays: 2, rangeBonus: 1, safeMultiplier: 1.5, stacksWithLink: false };
+  hub(a, null, { deepDive: (who) => (who === a ? { hq: { id: "h", name: "The Clinic" }, tier: 2, bath, chairs, cradle: null } : null) });
+  try {
+    list = DiveOps.rigs(a);
+    const by = Object.fromEntries(list.map((r) => [r.id, r]));
+    assert.deepEqual([by["hq:bath"].range, by["hq:bath"].rounds, by["hq:bath"].setup, by["hq:bath"].ice], [1, 12, 1, 0], "Range 1, two hours, a minute, no ice to buy");
+    assert.deepEqual([by["hq:bh"].range, by["hq:bh"].rounds], [4, 54], "+1 Range and half again the safe time");
+    assert.equal(by["hq:cradle"], undefined);
+    const item = await newArch();
+    const d = await DiveOps.jackIn(a, item.uuid, { rig: "hq:bath", band: 1 });
+    assert.deepEqual([d.rig.kind, d.rig.rounds, d.pull, d.band], ["iceBath", 12, 0, 1], "all of Night City from the Cooling Bay");
+    assert.equal(a.system.wealth.value, 100, "no ice bought");
+    await DiveOps.jackOut(a);
+    game.modules.get(HUB).api.hq.deepDive = () => ({ hq: { id: "h", name: "The Clinic" }, tier: 3, bath, chairs, cradle: { range: 5, safeMinutes: null, slots: 3, decks: 3, special: "cradle", interface: 1 } });
+    assert.deepEqual([DiveOps.rigs(a).find((r) => r.id === "hq:cradle").range, DiveOps.rigs(a).find((r) => r.id === "hq:cradle").rounds], [5, null]);
+  } finally {
+    game.modules.delete(HUB);
+  }
+  // an older Neon Hub, with no api.hq: no suite, no crash
+  game.modules.set(HUB, { active: true, api: {} });
+  assert.equal(DiveOps.rigs(a).some((r) => r.source === "hq"), false);
+  game.modules.delete(HUB);
+});
+
+/* ------------------------------------------ */
+/*  The Wider NET                             */
+/* ------------------------------------------ */
+
+test("range bands: Interface −1 a band past the rig's Range; a Link adds one; Professional forgives one; too deep is 3d6", () => {
+  const r = (o) => arch.reach(o);
+  assert.deepEqual([r({ rank: 2, range: 0, band: null }).remote, r({ rank: 2, range: 0 }).drowned], [false, false], "on site: any Rank");
+  assert.deepEqual([r({ rank: 6, range: 2, band: 2 }).pull, r({ rank: 6, range: 2, band: 4 }).pull], [0, 2], "Range 2: band 2 clean, band 4 at −2");
+  assert.equal(r({ rank: 6, range: 2, band: 4, link: true }).pull, 1);
+  assert.equal(r({ rank: 6, range: 2, band: 4, link: true, pro: true }).pull, 0);
+  assert.equal(r({ rank: 2, range: 5, band: 0 }).drowned, true, "a remote dive below Interface 3");
+  assert.equal(r({ rank: 3, range: 0, band: 3 }).drowned, true, "Interface 0 or less");
+  assert.equal(r({ rank: 4, range: 0, band: 3 }).drowned, false);
+  assert.equal(r({ rank: 6, range: 2, band: 3 }).noise, 3, "+1 a band on every hit");
+  assert.deepEqual(arch.BANDS, [0, 1, 2, 3, 4, 5]);
+});
+
+test("a remote dive: fewer NET Actions and a smaller number; +1 a band on every hit; an Ice Bath can't reach; too deep and they're out", async () => {
+  const item = await newArch();
+  asUser(false);
+  // Interface 4 on the old chair (Range 2) at band 3: Interface 3, so 2 NET Actions + 1
+  const a = runner("Far");
+  const d = await DiveOps.jackIn(a, item.uuid, { rig: "chair", band: 3 });
+  assert.deepEqual([d.band, d.pull, d.turn.total], [3, 1, 3]);
+  // Backdoor: 4 − 1 + 3 = 6 doesn't beat DV6
+  await DiveOps.move(a, "a1");
+  dice.next = [3];
+  assert.deepEqual(await DiveOps.act(a, "breach"), { ok: false, total: 6 });
+  // the Hellhound wins and bites: 2d6 (7) + 3 for the band
+  asUser(true);
+  dice.next = [1, 9, 7];
+  await DiveOps.move(a, "a2");
+  assert.equal(a.system.derivedStats.hp.value, 30);
+  assert.match(chat.at(-1).content, /\+3 for band 3/);
+  dice.next = [1];
+  await DiveOps.jackOut(a, { unsafe: true });
+  asUser(false);
+  // a Long Distance Link in the deck: band 3 is clean
+  const linked = rigged("Linked", [hardware("ldl", "Long Distance Link")], ["ldl"]);
+  assert.equal((await DiveOps.jackIn(linked, item.uuid, { rig: "chair", band: 3 })).pull, 0);
+  await DiveOps.jackOut(linked);
+  // the Professional grade forgives the first band past that
+  const pro = rigged("Pro", [hardware("ldl", "Long Distance Link, Professional")], ["ldl"]);
+  assert.equal((await DiveOps.jackIn(pro, item.uuid, { rig: "chair", band: 4 })).pull, 0);
+  await DiveOps.jackOut(pro);
+  // a tub of ice: on site or band 0
+  await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "iceBath", band: 1 }), /can't reach that far/);
+  // below Interface 3: the current takes them (3d6 = 10, +0 at band 0), and they're not in
+  const kid = rigged("Kid", [], [], 2);
+  dice.next = [10];
+  assert.equal(await DiveOps.jackIn(kid, item.uuid, { rig: "chair", band: 0 }), null);
+  assert.equal(kid.system.derivedStats.hp.value, 30);
+  assert.equal(DiveOps.dive(kid), null);
+  assert.match(chat.at(-1).content, /below Interface 3/);
+  // on site they can still run it
+  assert.ok(await DiveOps.jackIn(kid, item.uuid, { rig: "chair" }));
+  await DiveOps.jackOut(kid);
+  // a Satellite Uplink: a Professional Link built in, and −3 at band 5
+  const up = rigged("Sat", [{ _id: "up", name: "Satellite Uplink", type: "cyberware", system: { isInstalled: true } }, gearItem("ws", "World Strider Premium")], [], 6);
+  up.system.installedItems = { list: ["up"] };
+  const dd = await DiveOps.jackIn(up, item.uuid, { rig: "worldStrider", band: 5 });
+  assert.equal(dd.pull, 0);
+  const rolls = [];
+  dice.next = [6];
+  await DiveOps.brain(up, "1d6", rolls);
+  assert.equal(up.system.derivedStats.hp.value, 32, "6 + 5 − 3");
+  await DiveOps.jackOut(up);
+  dice.next = [];
+});
+
+/* ------------------------------------------ */
+/*  Track and Inscribe                        */
+/* ------------------------------------------ */
+
+test("Inscribe: a portal with a passkey on the bottom floor; a failure locks it out for 24 hours; Hyperfocus +2", async () => {
+  const item = await newArch();
+  const a = rigged("Scribe", [{ _id: "hyper", name: "Hyperfocus", type: "program", system: { class: "booster", isRezzed: true, rez: { value: 7, max: 7 } } }], ["hyper"]);
+  asUser(true);
+  game.time.worldTime = 5000;
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  for (const k of ["a1", "a2", "a3"]) {
+    dice.next = [9, 1];
+    await DiveOps.move(a, k);
+  }
+  asUser(false);
+  await assert.rejects(DiveOps.inscribe(a), /access point, or on the bottom floor/);
+  asUser(true);
+  await DiveOps.move(a, "a4");
+  asUser(false);
+  await DiveOps.newTurn(a);
+  // 4 + 2 (Hyperfocus) + 3 = 9 beats the architecture's DV8
+  dice.next = [3];
+  const res = await DiveOps.inscribe(a);
+  assert.equal(res.ok, true);
+  assert.equal(res.total, 9);
+  assert.match(res.passkey, /^[A-Z0-9]{6}$/);
+  assert.ok(Array.isArray(chat.at(-1).whisper), "the passkey isn't for the whole table");
+  assert.ok(!DiveOps.dive(a).log.some((l) => l.text.includes(res.passkey)));
+  assert.deepEqual(DiveOps.portals(item.uuid).map((x) => [x.floor, x.by]), [["a4", "Scribe"]]);
+  // the GM's DV; a failure: no Inscribing here for a day
+  dice.next = [1];
+  assert.equal((await DiveOps.inscribe(a, { dv: 15 })).ok, false);
+  await assert.rejects(DiveOps.inscribe(a), /24 hours/);
+  game.time.worldTime += 86400;
+  await DiveOps.newTurn(a);
+  dice.next = [9];
+  assert.equal((await DiveOps.inscribe(a)).ok, true);
+  await DiveOps.jackOut(a);
+  // anyone with the key steps straight onto that floor
+  const b = runner("Guest");
+  await assert.rejects(DiveOps.jackIn(b, item.uuid, { rig: "chair", passkey: "NOPE00" }), /No portal/);
+  const d = await DiveOps.jackIn(b, item.uuid, { rig: "chair", passkey: res.passkey.toLowerCase() });
+  assert.equal(d.at, "a4");
+  assert.deepEqual(d.seen.sort(), ["a1", "a2", "a3", "a4"]);
+  // someone else's portal here: an Interface Check says where it goes
+  dice.next = [9];
+  const read = await DiveOps.readPortal(b);
+  assert.equal(read.ok, true);
+  assert.equal(read.portals[0].passkey, null, "not its key: that takes a Wayfinder");
+  await DiveOps.jackOut(b);
+  asUser(true);
+  await DiveOps.closePortal(res.passkey);
+  assert.equal(DiveOps.portals(item.uuid).length, 1);
+  game.time.worldTime = 0;
+  dice.next = [];
+});
+
+test("Track: Pathfinder against their Cloak; a week on their deck; 24 hours after a miss; only someone online", async () => {
+  const item = await newArch();
+  const other = await newArch({ ...LAYOUT, name: "Elsewhere" });
+  const hunter = runner("Hunter", [gearItem("tub", "Ice Bath")]);
+  const prey = runner("Prey");
+  const away = runner("Away");
+  asUser(false);
+  game.time.worldTime = 100;
+  await DiveOps.jackIn(hunter, item.uuid, { rig: "iceBath" });
+  await DiveOps.jackIn(away, other.uuid, { rig: "chair" });
+  assert.deepEqual(DiveOps.trackable(hunter).map((a) => a.name), [], "from a tub: only someone in the same architecture");
+  await assert.rejects(DiveOps.track(hunter, prey.id), /online/);
+  await DiveOps.jackIn(prey, item.uuid, { rig: "chair" });
+  // Pathfinder 4 + 6 = 10 vs their Interface + 1d10 = 11: lost
+  dice.next = [6, 11];
+  assert.equal((await DiveOps.track(hunter, prey.id)).ok, false);
+  await assert.rejects(DiveOps.track(hunter, prey.id), /24 hours/);
+  game.time.worldTime += 86400;
+  // they've Cloaked at 9 (4 + 5): 4 + 6 beats it
+  dice.next = [5];
+  await DiveOps.act(prey, "cloak");
+  dice.next = [6];
+  const res = await DiveOps.track(hunter, prey.id);
+  assert.equal(res.ok, true);
+  assert.ok(Array.isArray(chat.at(-1).whisper), "they don't know");
+  assert.deepEqual(DiveOps.tracks(hunter).map((t) => t.name), ["Prey"]);
+  // even offline; a week; a new deck shakes it
+  await DiveOps.newTurn(prey);
+  await DiveOps.jackOut(prey);
+  assert.equal(DiveOps.tracks(hunter).length, 1);
+  game.time.worldTime += 7 * 86400;
+  assert.equal(DiveOps.tracks(hunter).length, 0, "a week");
+  game.time.worldTime -= 10;
+  await prey.deleteEmbeddedDocuments("Item", ["deck"]);
+  assert.equal(DiveOps.tracks(hunter).length, 0, "a new deck");
+  await DiveOps.jackOut(hunter, { unsafe: true });
+  // from a chair: anywhere on the NET. A Bounty Hunter Lounger: +1, and it keeps; a Digital Ghost is −2 to Track
+  const bh = runner("Lounger", [gearItem("bh", "Bounty Hunter Lounger")]);
+  await DiveOps.jackIn(bh, item.uuid, { rig: "bountyHunter" });
+  assert.deepEqual(DiveOps.trackable(bh).map((a) => a.name), ["Away"]);
+  // 4 + 1 + 5 = 10 vs their 9
+  dice.next = [5, 9];
+  assert.deepEqual(await DiveOps.track(bh, away.id), { ok: true, total: 10 });
+  game.time.worldTime += 30 * 86400;
+  assert.equal(DiveOps.tracks(bh).length, 1, "stored: it doesn't lapse");
+  const ghost = runner("Wraith", [gearItem("dg", "Digital Ghost")]);
+  await DiveOps.jackIn(ghost, other.uuid, { rig: "digitalGhost" });
+  dice.next = [5, 1];
+  assert.equal((await DiveOps.track(bh, ghost.id)).total, 8, "4 + 1 − 2 + 5");
+  for (const a of [bh, away, ghost]) await DiveOps.jackOut(a, { unsafe: true });
+  game.time.worldTime = 0;
+  dice.next = [];
+});
+
+/* ------------------------------------------ */
+/*  Data Fortresses                           */
+/* ------------------------------------------ */
+
+test("a Data Fortress: architectures chained under the bottom floor; a new Quiet Jack In at each; a Virus at the deepest reaches all", async () => {
+  asUser(true);
+  const small = (name, demon = null) => ({ name, difficulty: "basic", demon, virus: "a2", floors: [
+    { key: "a1", branch: "a", depth: 1, from: null, kind: "ice", dv: null, ice: ["wisp"] },
+    { key: "a2", branch: "a", depth: 2, from: "a1", kind: "file", dv: 6, ice: [] }
+  ] });
+  const vault = await DiveOps.create({}, small("Vault", { type: "imp", at: "a2" }));
+  const lobby = await DiveOps.create({}, small("Lobby"));
+  await DiveOps.save(lobby, { ...DiveOps.arch(lobby), below: [vault.uuid] });
+  assert.deepEqual(DiveOps.arch(lobby).below, [vault.uuid]);
+  assert.deepEqual(arch.fortress(DiveOps.arch(lobby), (u) => DiveOps.arch(fromUuidSync(u))), { archs: [lobby.uuid, vault.uuid], floors: 4, error: null });
+  // no loops, no more than six, no more than 60 floors
+  await assert.rejects(DiveOps.save(vault, { ...DiveOps.arch(vault), below: [lobby.uuid] }), /circle/);
+  const tall = (n) => ({ name: `Tower ${n}`, difficulty: "basic", demon: null, virus: "a31", floors: Array.from({ length: 31 }, (_, i) => ({ key: `a${i + 1}`, branch: "a", depth: i + 1, from: i ? `a${i}` : null, kind: "empty", ice: [] })) });
+  const t1 = await DiveOps.create({}, tall(1));
+  const t2 = await DiveOps.create({}, tall(2));
+  await assert.rejects(DiveOps.save(t1, { ...DiveOps.arch(t1), below: [t2.uuid] }), /60 floors/);
+
+  const a = runner("Relay");
+  await DiveOps.jackIn(a, lobby.uuid, { rig: "chair" });
+  assert.deepEqual(await DiveOps.deeper(a), [], "not from the top");
+  await assert.rejects(DiveOps.descend(a, vault.uuid), /bottom floor/);
+  // the Lobby's Wisp gets the jump (1d6 = 2)
+  dice.next = [1, 9, 2];
+  await DiveOps.move(a, "a1");
+  assert.equal(a.system.derivedStats.hp.value, 38);
+  await DiveOps.move(a, "a2");
+  assert.deepEqual((await DiveOps.deeper(a)).map((x) => x.name), ["Vault"]);
+  // down quietly: one NET Action, Cloak 4 + 8 against the Vault's Imp (3 + 2)
+  const used = DiveOps.dive(a).turn.used;
+  dice.next = [8, 2];
+  let d = await DiveOps.descend(a, vault.uuid, { quiet: true });
+  assert.deepEqual([d.arch, d.name, d.at, d.stealth, d.turn.used, d.above.length], [vault.uuid, "Vault", null, "unseen", used + 1, 1]);
+  assert.equal(d.demon.rez, arch.DEMONS.imp.rez, "its own sysadmin");
+  assert.equal(d.above[0].floors.a1.ice[0].active, true, "what was left above is kept");
+  // a Virus on the fortress's deepest floor
+  dice.next = [9, 1];
+  await DiveOps.move(a, "a1");
+  await DiveOps.move(a, "a2");
+  await DiveOps.newTurn(a);
+  dice.next = [9];
+  await DiveOps.act(a, "virus", { text: "Open every door" });
+  assert.deepEqual(DiveOps.dive(a).virus.reach, ["Lobby", "Vault"]);
+  assert.match(chat.at(-1).content, /every architecture in it: Lobby, Vault/);
+  // back up to the Lobby's bottom floor, and down again loud
+  await DiveOps.move(a, "a1");
+  await DiveOps.move(a, null);
+  d = await DiveOps.ascend(a);
+  assert.deepEqual([d.name, d.at, d.above.length], ["Lobby", "a2", 0]);
+  d = await DiveOps.descend(a, vault.uuid);
+  assert.equal(d.stealth, "seen", "no Quiet Jack In, no hiding");
+  // pulled out: the Lobby's Wisp, still up above, hits on the way (1d6 = 3)
+  dice.next = [3];
+  await DiveOps.jackOut(a, { unsafe: true });
+  assert.equal(a.system.derivedStats.hp.value, 35);
+  dice.next = [];
+});
+
+/* ------------------------------------------ */
+/*  Chairs and gear                           */
+/* ------------------------------------------ */
+
+test("chair specials: Soul Eater's NET Action, Musashi Ronin's two rolls and 1d6 more, a Paladin's Armor", async () => {
+  const item = await newArch();
+  asUser(true);
+  // Soul Eater: the first Black ICE Derezzed a Round
+  const se = runner("Eater", [gearItem("se", "Soul Eater Seat")]);
+  await DiveOps.jackIn(se, item.uuid, { rig: "soulEater" });
+  await DiveOps.move(se, "a1");
+  dice.next = [9, 1];
+  await DiveOps.move(se, "a2");
+  await DiveOps.rez(se, "sword", true);
+  const before = DiveOps.dive(se).turn.total;
+  // Sword 4 + 3 + 8 vs 2 + 1, 3d6 = 20: the Hellhound's 20 REZ is gone
+  dice.next = [8, 1, 20];
+  await DiveOps.attack(se, "sword", 0);
+  assert.equal(DiveOps.dive(se).floors.a2.ice[0].derezzed, true);
+  assert.equal(DiveOps.dive(se).turn.total, before + 1);
+  assert.match(chat.at(-1).content, /\+1 NET Action/);
+  await DiveOps.jackOut(se, { unsafe: true });
+
+  // Musashi Ronin: 4 + 3 + 2 = 9, then 4 + 3 + 9 = 16 (kept) vs 2 + 5; 3d6 = 6, and 1d6 = 4 more
+  const mr = runner("Ronin", [gearItem("mr", "Musashi Ronin")]);
+  await DiveOps.jackIn(mr, item.uuid, { rig: "musashi" });
+  await DiveOps.move(mr, "a1");
+  dice.next = [9, 1];
+  await DiveOps.move(mr, "a2");
+  await DiveOps.rez(mr, "sword", true);
+  dice.next = [2, 9, 5, 6, 4];
+  assert.equal((await DiveOps.attack(mr, "sword", 0)).ok, true);
+  assert.equal(DiveOps.dive(mr).floors.a2.ice[0].rez, 10);
+  assert.match(chat.at(-1).content, /rolled twice \(9, 16\)/);
+  // the second Sword that Round is an ordinary one
+  await DiveOps.rez(mr, "sword", true).catch(() => null);
+  await mr.items.get("sword").update({ "system.isRezzed": true });
+  dice.next = [2, 9];
+  assert.equal((await DiveOps.attack(mr, "sword", 0)).ok, false, "4 + 3 + 2 = 9 vs 11: one roll");
+  await DiveOps.jackOut(mr, { unsafe: true });
+
+  // Paladin: Armor Rezzed at the door for nothing, and it can't be Derezzed or destroyed
+  const armor = { _id: "armor", name: "Armor", type: "program", system: { class: "defender", isRezzed: false, def: 0, rez: { value: 7, max: 7 } } };
+  const pd = rigged("Paladin", [gearItem("pd", "Paladin Defensive Model"), armor], ["armor"]);
+  const layout = { ...LAYOUT, floors: LAYOUT.floors.map((f) => (f.key === "a2" ? { ...f, ice: ["raven"] } : f)) };
+  const nest = await newArch(layout);
+  const d = await DiveOps.jackIn(pd, nest.uuid, { rig: "paladin" });
+  assert.equal(pd.items.get("armor").system.isRezzed, true);
+  assert.equal(d.turn.used, 1, "only the Jack In");
+  await assert.rejects(DiveOps.rez(pd, "armor", false), /can't be Derezzed/);
+  await DiveOps.move(pd, "a1");
+  // a Raven wins: it Derezzes a Defender (not this one), then 1d6 brain (6, Armor takes 4)
+  dice.next = [1, 9, 6];
+  await DiveOps.move(pd, "a2");
+  assert.equal(pd.items.get("armor").system.isRezzed, true);
+  assert.equal(pd.system.derivedStats.hp.value, 38);
+  dice.next = [1];
+  await DiveOps.jackOut(pd, { unsafe: true });
+  dice.next = [];
+});
+
+test("chair specials: a Digital Ghost's free Jack Out, a Safety Seat's Speedheal, the Admin's second Black ICE, a Wayfinder, a Messiah Black's decks", async () => {
+  asUser(false);
+  // Digital Ghost: the Demon's search finds them; they know, and the door costs nothing
+  const item = await newArch({ ...LAYOUT, demon: { type: "imp", at: "a4" } });
+  const g = runner("Wraith", [gearItem("dg", "Digital Ghost")]);
+  dice.next = [9, 1];
+  await DiveOps.jackIn(g, item.uuid, { rig: "digitalGhost", quiet: true });
+  for (let n = 0; n < 2; n++) await DiveOps.act(g, "cloak");
+  assert.equal(DiveOps.dive(g).turn.used, DiveOps.dive(g).turn.total);
+  asUser(true);
+  // the Imp's 12 against their Cloak 4 + 1
+  dice.next = [12, 1];
+  await DiveOps.demonActs(g, "search");
+  assert.deepEqual([DiveOps.dive(g).stealth, DiveOps.dive(g).ghost], ["seen", true]);
+  asUser(false);
+  await DiveOps.jackOut(g);
+  assert.equal(DiveOps.dive(g), null, "no NET Action left, and none needed");
+
+  // Safety Seat RED: at half HP or less, with a Biomonitor, the Speedheal they carry: BODY 6 + WILL 5
+  const plain = await newArch();
+  asUser(false);
+  const s = runner("Safe", [gearItem("ss", "Safety Seat RED"), { _id: "bio", name: "Biomonitor", type: "cyberware", system: { isInstalled: true } }, { _id: "sh", name: "Speedheal", type: "drug", system: { amount: 1 } }]);
+  await DiveOps.jackIn(s, plain.uuid, { rig: "safetySeat" });
+  dice.next = [22];
+  const out = [];
+  const text = await DiveOps.brain(s, "5d6", out);
+  assert.equal(s.system.derivedStats.hp.value, 29, "40 − 22 = 18, + 11");
+  assert.match(text, /Speedheal: 11 HP/);
+  assert.equal(s.items.get("sh"), undefined, "the dose is used");
+  dice.next = [20];
+  await DiveOps.brain(s, "5d6", out);
+  assert.equal(s.system.derivedStats.hp.value, 9, "once a dive");
+  await DiveOps.jackOut(s);
+
+  // System Admin's Secret: the first NET Action on Black ICE activates a second too
+  const ice = (id, name) => ({ _id: id, name, type: "program", system: { class: "blackice", isRezzed: false, rez: { value: 15, max: 15 } } });
+  const ad = rigged("Admin", [gearItem("sa", "System Admin's Secret"), ice("i1", "Hellhound"), ice("i2", "Wisp"), ice("i3", "Asp")], ["i1", "i2", "i3"]);
+  await DiveOps.jackIn(ad, plain.uuid, { rig: "sysAdmin" });
+  await DiveOps.rez(ad, "i1", true);
+  await DiveOps.rez(ad, "i2", true);
+  assert.equal(DiveOps.dive(ad).turn.used, 2, "the Jack In, and one for both");
+  await DiveOps.rez(ad, "i3", true);
+  assert.equal(DiveOps.dive(ad).turn.used, 3, "the third is its own");
+  await DiveOps.jackOut(ad);
+
+  // Wayfinder Familiar: portals known at the door, and their passkeys read
+  const cutter = runner("Cutter");
+  await cutter.setFlag(M, "portals", [{ arch: plain.uuid, floor: "a3", passkey: "KEY123", at: 0 }]);
+  const w = runner("Way", [gearItem("wf", "Wayfinder Familiar")]);
+  await DiveOps.jackIn(w, plain.uuid, { rig: "wayfinder" });
+  assert.match(chat.at(-1).content, /finds open portals: floor 3/);
+  dice.next = [9];
+  assert.deepEqual((await DiveOps.readPortal(w)).portals, [{ floor: "a3", passkey: "KEY123" }]);
+  await DiveOps.jackOut(w);
+  await cutter.unsetFlag(M, "portals");
+
+  // Messiah Black: switching decks is a NET Action (elsewhere it's a Meat Action: not while under)
+  const second = { _id: "deck2", name: "Spare Deck", type: "cyberdeck", system: { equipped: "carried", installedItems: { list: [], slots: 7 } } };
+  const m = runner("Messiah", [gearItem("mb", "Messiah Black"), second]);
+  await DiveOps.jackIn(m, plain.uuid, { rig: "messiahBlack" });
+  await DiveOps.switchDeck(m, "deck2");
+  assert.deepEqual([m.items.get("deck2").system.equipped, m.items.get("deck").system.equipped, DiveOps.dive(m).turn.used], ["equipped", "carried", 2]);
+  await DiveOps.jackOut(m);
+  const c = runner("Surfer", [second]);
+  await DiveOps.jackIn(c, plain.uuid, { rig: "chair" });
+  await assert.rejects(DiveOps.switchDeck(c, "deck2"), /Meat Action/);
+  await DiveOps.jackOut(c);
+  dice.next = [];
+});
+
+test("dive gear by name: a Microtech Hydra's natural 1, a Biomon Support firing at each wound", async () => {
+  const item = await newArch();
+  asUser(false);
+  const { CPR } = await import("../scripts/cpr.js");
+  const real = CPR.netCheck;
+  // Cyberpunk RED's roll of a natural 1: the second d10 (4) taken off
+  CPR.netCheck = async () => ({ total: 1, html: "<card>", critFail: true, critSuccess: false, critRoll: 4 });
+  try {
+    const h = runner("Hydra");
+    h.items.get("deck").name = "Microtech Hydra";
+    await DiveOps.jackIn(h, item.uuid, { rig: "chair" });
+    assert.deepEqual(await DiveOps.act(h, "cloak"), { ok: true, total: 5 }, "no implosion");
+    assert.match(chat.at(-1).content, /doesn't implode/);
+    const p = runner("Plain");
+    await DiveOps.jackIn(p, item.uuid, { rig: "chair" });
+    assert.equal((await DiveOps.act(p, "cloak")).total, 1);
+    CPR.netCheck = real;
+    await DiveOps.jackOut(h);
+    await DiveOps.jackOut(p);
+  } finally {
+    CPR.netCheck = real;
+  }
+  const b = rigged("Biomon", [hardware("bm", "Biomon Support")], ["bm"]);
+  await DiveOps.jackIn(b, item.uuid, { rig: "chair" });
+  const out = [];
+  dice.next = [21];
+  assert.match(await DiveOps.brain(b, "6d6", out), /Biomon Support<\/b> fires \(Seriously Wounded\)/);
+  dice.next = [1];
+  assert.doesNotMatch(await DiveOps.brain(b, "1d6", out), /Biomon/, "once at each");
+  dice.next = [30];
+  assert.match(await DiveOps.brain(b, "6d6", out), /Mortally Wounded/);
+  assert.equal(DiveOps.gear(b).biomon, true);
+  await DiveOps.jackOut(b);
+  dice.next = [];
+});
+
+/* ------------------------------------------ */
 /*  The window                                */
 /* ------------------------------------------ */
 
@@ -294,12 +901,16 @@ test("the Deep Dive renders: jacking in, the runner's map and HUD, and the GM's 
   assert.equal(ctx.dive.out, true);
   let html = render("dive.hbs", ctx);
   assert.ok(html.includes('data-action="diveJackIn"'));
+  assert.ok(html.includes('name="diveBand"') && html.includes("Band 5: anywhere on Earth") && html.includes('name="diveLive"') && html.includes('name="divePasskey"'));
+  assert.deepEqual(ctx.dive.rigs.map((r) => r.key), ["item:chair", "tub"], "the rigs they have: the old chair, and a tub of ice");
+  assert.match(ctx.dive.rigs[0].label, /Netrunning Chair · Range 2 · 36 Rounds safe · 1m to set up/);
   await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
   await DiveOps.move(a, "a1");
   ctx = await Dive.prepare(app, a);
   assert.equal(ctx.dive.here.key, "a1");
   assert.equal(ctx.dive.can.breach, true);
   assert.equal(ctx.dive.left, 3);
+  assert.deepEqual([ctx.dive.round, ctx.dive.safe, ctx.dive.downtime, ctx.dive.band], [1, "35 Rounds", "Not on the clock", "On site"]);
   // the runner sees where they've been and the door below, not the rest
   const shown = ctx.dive.map.rows.flatMap((r) => r.cells).filter(Boolean);
   assert.deepEqual(shown.map((c) => c.key), ["a1", "a2"]);
@@ -317,6 +928,7 @@ test("the Deep Dive renders: jacking in, the runner's map and HUD, and the GM's 
   assert.equal(ctx.dive.runners[0].name, "View");
   html = render("dive.hbs", ctx);
   assert.ok(html.includes("Payroll") && html.includes('data-floor-row="b4"'));
+  assert.ok(html.includes('name="access"') && html.includes('name="archBelow"'), "access points, and the architectures chained below");
   assert.ok(html.includes('data-action="diveGenerate"'));
   await DiveOps.jackOut(a);
   assert.equal(DiveApp.APP_ID, "dive");

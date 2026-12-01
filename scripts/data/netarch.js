@@ -40,15 +40,122 @@ export const DEMONS = {
 /*  Rigs and the dive                         */
 /* ------------------------------------------ */
 
-/** Cooling rigs: how long they're safe, in minutes (null: indefinitely). */
-export const RIGS = {
-  iceBath: { minutes: 60 },
-  chair: { minutes: 480 },
-  cradle: { minutes: null }
-};
+/** One Round of a Deep Dive is ten minutes of the world outside (Dive Time): six to the hour. */
+export const DIVE_ROUND_MINUTES = 10;
 
-/** NET Actions a Turn: by Interface (2 / 3 / 4 / 5), +1 under full immersion, +1 with a Hummingbird deck. */
+/** A chair takes a minute to set up; an Ice Bath ten, and 50eb of ice a dive. */
+const CHAIR_SETUP = 1;
+export const ICE_EB = 50;
+
+/**
+ * Dive Rigs (Chapter 10; the catalogue is the Item Compendium's): Range (how many range bands out
+ * it reaches cleanly), minutes of safe time (null: indefinitely), extra Hardware slots, decks it
+ * runs, minutes to set up, and its special, as what the dive does with it:
+ *  bath (on site or within its Range only), track (+n to Track; a Track kept past the week),
+ *  speedheal, admin, ghost and tracked (−n to anyone Tracking them), soulEater, paladin, wayfinder,
+ *  ronin, deckSwitch, iface (+n to Interface Checks), noBurnout.
+ * The keys are Neon Hub's ids for them (its items' diveRig.special).
+ */
+export const RIGS = {
+  iceBath: { name: "Ice Bath", range: 0, minutes: 60, slots: 0, decks: 1, setup: 10, bath: true },
+  ntechBasic: { name: "Ntech Basic Netrunner Chair", range: 1, minutes: 180, slots: 0, decks: 1 },
+  chromeSurfer: { name: "Chrome Surfer One Seater", range: 2, minutes: 360, slots: 1, decks: 2 },
+  turboMagnum: { name: "Turbo Magnum Mobility Chair", range: 2, minutes: 240, slots: 1, decks: 1 },
+  bountyHunter: { name: "Bounty Hunter Lounger", range: 3, minutes: 360, slots: 0, decks: 1, track: 1 },
+  safetySeat: { name: "Safety Seat RED", range: 2, minutes: 480, slots: 1, decks: 1, speedheal: true },
+  sysAdmin: { name: "System Admin's Secret", range: 0, minutes: 720, slots: 3, decks: 2, admin: true },
+  digitalGhost: { name: "Digital Ghost", range: 2, minutes: 480, slots: 0, decks: 2, ghost: true, tracked: 2 },
+  soulEater: { name: "Soul Eater Seat", range: 3, minutes: 480, slots: 1, decks: 2, soulEater: true },
+  paladin: { name: "Paladin Defensive Model", range: 2, minutes: 600, slots: 2, decks: 1, paladin: true },
+  wayfinder: { name: "Wayfinder Familiar", range: 3, minutes: 600, slots: 1, decks: 1, wayfinder: true },
+  musashi: { name: "Musashi Ronin", range: 3, minutes: 600, slots: 2, decks: 2, ronin: true },
+  worldStrider: { name: "World Strider Premium", range: 5, minutes: 720, slots: 1, decks: 2 },
+  messiahBlack: { name: "Messiah Black", range: 4, minutes: 1440, slots: 2, decks: 3, deckSwitch: true },
+  cradle: { name: "Immersion Cradle", range: 5, minutes: null, slots: 3, decks: 3, iface: 1, noBurnout: true }
+};
+export const RIG_KEYS = Object.keys(RIGS);
+
+/**
+ * Rigs from before the catalogue: the one "Netrunning Chair" (kind "chair") dives as a Chrome Surfer
+ * One Seater; the Ice Bath and the Immersion Cradle are themselves.
+ */
+const OLD_RIGS = { chair: "chromeSurfer", netrunningchair: "chromeSurfer", messiah: "messiahBlack" };
+const slugOf = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** A rig's key from a key, an old kind, or an item's name; null when it isn't one. */
+export function rigKey(v) {
+  if (RIGS[v]) return v;
+  const s = slugOf(v);
+  if (!s) return null;
+  if (OLD_RIGS[s]) return OLD_RIGS[s];
+  return RIG_KEYS.find((k) => slugOf(k) === s || slugOf(RIGS[k].name) === s) ?? null;
+}
+
+/**
+ * A rig as a dive uses it: the catalogue's numbers for its key, or the ones given (an item's own,
+ * a Headquarters' bay).
+ * @param {string} key - a key of RIGS
+ * @param {object} [over] - { name, range, minutes (null: indefinite), slots, decks, setup }
+ */
+export function rigOf(key, over = {}) {
+  const k = rigKey(key);
+  if (!k) return null;
+  const base = RIGS[k];
+  const minutes = over.minutes === null ? null : over.minutes === undefined ? base.minutes : int(over.minutes, 0);
+  return {
+    key: k,
+    name: String(over.name ?? base.name),
+    range: int(over.range ?? base.range, 0, 5),
+    minutes,
+    rounds: minutes === null ? null : Math.floor(minutes / DIVE_ROUND_MINUTES),
+    slots: int(over.slots ?? base.slots, 0, 9),
+    decks: int(over.decks ?? base.decks, 1, 9),
+    setup: int(over.setup ?? base.setup ?? CHAIR_SETUP, 0)
+  };
+}
+
+/* ------------------------------------------ */
+/*  The Wider NET                             */
+/* ------------------------------------------ */
+
+/** Range bands, from the runner's body to the target: 0 their district ... 5 anywhere on Earth. */
+export const BANDS = [0, 1, 2, 3, 4, 5];
+
+/** Interface a remote dive takes; and the brain damage for going too deep. */
+export const REMOTE_INTERFACE = 3;
+export const TOO_DEEP = "3d6";
+
+/**
+ * What distance does to a dive (The Wider NET). On site (band null) there's none. Remote: each band
+ * past the rig's Range (a Long Distance Link or a Headquarters' line adds 1, not both) is −1
+ * Interface (a Professional Link forgives the first); Interface 0 or less that way, or any remote
+ * dive under Interface 3, and the current takes them. Every hit to HP is +1 a band.
+ * @param {object} o - { rank, range, band: null|0-5, link: +1 Range, pro: forgives a band }
+ * @returns {{remote, band, reach, over, pull, iface, drowned, noise}}
+ */
+export function reach({ rank = 0, range = 0, band = null, link = false, pro = false } = {}) {
+  if (band === null || band === undefined || band === "" || band === "site") return { remote: false, band: null, reach: int(range), over: 0, pull: 0, iface: int(rank), drowned: false, noise: 0 };
+  const b = int(band, 0, 5);
+  const r = int(range, 0, 5) + (link ? 1 : 0);
+  const over = Math.max(0, b - r);
+  const pull = Math.max(0, over - (pro ? 1 : 0));
+  const iface = int(rank) - pull;
+  return { remote: true, band: b, reach: r, over, pull, iface, drowned: int(rank) < REMOTE_INTERFACE || iface <= 0, noise: b };
+}
+
+/** Finding a place on the open NET with no address: the Pathfinder DV. */
+export const FIND_DV = { public: 3, wellKnown: 6, obscure: 9, hidden: 12 };
+
+/** A Data Fortress: two to six architectures chained, no more than 60 floors top to bottom. */
+export const FORTRESS = { max: 6, floors: 60 };
+
+/** How long a Track holds, and how long a lost Track or a failed Inscribe locks out: world seconds. */
+export const TRACK_SECONDS = 7 * 86400;
+export const LOCKOUT_SECONDS = 86400;
+
+/** NET Actions a Turn: by Interface (2 / 3 / 4 / 5), +1 under full immersion, +1 with a Hummingbird deck. None at Interface 0. */
 export function netActions(rank, { immersed = true, hummingbird = false, slowed = 0 } = {}) {
+  if (rank <= 0) return 0;
   const base = rank >= 10 ? 5 : rank >= 7 ? 4 : rank >= 4 ? 3 : 2;
   return Math.max(0, base + (immersed ? 1 : 0) + (hummingbird ? 1 : 0) - int(slowed));
 }
@@ -158,7 +265,9 @@ export function normalizeArch(raw = {}) {
     label: String(f.label ?? ""),
     note: String(f.note ?? ""),
     // a File floor: the item (a data shard) a runner downloads once they've Eye-Dee'd it
-    shard: String(f.shard ?? "")
+    shard: String(f.shard ?? ""),
+    // an access point on this floor: a portal can be Inscribed here (as on the bottom floor)
+    access: !!f.access
   }));
   const keys = new Set(floors.map((f) => f.key));
   return {
@@ -166,8 +275,36 @@ export function normalizeArch(raw = {}) {
     difficulty: DIFFICULTIES[r.difficulty] ? r.difficulty : "standard",
     demon: r.demon && DEMONS[r.demon.type] ? { type: r.demon.type, at: keys.has(r.demon.at) ? r.demon.at : floors[0]?.key ?? null } : null,
     floors,
-    virus: keys.has(r.virus) ? r.virus : floors.filter((f) => f.branch === "a").at(-1)?.key ?? null
+    virus: keys.has(r.virus) ? r.virus : floors.filter((f) => f.branch === "a").at(-1)?.key ?? null,
+    // a Data Fortress: the architectures (uuids) under this one's bottom floor
+    below: [...new Set((Array.isArray(r.below) ? r.below : []).map(String).filter(Boolean))].slice(0, FORTRESS.max - 1)
   };
+}
+
+/**
+ * A Data Fortress from its top architecture: the architectures in it and the most floors top to
+ * bottom, with what's wrong with it (a loop, more than six, more than 60 floors).
+ * @param {object} top - a normalized architecture with its uuid
+ * @param {(uuid: string) => object|null} get - the architecture for a uuid
+ * @returns {{archs: string[], floors: number, error: null|"loop"|"many"|"deep"}}
+ */
+export function fortress(top, get) {
+  const archs = [];
+  let error = null;
+  const walk = (a, path) => {
+    if (!a) return 0;
+    if (path.includes(a.uuid)) {
+      error = "loop";
+      return 0;
+    }
+    if (!archs.includes(a.uuid)) archs.push(a.uuid);
+    const own = floorOf(a, a.virus)?.depth ?? deepest(a);
+    return own + Math.max(0, ...(a.below ?? []).map((u) => walk(get(u), [...path, a.uuid])));
+  };
+  const floors = walk(top, []);
+  if (!error && archs.length > FORTRESS.max) error = "many";
+  if (!error && floors > FORTRESS.floors) error = "deep";
+  return { archs, floors, error };
 }
 
 /** The floors right below one (the next on its branch, and the first of any branch hanging from it); the top's are the first floor. */

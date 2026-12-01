@@ -116,7 +116,7 @@ export const CATEGORIES = [
 /*  Roles                                   */
 /* ---------------------------------------- */
 
-/** The core Roles and their Role Abilities, as the macro offers them. */
+/** The core Roles and their Role Abilities, as the macro offers them (system: the Role item's name in Cyberpunk RED, where it differs). */
 export const ROLES = [
   { key: "exec", name: "Exec", ability: "Teamwork" },
   { key: "fixer", name: "Fixer", ability: "Operator" },
@@ -125,12 +125,19 @@ export const ROLES = [
   { key: "medtech", name: "Medtech", ability: "Medicine" },
   { key: "netrunner", name: "Netrunner", ability: "Interface" },
   { key: "nomad", name: "Nomad", ability: "Moto" },
-  { key: "rockerboy", name: "Rockerboy", ability: "Charismatic Impact" },
+  { key: "rockerboy", name: "Rocker", system: "Rockerboy", ability: "Charismatic Impact" },
   { key: "solo", name: "Solo", ability: "Combat Awareness" },
   { key: "tech", name: "Tech", ability: "Maker" }
 ];
 
-export const roleKey = (name) => String(name ?? "").toLowerCase().replace(/[^a-z]/g, "");
+/**
+ * A Role's key from its item's name. The 2070 rules call the Rockerboy a Rocker; Cyberpunk RED's own
+ * Role item is still "Rockerboy", so both names give the one key.
+ */
+export const roleKey = (name) => {
+  const k = String(name ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  return k === "rocker" ? "rockerboy" : k;
+};
 
 /** A Role item's Role Ability name. */
 export const abilityOf = (role) => role?.system?.mainRoleAbility || ROLES.find((r) => r.key === roleKey(role?.name))?.ability || role?.name || "";
@@ -213,7 +220,7 @@ const DESCRIPTIONS = {
   "Pick Pocket": "Lift things off people, unseen.",
   "Sea Vehicle Tech": "Maintain watercraft, from boats to subs.",
   Weaponstech: "Maintain, repair and upgrade weapons.",
-  "Charismatic Impact": "Rockerboys sway crowds with sheer presence.",
+  "Charismatic Impact": "Rockers sway crowds with sheer presence.",
   "Damage Deflection": "Roll with hits to take less damage.",
   "Fumble Recovery": "Shrug off a fumbled attack.",
   "Initiative Reaction": "Reflexes that put you first in combat.",

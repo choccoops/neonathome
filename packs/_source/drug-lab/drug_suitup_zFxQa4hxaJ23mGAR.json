@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Standard mixed drug.</b> Lasts 2 hours.</p><p><b>Primary:</b> No Medium armor penalties; Heavy armor penalties are −2.</p><p><b>Secondary (DV15):</b> −2 REF, DEX and MOVE in any armor unless dosed (stacks).</p><p><b>Recipe:</b> Berserker ×2, Prime Time, binding chemical.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 2 hours.</p><p><b>Primary:</b> No Medium armor penalties; Heavy armor penalties are −2.</p><p><b>Secondary (DV15):</b> −2 REF, DEX and MOVE in any armor unless dosed (stacks).</p>"
     },
     "price": {
       "market": 500
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "standard",
         "dv": 15,
         "lasts": "2 hours"
       }
@@ -28,7 +27,7 @@
   "_id": "zFxQa4hxaJ23mGAR",
   "_key": "!items!zFxQa4hxaJ23mGAR",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 2100,
+  "sort": 700,
   "effects": [],
   "ownership": {
     "default": 0

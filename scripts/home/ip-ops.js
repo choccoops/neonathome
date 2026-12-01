@@ -154,7 +154,7 @@ export const IPOps = {
     const candidates = packs.filter((p, i) => i === 0 || /role/i.test(`${p.metadata?.label ?? ""} ${p.metadata?.name ?? ""}`));
     for (const pack of new Set(candidates)) {
       const docs = (await pack.getDocuments()).filter((d) => d.type === "role");
-      const want = role.name.toLowerCase();
+      const want = (role.system ?? role.name).toLowerCase();
       const hit = docs.find((d) => d.name.toLowerCase() === want) || docs.find((d) => roleKey(d.name) === role.key)
         || docs.find((d) => new RegExp(`\\b${want}\\b`).test(d.name.toLowerCase()));
       if (hit) return hit.toObject();

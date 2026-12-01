@@ -223,7 +223,7 @@ export function rolesOf(items) {
 /**
  * Roles that count their Lifestyle a level higher for some gear: Techs for anything, Solos and
  * Gangers (2070; Lawmen in 2045) for weapons and armor, Netrunners for cyberdecks, bodyweight suits and VR goggles, Medias
- * for cameras and microphones, Rockerboys for instruments, microphones and amps.
+ * for cameras and microphones, Rockers for instruments, microphones and amps.
  * @returns {string|null} the role that gives the bonus
  */
 export function roleBonus(roles, kind, item) {

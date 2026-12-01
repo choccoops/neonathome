@@ -20,8 +20,9 @@ export function normalizeProject(raw = {}) {
     id: str(r.id).slice(0, 32),
     kind: PROJECT_KINDS.includes(r.kind) ? r.kind : "fabricate",
     label: str(r.label).slice(0, 200),
-    // the check: its skill (or a role ability, rolled TECH + rank), and the DV
+    // the check: its skill (or a role ability, rolled TECH + rank), the STAT it goes with, and the DV
     skill: str(r.skill) || "Basic Tech",
+    stat: /^[a-z]{2,5}$/.test(str(r.stat)) ? str(r.stat) : "tech",
     ability: str(r.ability),
     dv: int(r.dv, 1, 40),
     minutes,

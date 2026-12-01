@@ -4,7 +4,7 @@
   "img": "icons/svg/pill.svg",
   "system": {
     "description": {
-      "value": "<p><b>Standard mixed drug.</b> Lasts 4 hours.</p><p><b>Primary:</b> +2 COOL and Charismatic Impact.</p><p><b>Secondary (DV17):</b> −1 to both; −2 before any scheduled performance unless dosed.</p><p><b>Recipe:</b> Smash, Prime Time, The Juice, lime, Synthcoke.</p>"
+      "value": "<p><b>Mixed drug.</b> Lasts 4 hours.</p><p><b>Primary:</b> +2 COOL and Charismatic Impact.</p><p><b>Secondary (DV17):</b> −1 to both; −2 before any scheduled performance unless dosed.</p>"
     },
     "price": {
       "market": 500
@@ -19,7 +19,6 @@
   "flags": {
     "cpr-neon-at-home": {
       "drug": {
-        "tier": "standard",
         "dv": 17,
         "lasts": "4 hours"
       }
@@ -28,7 +27,7 @@
   "_id": "1a8MYySvlbWswbo9",
   "_key": "!items!1a8MYySvlbWswbo9",
   "folder": "h9hwAKbpAK0gEfWR",
-  "sort": 1900,
+  "sort": 600,
   "effects": [],
   "ownership": {
     "default": 0

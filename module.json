@@ -126,7 +126,7 @@
     },
     {
       "name": "drug-lab",
-      "label": "Neon At Home: Drug Lab (2070)",
+      "label": "Neon At Home: Mixed Drugs (2070)",
       "path": "packs/drug-lab",
       "type": "Item",
       "system": "cyberpunk-red-core",

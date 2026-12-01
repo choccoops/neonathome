@@ -9,8 +9,8 @@ import { makerJob, UPGRADES, inventPrice, HEAT, PACE, pacedMinutes } from "../da
 import { fabricationNeeds, upgradeNeeds, tierEb, needsLabel } from "../data/materials.js";
 import { SalvageOps } from "./salvage-ops.js";
 import { normalizeProject, stage, plan, needed, halfway, remaining } from "../data/projects.js";
-import { MEDTECH_MAKER, SYNTH, isCryoGear } from "../data/drugs.js";
-import { makerDomains, recipeData } from "./drug-ops.js";
+import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, DOSE_STAT, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
+import { makerDomains, roomExpertise } from "./maker-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -41,7 +41,7 @@ export function blueprintData(p, actor) {
       isElectronic: false,
       concealable: { concealable: true, isConcealed: false }
     },
-    flags: { [MODULE_ID]: { blueprint: { name: title, category: cat, value: price, text: p.data?.text ?? "", skill: p.skill, dv: p.dv, inventor: actor.name }, item: { category: "utility" } } }
+    flags: { [MODULE_ID]: { blueprint: { name: title, category: cat, value: price, text: p.data?.text ?? "", skill: p.skill, stat: p.stat, dv: p.dv, inventor: actor.name }, item: { category: "utility" } } }
   };
 }
 
@@ -49,24 +49,39 @@ export function blueprintData(p, actor) {
  * What Fabrication makes from what was dropped in: the item itself, or from a blueprint, the item
  * the GM linked to it (else a plain gear item made from the design), at the blueprint's value and
  * with the skill it was invented with.
+ * A dose (a street drug, poison or pharmaceutical) is made with INT + Science (Chemistry), whoever
+ * makes it.
  * @param {object} source - the dropped item's data (toObject)
- * @returns {{data: object, price: number, skill: string, blueprint: string|null, linked: boolean}}
+ * @returns {{data: object, price: number, skill: string, stat: string, dose: boolean, blueprint: string|null, linked: boolean}}
  */
 export function fabricationOf(source) {
   const bp = source?.flags?.[MODULE_ID]?.blueprint;
+  // a recipe item from the old Street Drug Synthesis rules: it stands for the drug it made
+  const old = !bp ? source?.flags?.[MODULE_ID]?.recipe : null;
+  if (old && typeof old === "object") {
+    const price = Number(old.makes?.system?.price?.market) || Number(old.cost) || 0;
+    const data = old.makes && typeof old.makes === "object"
+      ? foundry.utils.deepClone(old.makes)
+      : { name: String(old.name || source.name).replace(/^recipe:\s*/i, ""), type: "drug", img: "icons/svg/pill.svg", system: { description: { value: source.system?.description?.value ?? "" }, price: { market: price }, amount: 1, equipped: "owned" }, flags: {} };
+    delete data._id;
+    return { data, price, skill: DOSE_SKILL, stat: DOSE_STAT, dose: true, blueprint: null, linked: false };
+  }
   if (!bp) {
     const data = foundry.utils.deepClone(source);
     delete data._id;
-    return { data, price: Number(data.system?.price?.market) || 0, skill: workSkill(data), blueprint: null, linked: false };
+    const dose = isDose(data);
+    return { data, price: Number(data.system?.price?.market) || 0, skill: dose ? DOSE_SKILL : workSkill(data), stat: dose ? DOSE_STAT : "tech", dose, blueprint: null, linked: false };
   }
   const price = Number(bp.value) || Number(source.system?.price?.market) || 0;
   let data;
+  // a design worked out with Science (Chemistry) is a dose
+  const chem = bp.skill === DOSE_SKILL;
   if (bp.makes) {
     data = foundry.utils.deepClone(bp.makes);
   } else {
     data = {
       name: bp.name || source.name,
-      type: "gear",
+      type: chem ? "drug" : "gear",
       img: source.img,
       system: { description: { value: source.system?.description?.value ?? "" }, price: { market: price }, amount: 1, equipped: "owned" },
       flags: {}
@@ -75,7 +90,8 @@ export function fabricationOf(source) {
   delete data._id;
   // the made item isn't the blueprint
   if (data.flags?.[MODULE_ID]?.blueprint) delete data.flags[MODULE_ID].blueprint;
-  return { data, price, skill: bp.skill || workSkill(data), blueprint: source.name, linked: !!bp.makes };
+  const dose = chem || isDose(data);
+  return { data, price, skill: bp.skill || (dose ? DOSE_SKILL : workSkill(data)), stat: dose ? DOSE_STAT : "tech", dose, blueprint: source.name, linked: !!bp.makes };
 }
 
 /** Actor flag: a character's projects under way. */
@@ -198,22 +214,28 @@ export const ProjectOps = {
   /* ---------------------------------------- */
 
   /**
-   * Which Maker a character works as for a kind of work: a Tech, or a Medtech's Specialty at 4+
-   * (ripperdoc: cyberware; pharma: inventing drugs; cryo: cryo gear). Throws when they can't.
-   * @returns {string} tech, ripperdoc, pharma or cryo
+   * Which Maker a character works as for a kind of work: a Tech, a Medtech's Specialty at 4+
+   * (ripperdoc: cyberware; cryo: cryo gear), a Medtech cooking (chem: drugs, poisons and
+   * pharmaceuticals) or a Netrunner building (net: decks, Hardware and Programs). Throws when they
+   * can't.
+   * @returns {string} tech, ripperdoc, cryo, chem or net
    */
   domain(actor, kind, wanted = null) {
     const list = makerDomains(actor, kind);
     if (!list.length) {
-      if (CPR.roles(actor).medtech !== undefined) throw new RuleBlock(L("NEONHOME.Medtech.NeedPoints", { name: actor.name }));
+      const roles = CPR.roles(actor);
+      if (roles.medtech !== undefined) throw new RuleBlock(L("NEONHOME.Medtech.NeedPoints", { name: actor.name }));
+      if (roles.netrunner !== undefined) throw new RuleBlock(L("NEONHOME.Maker.NeedInterface", { name: actor.name }));
       DowntimeOps._requireRole(actor, "tech");
     }
     return list.includes(wanted) ? wanted : list[0];
   },
 
-  /** The skill and Specialty a Maker's check uses, by who's making it. */
-  _makerSkill(domain, kind, fallback) {
-    if (domain === "tech" || !MEDTECH_MAKER[domain]) return { skill: fallback, ability: KIND[kind].ability };
+  /** The skill, its STAT and the Specialty a Maker's check uses, by who's making it. */
+  _makerSkill(domain, kind, fallback, stat = "tech") {
+    // a Medtech cooking, a Netrunner building: their own skill, and no Expertise (a Headquarters' room adds one at the roll)
+    if (RANK_MAKER[domain]) return { skill: RANK_MAKER[domain].skill, stat: RANK_MAKER[domain].stat, ability: "" };
+    if (domain === "tech" || !MEDTECH_MAKER[domain]) return { skill: fallback, stat, ability: KIND[kind].ability };
     const m = MEDTECH_MAKER[domain];
     return { skill: m.skill, ability: m.rank ? m.ability : "" };
   },
@@ -222,7 +244,7 @@ export const ProjectOps = {
    * Start a Maker project and put time in right away.
    * @param {string} kind - fabricate, upgrade or invent
    * @param {object} p - fabricate { item: uuid }, upgrade { item: id, upgrade }, invent { text, category, skill }; any: { domain }
-   *   (a Medtech's Specialty); a drug invention (pharma): { tier, doseCost, pharma }
+   *   (a Medtech's Specialty, chem or net)
    * @param {object} [opts] - { minutes: time to put in now ("check", "all" or minutes), event }
    */
   async start(actor, kind, p = {}, { minutes = "all", event = null } = {}) {
@@ -245,10 +267,13 @@ export const ProjectOps = {
           if (!made.blueprint) throw new RuleBlock(L("NEONHOME.Medtech.NeedBlueprint"));
         }
         if (domain === "cryo" && !isCryoGear(made.data)) throw new RuleBlock(L("NEONHOME.Medtech.OnlyCryo"));
+        // a Medtech cooks doses; a Netrunner builds decks, Hardware and Programs (or their own designs of them)
+        if (domain === "chem" && !made.dose) throw new RuleBlock(L("NEONHOME.Maker.OnlyDoses"));
+        if (domain === "net" && !isNetGear(made.data) && !(made.blueprint && made.skill === RANK_MAKER.net.skill)) throw new RuleBlock(L("NEONHOME.Maker.OnlyNet"));
         const job = makerJob(made.price);
-        const sk = this._makerSkill(domain, kind, made.skill);
+        const sk = this._makerSkill(domain, kind, made.skill, made.stat);
         project = {
-          kind, label: L("NEONHOME.Downtime.FabricateLabel", { item: made.data.name }), img: made.data.img, skill: sk.skill, ability: sk.ability, dv: job.dv, minutes: job.minutes,
+          kind, label: L("NEONHOME.Downtime.FabricateLabel", { item: made.data.name }), img: made.data.img, skill: sk.skill, stat: sk.stat, ability: sk.ability, dv: job.dv, minutes: job.minutes,
           data: { item: made.data, need: fabricationNeeds(made.price), blueprint: made.blueprint, domain }
         };
         break;
@@ -262,15 +287,18 @@ export const ProjectOps = {
         }
         if (domain === "ripperdoc" && item.type !== "cyberware") throw new RuleBlock(L("NEONHOME.Medtech.OnlyCyberware"));
         if (domain === "cryo" && !isCryoGear(item)) throw new RuleBlock(L("NEONHOME.Medtech.OnlyCryo"));
+        if (domain === "chem" && !isDose(item)) throw new RuleBlock(L("NEONHOME.Maker.OnlyDoses"));
+        if (domain === "net" && !isNetGear(item)) throw new RuleBlock(L("NEONHOME.Maker.OnlyNet"));
         const vehicle = item.type === "vehicle";
         const price = Number(item.system?.price?.market) || 0;
         const job = makerJob(price, { vehicle });
-        const sk = this._makerSkill(domain, kind, workSkill(item.toObject()));
+        const dose = isDose(item);
+        const sk = this._makerSkill(domain, kind, dose ? DOSE_SKILL : workSkill(item.toObject()), dose ? DOSE_STAT : "tech");
         // an invented upgrade (a TUp): the heat's DV, and its kit (Cost #2) on top of the materials
         const heat = p.upgrade === "invented" ? (HEAT[p.heat] ? p.heat : "mild") : null;
         project = {
           kind, label: L("NEONHOME.Downtime.UpgradeLabel", { item: item.name, upgrade: L(`NEONHOME.Downtime.Upgrade.${p.upgrade}`) }), img: item.img,
-          skill: sk.skill, ability: sk.ability, dv: heat ? HEAT[heat].dv : job.dv, minutes: job.minutes, data: { item: item.id, upgrade: p.upgrade, need: upgradeNeeds(price, { vehicle }), domain, heat, kit: p.kit === true || p.kit === "1" }
+          skill: sk.skill, stat: sk.stat, ability: sk.ability, dv: heat ? HEAT[heat].dv : job.dv, minutes: job.minutes, data: { item: item.id, upgrade: p.upgrade, need: upgradeNeeds(price, { vehicle }), domain, heat, kit: p.kit === true || p.kit === "1" }
         };
         break;
       }
@@ -283,12 +311,12 @@ export const ProjectOps = {
         const cat = price.category;
         const job = makerJob(price.value);
         const name = String(p.name ?? "").trim().slice(0, 100);
-        const sk = this._makerSkill(domain, kind, p.skill || "Basic Tech");
-        // a Pharmaceuticals Medtech invents a drug: its recipe's complexity and what a dose takes
-        const drug = domain === "pharma" ? { tier: SYNTH[p.tier] ? p.tier : "standard", doseCost: Math.max(0, Math.floor(Number(p.doseCost) || 0)), pharma: p.pharma === true || p.pharma === "1" || p.pharma === "pharma" } : {};
+        // a Tech inventing a drug or poison works it out with Science (Chemistry) too
+        const chem = p.skill === DOSE_SKILL;
+        const sk = this._makerSkill(domain, kind, p.skill || "Basic Tech", chem ? DOSE_STAT : "tech");
         project = {
-          kind, label: name ? L("NEONHOME.Downtime.InventNamed", { name }) : L("NEONHOME.Downtime.InventLabel"), img: "", skill: sk.skill, ability: sk.ability,
-          dv: job.dv, minutes: job.minutes, data: { text, category: cat, value: price.value, name, domain, ...drug }
+          kind, label: name ? L("NEONHOME.Downtime.InventNamed", { name }) : L("NEONHOME.Downtime.InventLabel"), img: "", skill: sk.skill, stat: sk.stat, ability: sk.ability,
+          dv: job.dv, minutes: job.minutes, data: { text, category: cat, value: price.value, name, domain }
         };
         break;
       }
@@ -414,10 +442,13 @@ export const ProjectOps = {
       const fe = fieldExpertise(actor.items.map((i) => i.toObject()));
       if (fe) mods.push({ value: fe, source: L("NEONHOME.Maint.FieldExpertise") });
     }
+    // a Headquarters' upgraded Medbay or Server Room: the Role's own Expertise for work done there
+    const room = roomExpertise(actor, p.data.domain);
+    if (room) mods.push(room);
     // a Medtech's Medical Tech is a role ability (TECH + its rank), not a skill
     const res = p.skill === "Medical Tech"
       ? await CPR.skillCheck(actor, "__Medical Tech Skill", { event, stat: "tech", mods: [{ value: CPR.abilityRank(actor, "Medical Tech Skill"), source: L("NEONHOME.Downtime.MedicalTech") }, ...mods] })
-      : await CPR.skillCheck(actor, p.skill, { event, mods });
+      : await CPR.skillCheck(actor, p.skill, { event, stat: p.stat, mods });
     if (!res) return null;
     const ok = res.total >= p.dv;
     if (ok) await this._put(actor, { ...p, check: "passed" });
@@ -453,14 +484,8 @@ export const ProjectOps = {
         break;
       }
       case "invent": {
-        // a new drug: its recipe
-        if (p.data.domain === "pharma") {
-          const data = recipeData(p, actor);
-          await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
-          verdict = `${L("NEONHOME.Drug.Invented", { name: esc(actor.name), recipe: esc(data.name), tier: L(`NEONHOME.Drug.Tier.${data.flags[MODULE_ID].recipe.tier}`) })}<br><em>${esc(p.data.text)}</em>`;
-          break;
-        }
-        // the design, as a blueprint the character keeps (and can sell or hand over)
+        // the design, as a blueprint the character keeps (and can sell or hand over); a drug invention
+        // begun under the old recipe rules ends as one too
         const data = blueprintData(p, actor);
         await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
         verdict = `${L("NEONHOME.Project.Done.invent", { name: esc(actor.name), category: L(`NEONHOME.Maint.Price.${p.data.category}`), blueprint: esc(data.name) })}<br><em>${esc(p.data.text)}</em>`;
