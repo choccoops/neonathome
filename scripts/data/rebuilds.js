@@ -51,6 +51,13 @@ export const REBUILDS = [
     match: "^Ricochet Compensator\\b",
     page: SOURCE,
     traits: { ricochetBonus: 1 }
+  },
+  {
+    id: "multiPurposeMuzzle",
+    label: "Multi-Purpose Muzzle Device",
+    match: "^Multi-Purpose Muzzle\\b",
+    page: SOURCE,
+    traits: { ricochetBonus: 1 }
   }
 ];
 

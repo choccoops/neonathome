@@ -327,3 +327,14 @@ test("the Downtime tab renders the new panels: training, sourcing, art, Night Ma
   }
   assert.deepEqual([...missingKeys].filter((k) => /NEONHOME\.(Train|Source|Art|Sculpt|Market|Rest|Plan|Workshop|Maker|Iconic|MaxHumanity|Downtime\.(Interesting|Action|Blurb))/.test(k)), []);
 });
+
+test("Chrome Compressor and pieces that count as two Borgware", async () => {
+  const c = (name, hl = 7, borgware = false, more = {}) => ({ name, hl, borgware, ...more });
+  const two = living.maxHumanity([c("Higurashi 20-13 Mantis Blades", 14, false, { countsAsBorgware: true, borgwareCount: 2 })], { emp: 6 });
+  assert.equal(two.max, 52, "two Borgware: -8");
+  const m = living.maxHumanity([c("Chrome Compressor", 0, true), c("Cybereye"), c("Linear Frame Sigma", 14, true), c("Chipware Socket", 0)], { emp: 6 });
+  assert.equal(m.max, 60 - 1 - 2, "the Compressor is free, a piece 1 less, a Borgware 2 less");
+  assert.equal(m.cpr, 60 - 4 - 2 - 4);
+  assert.equal(living.borgwareBy({ text: "It counts as two Borgware." }), "self");
+  assert.ok((await import("../scripts/data/rebuilds.js")).rebuildFor("Multi-Purpose Muzzle Device").traits.ricochetBonus);
+});

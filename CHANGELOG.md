@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+
+- **Chrome Compressor.** It costs no Maximum Humanity itself, and every other piece costs 1 less (a Borgware 2 less).
+- **Pieces that count as two Borgware** (the Mantis Blades) lower Maximum Humanity by 8.
+- **Multi-Purpose Muzzle Device** gives its +1 to ricochets, like a Ricochet Compensator.
+
 ## 1.18.2
 
 - **Deep Dive cards show every roll.** The other side's rolls (Black ICE, the Demon) were a bare total; each now
