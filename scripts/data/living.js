@@ -243,7 +243,13 @@ export function stockMarket(d6, d10, pick = null) {
 const FBC_FREE = /^(cyberarm|cyberleg|cybereye|cyberaudio suite|cyberskull|internal linear frame|neural link|neuroport)/i;
 
 /** An entry that says its piece counts as Borgware (Item Compendium: the Falcon and Baldur Operating Systems, Endo-Lace Bracing...). */
-export const BORGWARE_TEXT = /counts as Borgware/i;
+export const BORGWARE_TEXT = /counts as (?:two )?Borgware/i;
+
+/** A piece whose entry says it counts as two Borgware (the Mantis Blades). */
+export const BORGWARE_TWO_TEXT = /counts as two Borgware/i;
+
+/** The Chrome Compressor: costs nothing itself, and every other piece costs 1 less (a Borgware 2 less). */
+const COMPRESSOR = /^chrome compressor\b/i;
 
 /**
  * Does a piece of chrome count as Borgware for Maximum Humanity (Core Rules Ch09: −4 in place of
@@ -277,16 +283,19 @@ export function maxHumanity(chrome, { emp = 0, freshFood = false } = {}) {
   let max = 10 * int(emp);
   const lines = [{ label: "base", n: max }];
   let neuroport = false;
+  const compressed = list.some((c) => COMPRESSOR.test(c.name));
   for (const c of list) {
     const theirs = c.borgware ? 4 : c.hl > 0 ? 2 : 0;
     cpr -= theirs;
     let ours = theirs;
-    if (/linear frame.*(ω|omega)/i.test(c.name)) ours = 8;
-    else if (c.countsAsBorgware) ours = 4;
+    if (COMPRESSOR.test(c.name)) ours = 0;
+    else if (/linear frame.*(ω|omega)/i.test(c.name)) ours = 8;
+    else if (c.countsAsBorgware) ours = 4 * Math.max(1, int(c.borgwareCount) || 1);
     else if (!c.borgware && /^(neural link|neuroport)/i.test(c.name) && !neuroport) {
       neuroport = true;
       ours = 0;
     } else if (fbc && !c.borgware && FBC_FREE.test(c.name)) ours = 0;
+    if (compressed && ours) ours = Math.max(0, ours - (ours >= 4 ? 2 * Math.round(ours / 4) : 1));
     max -= ours;
     if (ours) lines.push({ label: c.countsAsBorgware && c.borgwareBy && !["flag", "self"].includes(c.borgwareBy) ? `${c.name} + ${c.borgwareBy}` : c.name, n: -ours });
   }

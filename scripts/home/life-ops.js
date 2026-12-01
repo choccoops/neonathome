@@ -10,7 +10,7 @@ import { PRICE_CATEGORIES, priceCategory } from "../data/maintenance.js";
 import {
   TEACHERS, crewTeacher, trainingWeek, applyProgress, levelCost, PHYSICAL, ACADEMIC, NCU, PUSH_DV,
   SOURCING_DV, SOURCERS, canReach, ART, artJob, BODYSCULPT, BODYSCULPT_MINUTES, BODYSCULPT_FAIL_MINUTES,
-  HEALTH_PLANS, MARKET_FIND, stockMarket, maxHumanity, borgwareBy
+  HEALTH_PLANS, MARKET_FIND, stockMarket, maxHumanity, borgwareBy, BORGWARE_TWO_TEXT
 } from "../data/living.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -360,6 +360,7 @@ export const LifeOps = {
         borgware: i.system?.type === "borgware",
         hl: Number.parseInt(i.system?.humanityLoss?.static, 10) || 0,
         countsAsBorgware: !!by,
+        borgwareCount: ["flag", "self"].includes(by) ? Number(i.flags?.[NEON_HUB_ID]?.borgwareCount) || (BORGWARE_TWO_TEXT.test(String(i.system?.description?.value ?? "")) ? 2 : 1) : 1,
         borgwareBy: by
       };
     });
