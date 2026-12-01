@@ -53,7 +53,7 @@ function row(item, ctx, { from = null } = {}) {
     kind,
     size: slotSize(item),
     ...i,
-    fits: kind && ctx.rig.cap ? fits(ctx.rig.cap, ctx.rig.slotted, { id: item.id, kind, size: slotSize(item) }) : false,
+    fits: kind && ctx.rig.capAll ? fits(ctx.rig.capAll, ctx.rig.slotted, { id: item.id, kind, size: slotSize(item) }) : false,
     selected: ctx.focus === item.id
   };
 }
@@ -118,12 +118,13 @@ export const Deck = {
         range: rig.range,
         iface: rig.interface,
         net: netActions(rig.interface) + (rig.hummingbird ? 1 : 0),
-        cap: rig.cap,
+        cap: rig.capAll,
         used,
         cells,
         over,
         extras: [
           rig.extras.suit && L("NEONHOME.Deck.Extra.suit"),
+          rig.chrome.added && L("NEONHOME.Deck.Extra.chrome", { n: rig.chrome.added }),
           rig.link === "suite" && rig.extras.exDisks && L("NEONHOME.Deck.Extra.exDisk", { n: rig.extras.exDisks }),
           rig.link === "arm" && L("NEONHOME.Deck.Extra.arm", { n: 1 + rig.extras.armUpgrades }),
           rig.link === "arm" && rig.extras.coatings && L("NEONHOME.Deck.Extra.coating", { n: 2 * rig.extras.coatings })

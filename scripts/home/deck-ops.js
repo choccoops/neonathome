@@ -1,4 +1,4 @@
-import { MODULE_ID } from "../constants.js";
+import { MODULE_ID, NEON_HUB_ID } from "../constants.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
 import { HomeStore } from "./store.js";
@@ -53,10 +53,16 @@ export const DeckOps = {
     // a Cybersuite's built-in quickhacks sit in the deck as Programs of their own, but take no slot
     const slotted = list.filter((i) => slotKind(i) && !isBuiltIn(i)).map((i) => ({ id: i.id, kind: slotKind(i), size: slotSize(i), item: i }));
     const cap = deck ? deckCapacity(deckBase(deck, MODULE_ID), link, extras) : null;
+    // Slots Neon Hub (1.36.0 and later) adds to the deck for chrome: a Memory Boost's holds a Booster, a Cogito Lattice's Hardware.
+    // It adds them on top of `cap` and notes how many on the deck; `capAll` is what the deck really has.
+    const added = deck ? Math.max(0, Number(deck.flags?.[NEON_HUB_ID]?.deckSlotsAdded) || 0) : 0;
+    const boosters = Math.min(added, installed.filter(named(/^memory boost/i)).length);
+    const chrome = { added, program: boosters, hardware: added - boosters };
+    const capAll = cap ? { ...cap, program: cap.program + chrome.program, hardware: cap.hardware + chrome.hardware, total: cap.total + added } : null;
     const hw = slotted.filter((s) => s.kind === "hardware").map((s) => s.item.name);
     return {
-      deck, decks, link, can, cybersuite, suiteItem: suiteItem ?? null, extras, cap, slotted,
-      layout: cap ? layout(cap, slotted) : null,
+      deck, decks, link, can, cybersuite, suiteItem: suiteItem ?? null, extras, cap, capAll, chrome, slotted,
+      layout: capAll ? layout(capAll, slotted) : null,
       range: rigRange(link, { rangeUpgrade: hw.some((n) => /range upgrade/i.test(n)), sigboosters: hw.filter((n) => /sigbooster/i.test(n)).length }),
       // a Cybersuite's quickhacks are built in: no slots, can't be removed (only while it holds the deck)
       builtIn: link === "suite" && cybersuite ? cybersuite.builtIn.map((n) => QUICKHACK_BY_NAME.get(n.toLowerCase()) ?? { name: n }) : [],
@@ -91,7 +97,7 @@ export const DeckOps = {
     if (!deck || !actor.isOwner) return;
     if (!deck.getFlag?.(MODULE_ID, "deck")?.slots) await deck.setFlag(MODULE_ID, "deck", { ...(deck.getFlag?.(MODULE_ID, "deck") ?? {}), slots: deckBase(deck, MODULE_ID) });
     const now = Number(deck.system?.installedItems?.slots) || 0;
-    const want = Math.max(rig.cap.total, rig.slotted.reduce((n, s) => n + s.size, 0));
+    const want = Math.max(rig.capAll.total, rig.slotted.reduce((n, s) => n + s.size, 0));
     if (now !== want) await deck.update({ "system.installedItems.slots": want });
   },
 
@@ -193,7 +199,7 @@ export const DeckOps = {
     const kind = slotKind(item);
     if (!kind) throw new RuleBlock(L("NEONHOME.Deck.NotDeckGear", { item: item.name }));
     if (CPR.isInstalled(item) && item.parent === actor) throw new RuleBlock(L("NEONHOME.Deck.Already", { item: item.name }));
-    if (!fits(rig.cap, rig.slotted, { id: item.id, kind, size: slotSize(item) })) {
+    if (!fits(rig.capAll, rig.slotted, { id: item.id, kind, size: slotSize(item) })) {
       throw new RuleBlock(L("NEONHOME.Deck.NoRoom", { item: item.name, kind: L(`NEONHOME.Deck.Kind.${kind}`) }));
     }
     if (from) {

@@ -86,6 +86,16 @@ test("the rig: the running deck, its Cybersuite and built-in quickhacks, range a
   assert.equal(rig.interface, 4);
 });
 
+test("the rig counts the slots Neon Hub adds for chrome, on top of its own", () => {
+  const a = runner([SUITE("Zetatech Poolshark", "suite"), DECK("Zetatech Parraline 6000", "deck", "equipped")]);
+  const deck = a.items.get("deck");
+  deck.flags = { ...(deck.flags ?? {}), "cpr-neon-hub": { deckSlotsAdded: 1 } };
+  const rig = DeckOps.rig(a);
+  assert.equal(rig.cap.total, 9, "its own count is what Neon Hub adds on top of");
+  assert.deepEqual([rig.capAll.hardware, rig.capAll.total], [7, 10], "no Memory Boost installed: the slot is Hardware (a Cogito Lattice)");
+  assert.equal(rig.layout.cells.length, 10);
+});
+
 test("slotting and unslotting: each kind in its own slots; full is full", async () => {
   asUser(false);
   const a = runner([

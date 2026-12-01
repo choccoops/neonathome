@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- **The Deck tab counts slots from chrome.** Neon Hub 1.36.0 gives the deck in a Cybersuite one more slot for each
+  installed Memory Boost (for a Booster) and one for a Cogito Lattice (Hardware). The Deck tab now shows those slots,
+  lets you fill them, and no longer sets the deck's slot count back without them.
+
 ## 1.19.1
 
 - **Armor upgrades aren't counted twice with Neon Hub 1.35.0.** Neon Hub now takes the armor penalty off per STAT
