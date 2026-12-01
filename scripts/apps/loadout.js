@@ -173,7 +173,7 @@ export const Loadout = {
         choices: carry.armors.map((a) => ({ id: a.id, name: a.name, selected: a.id === sel.id, worn: a.worn }))
       };
     }
-    const fx = armorEffects(carry.armors);
+    const fx = armorEffects(carry.armors, { relief: !HomeOps.hubArmorPenalty() });
     const effects = [
       ...fx.changes.map((c) => L("NEONHOME.Loadout.EffectChange", { label: c.label, value: c.value })),
       ...fx.notes.map((n) => L(`NEONHOME.Upgrade.Note.${n.effect}`, { value: n.value ?? "" }))
