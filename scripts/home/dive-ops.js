@@ -5,8 +5,9 @@ import { HQ } from "./hq.js";
 import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
-  DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors
+  DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV
 } from "../data/netarch.js";
+import { CacheOps } from "./cache-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -20,6 +21,8 @@ export const DIVE_EXPIRES = "diveExpires";
 export const PORTALS_FLAG = "portals";
 export const TRACKS_FLAG = "tracks";
 export const LOCKS_FLAG = "diveLocks";
+/** Actor flag: the addresses a runner knows (see normalizeAddresses): the private places they can dive from afar. */
+export const ADDRESSES_FLAG = "addresses";
 
 const now = () => Number(game.time?.worldTime) || 0;
 /** What a portal's passkey is made of (nothing that reads as something else). */
@@ -152,6 +155,81 @@ export const DiveOps = {
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
       if (this.dive(a)?.arch === item.uuid) await a.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.layout`]: arch });
     }
+  },
+
+  /**
+   * Write an architecture's layout to its item, whoever asked (the GM's client does this for a
+   * runner: a Data Cache emptied, a post on a Bulletin Board), and to the dives of everyone in it.
+   */
+  async _write(item, arch) {
+    await item.update({ [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
+    for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
+      if (this.dive(a)?.arch === item.uuid) await a.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.layout`]: arch });
+    }
+  },
+
+  /** GM: put what was taken from an architecture's Data Caches back (they fill again). */
+  async resetCaches(item) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const arch = this.arch(item);
+    if (!arch) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
+    await this._write(item, normalizeArch({ ...arch, opened: {} }));
+  },
+
+  /* ---------------------------------------- */
+  /*  Addresses                               */
+  /* ---------------------------------------- */
+
+  /** The addresses a runner knows: [{ arch (uuid), name, passkey, from, at }]. */
+  addresses(actor) {
+    return normalizeAddresses(actor?.getFlag?.(MODULE_ID, ADDRESSES_FLAG));
+  },
+
+  /** Does a runner need an address to dive this from afar: a private architecture, a Bulletin Board that isn't public. */
+  needsAddress(arch) {
+    return arch?.kind === "board" ? arch.board.access !== "public" : !!arch?.private;
+  },
+
+  /**
+   * Give a runner an address (and a passkey with it, if there is one): theirs to dive from afar.
+   * The GM, or whoever owns the character.
+   * @param {object} [opts] - { passkey, from: where they had it from, name }
+   */
+  async addAddress(actor, archUuid, { passkey = "", from = "", name = "" } = {}) {
+    if (!actor || !archUuid) throw new RuleBlock(L("NEONHOME.Error.NotFound"));
+    const list = this.addresses(actor);
+    const had = list.find((a) => a.arch === archUuid);
+    const title = name || had?.name || this.arch(fromUuidSync(archUuid))?.name || "";
+    const entry = { arch: String(archUuid), name: title, passkey: String(passkey || had?.passkey || ""), from: String(from || had?.from || ""), at: had?.at || now() };
+    await actor.setFlag(MODULE_ID, ADDRESSES_FLAG, normalizeAddresses([...list.filter((a) => a.arch !== archUuid), entry]));
+    return entry;
+  },
+
+  /** Take an address back off a runner. */
+  async removeAddress(actor, archUuid) {
+    const list = this.addresses(actor);
+    if (list.some((a) => a.arch === archUuid)) await actor.setFlag(MODULE_ID, ADDRESSES_FLAG, list.filter((a) => a.arch !== archUuid));
+  },
+
+  /**
+   * Looking for a Bulletin Board on the open NET with no address: Pathfinder against how well
+   * known it is (public 3, well known 6, obscure 9, hidden 12). Found: its address is theirs.
+   */
+  async find(actor, archUuid, { event = null } = {}) {
+    if (this.dive(actor)) throw new RuleBlock(L("NEONHOME.Dive.Already", { name: actor.name }));
+    const arch = this.arch(await fromUuid(archUuid));
+    if (arch?.kind !== "board") throw new RuleBlock(L("NEONHOME.Dive.Address.cantFind"));
+    if (!CPR.netrunning(actor).deck && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Deck.NoDeck", { name: actor.name }));
+    const me = await CPR.netCheck(actor, { ability: "pathfinder", event });
+    if (!me) return null;
+    const dv = FIND_DV[arch.board.access];
+    const ok = me.total > dv;
+    if (ok) await this.addAddress(actor, arch.uuid, { from: L("NEONHOME.Dive.Address.found") });
+    await ChatMessage.create({
+      content: `${me.html}${HomeOps._card("fa-solid fa-map-location-dot", this._check(this._ability("pathfinder"), me.total, `DV${dv}`, ok) + L(`NEONHOME.Dive.Address.find.${ok ? "ok" : "fail"}`, { name: esc(actor.name), arch: esc(arch.name) }))}`,
+      speaker: ChatMessage.getSpeaker({ actor }), rolls: me.roll ? [me.roll] : []
+    });
+    return { ok, total: me.total };
   },
 
   /* ---------------------------------------- */
@@ -361,9 +439,14 @@ export const DiveOps = {
     if (this.dive(actor)) throw new RuleBlock(L("NEONHOME.Dive.Already", { name: actor.name }));
     const item = await fromUuid(archUuid);
     const arch = this.arch(item);
-    if (!arch?.floors.length) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
+    const isBoard = arch?.kind === "board";
+    if (!arch || (!arch.floors.length && !isBoard)) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
     const { deck, rank } = CPR.netrunning(actor);
     const gm = game.user.isGM;
+    // a Bulletin Board is out on the NET: at its own range band, unless another is given
+    if (isBoard && (band === null || band === undefined || band === "")) band = arch.board.band;
+    const known = this.addresses(actor).find((a) => a.arch === arch.uuid) ?? null;
+    const typed = String(passkey ?? "").trim().toUpperCase();
     if (!deck && !gm) throw new RuleBlock(L("NEONHOME.Deck.NoDeck", { name: actor.name }));
     // no rig, no dive (the GM can throw them in anyway: Burnout from the first Turn)
     const chosen = this._pickRig(actor, rig ?? "chromeSurfer") ?? (rig === null ? this.rigs(actor).find((r) => r.source !== "gm") : null);
@@ -373,8 +456,14 @@ export const DiveOps = {
     const far = reach({ rank, range: chosen?.range ?? 0, band, link: gear.link && !chosen?.lined, pro: gear.pro });
     if (far.remote && chosen && RIGS[chosen.key].bath && far.over > 0 && !gm) throw new RuleBlock(L("NEONHOME.Dive.BathReach", { rig: chosen.name, n: far.reach }));
     // a portal: the passkey of one cut into this architecture
-    const portal = passkey ? this.portals(arch.uuid).find((x) => x.passkey === String(passkey).trim().toUpperCase()) : null;
-    if (passkey && (!portal || !floorOf(arch, portal.floor))) throw new RuleBlock(L("NEONHOME.Dive.NoPortal"));
+    // (typed, or the one that came with its address)
+    const cut = isBoard ? [] : this.portals(arch.uuid).filter((x) => floorOf(arch, x.floor));
+    const portal = (typed ? cut.find((x) => x.passkey === typed) : null) ?? (!typed && known?.passkey ? cut.find((x) => x.passkey === known.passkey) : null) ?? null;
+    if (typed && !isBoard && !portal) throw new RuleBlock(L("NEONHOME.Dive.NoPortal"));
+    // a Bulletin Board's door: its own passkey, when it has one
+    if (isBoard && arch.board.passkey && !gm && (typed || known?.passkey) !== arch.board.passkey) throw new RuleBlock(L("NEONHOME.Dive.Board.NeedKey", { board: arch.name }));
+    // from afar, a private place takes its address (a portal's passkey is one)
+    if (!gm && far.remote && this.needsAddress(arch) && !known && !portal) throw new RuleBlock(L("NEONHOME.Dive.Address.need", { arch: arch.name }));
     // the ice, and the time: the rig's setup and the first Round, from their downtime
     const ice = chosen?.ice && (!gm || CPR.wealth(actor) >= chosen.ice) ? chosen.ice : 0;
     if (ice && CPR.wealth(actor) < ice) throw new RuleBlock(L("NEONHOME.Dive.NoIce", { name: actor.name, eb: `${ice}eb` }));
@@ -550,7 +639,10 @@ export const DiveOps = {
     const ability = { breach: "backdoor", eyedee: "eyedee", control: "control", pathfinder: "pathfinder", slide: "slide", zap: "zap", cloak: "cloak", virus: "virus" }[action];
     switch (action) {
       case "breach": need(here?.kind === "password" && !st.breached, "password"); break;
-      case "eyedee": need(here?.kind === "file" && !st.eyed, "file"); break;
+      case "eyedee":
+        if (here?.kind === "cache") need(!st.eyed && !arch.opened?.[here.key], "cache");
+        else need(here?.kind === "file" && !st.eyed, "file");
+        break;
       case "control": need(here?.kind === "node" && !st.controlled, "node"); break;
       case "operate": need(here?.kind === "node" && st.controlled, "controlled"); break;
       case "slide": need(here?.kind === "ice" && (st.ice ?? []).some((i) => i.active && !i.derezzed) && !dive.turn.slid, "slide"); break;
@@ -576,7 +668,9 @@ export const DiveOps = {
     }
     let ok = false;
     let verdict = "";
-    let against = here?.dv !== null && here?.dv !== undefined ? `DV${here.dv}` : null;
+    // a Data Cache's DV: its own, or the architecture's difficulty
+    const cache = action === "eyedee" && here?.kind === "cache";
+    let against = cache ? `DV${cacheDv(arch, here)}` : here?.dv !== null && here?.dv !== undefined ? `DV${here.dv}` : null;
     const rolls = [];
     switch (action) {
       case "breach":
@@ -585,6 +679,13 @@ export const DiveOps = {
         verdict = L(`NEONHOME.Dive.Result.breach.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: here.dv });
         break;
       case "eyedee":
+        if (cache) {
+          // cracked, or still sealed (another NET Action tries again); either way it doesn't break stealth
+          ok = me.total > cacheDv(arch, here);
+          if (ok) st.eyed = true;
+          verdict = L(`NEONHOME.Dive.Result.cache.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: cacheDv(arch, here), cache: esc(here.label || L("NEONHOME.Dive.Kind.cache")) });
+          break;
+        }
         ok = me.total > (here.dv ?? 0);
         if (ok) st.eyed = true;
         verdict = L(`NEONHOME.Dive.Result.eyedee.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: here.dv, file: esc(here.label || L("NEONHOME.Dive.Kind.file")) });
@@ -604,6 +705,7 @@ export const DiveOps = {
             if (f.depth > me.total) continue;
             if (!dive.mapped.includes(f.key) && !dive.seen.includes(f.key)) found.push(f.key);
             if ((f.kind === "password" || f.kind === "node" || f.kind === "file") && (f.dv ?? 0) > me.total) continue;
+            if (f.kind === "cache" && cacheDv(arch, f) > me.total) continue;
             walk(f.key);
           }
         };
@@ -670,6 +772,15 @@ export const DiveOps = {
     await this._save(actor, dive);
     const check = this._check(this._ability(ability), me.total, against, against === null ? null : ok);
     await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-network-wired", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    // a cracked Data Cache gives up what it holds (if that can't be done now, it waits: Take what's inside)
+    if (cache && ok) {
+      const got = await CacheOps.open(actor).catch((err) => {
+        if (!(err instanceof RuleBlock)) console.warn(`${MODULE_ID} | the Data Cache is cracked, but what it holds couldn't be made`, err);
+        ui.notifications?.warn?.(err.message);
+        return null;
+      });
+      return { ok, total: me.total, shard: got?.name ?? null };
+    }
     return { ok, total: me.total };
   },
 

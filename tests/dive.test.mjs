@@ -1021,3 +1021,390 @@ test("a File floor's data shard, and the security a Control Node runs", async ()
   }
   assert.equal(missingKeys.size, 0, [...missingKeys].join(", "));
 });
+
+/* ------------------------------------------ */
+/*  Data Caches, Bulletin Boards, addresses   */
+/* ------------------------------------------ */
+
+const { CacheOps } = await import("../scripts/home/cache-ops.js");
+const { BoardOps, BOARD_HIT, BOARD_DAMAGE } = await import("../scripts/home/board-ops.js");
+BoardOps.init();
+CacheOps.init();
+const NCM = "night-city-messenger";
+/** A player's request reaches the GM's client: here the same one (the socket runs the GM's handler). */
+async function withGM(fn) {
+  game.users.activeGM.isSelf = true;
+  try {
+    return await fn();
+  } finally {
+    delete game.users.activeGM.isSelf;
+  }
+}
+const CACHE = {
+  name: "Dead drop", difficulty: "uncommon", demon: null, virus: "a2",
+  floors: [
+    { key: "a1", branch: "a", depth: 1, from: null, kind: "cache", dv: null, ice: [], label: "Runner's stash" },
+    { key: "a2", branch: "a", depth: 2, from: "a1", kind: "cache", dv: 5, ice: [] }
+  ]
+};
+
+test("old architectures and odd flags: no kind, no caches, no board, and never a crash", () => {
+  const old = arch.normalizeArch({ name: "Old", difficulty: "basic", floors: [{ key: "a1", branch: "a", depth: 1, kind: "file", dv: 6 }] });
+  assert.deepEqual([old.kind, old.private, old.board, old.opened], ["arch", false, null, {}]);
+  for (const junk of [null, 7, "x", { floors: "no", board: 3, opened: [1], kind: 9 }]) assert.equal(arch.normalizeArch(junk).kind, "arch");
+  const b = arch.normalizeArch({ kind: "board", board: { access: "nope", band: 99, passkey: " ab12 ", posts: [null, { text: "hi" }], regulars: "x", offers: [{ kind: "zzz", price: -4, taken: [null, { actor: "Actor.x" }] }] } });
+  assert.deepEqual([b.kind, b.floors.length, b.board.access, b.board.band, b.board.passkey], ["board", 0, "public", 5, "AB12"]);
+  assert.deepEqual([b.board.posts.length, b.board.posts[0].text, b.board.regulars.length, b.board.offers[0].kind, b.board.offers[0].price, b.board.offers[0].taken.length], [1, "hi", 0, "rumor", 0, 1]);
+  // a Data Cache's DV: the architecture's difficulty, unless the GM set one
+  const c = arch.normalizeArch(CACHE);
+  assert.deepEqual(c.floors.map((f) => [f.kind, arch.cacheDv(c, f)]), [["cache", 10], ["cache", 5]]);
+  assert.deepEqual(arch.DIFFICULTY_KEYS.map((k) => arch.cacheDv({ difficulty: k }, { dv: null })), [6, 8, 10, 12]);
+  assert.ok(arch.FLOOR_KINDS.includes("cache"));
+  // on Cyberpunk RED's own sheet a cache is a File, named
+  const rows = arch.cprFloors(c);
+  assert.deepEqual(rows.map((r) => [r.content, r.dv]), [["CPR.netArchitecture.floor.options.file", "10"], ["CPR.netArchitecture.floor.options.file", "5"]]);
+  assert.match(rows[0].description, /^Data Cache · Runner's stash/);
+  // an emptied cache whose floor is gone is forgotten
+  assert.deepEqual(arch.normalizeArch({ ...CACHE, opened: { a1: { by: "X", what: "Y" }, zz: { by: "?" } } }).opened, { a1: { by: "X", at: 0, what: "Y" } });
+  assert.deepEqual(arch.normalizeAddresses([null, { arch: "Item.a", passkey: "k9" }, { arch: "Item.a" }, {}]), [{ arch: "Item.a", name: "", passkey: "K9", from: "", at: 0 }]);
+  // dives stored before any of this still load
+  assert.equal(DiveOpsModule.normalizeDive({ arch: "Item.x", layout: { floors: [{ key: "a1", depth: 1, kind: "cache" }] } }).layout.floors[0].kind, "cache");
+  assert.equal(arch.PAYDATA.length, 6);
+  assert.deepEqual(arch.PAYDATA.map((p) => p.worth), [500, 100, 500, 100, 1000, null]);
+});
+
+test("a Data Cache: Eye-Dee against the architecture's DV, the Paydata roll in chat, a datashard, and the cache emptied for everyone", async () => {
+  const item = await newArch(CACHE);
+  const a = runner("Cracker");
+  const app = { uiState: { dive: { mode: "run" } }, actor: a };
+  asUser(false);
+  // quiet at the door (no Demon: unseen), to see that a cache doesn't break it
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair", quiet: true });
+  await DiveOps.move(a, "a1");
+  let ctx = await Dive.prepare(app, a);
+  assert.deepEqual([ctx.dive.here.kind, ctx.dive.here.dv, ctx.dive.here.cache.opened, ctx.dive.can.eyedee], ["cache", 10, false, true]);
+  let html = render("dive.hbs", ctx);
+  assert.ok(html.includes("k-cache") && html.includes("fa-box-archive") && html.includes("DV10") && !html.includes('data-action="diveCacheOpen"'));
+  await assert.rejects(CacheOps.open(a), /Eye-Dee first/);
+  // Interface 4 + 6 = 10 doesn't beat DV10: still sealed, and it can be tried again
+  chat.length = 0;
+  dice.next = [6];
+  assert.equal((await DiveOps.act(a, "eyedee")).ok, false);
+  assert.match(chat.at(-1).content, /Eye-?dee: rolled <b>10<\/b> against DV10/i);
+  assert.ok(!DiveOps.dive(a).floors.a1.eyed && !a.items.find((i) => /Datashard/.test(i.name)));
+  // 4 + 7 = 11 cracks it; the GM's client rolls Paydata (a 2: Manifest) and makes the shard
+  chat.length = 0;
+  dice.next = [7, 2];
+  const res = await withGM(() => DiveOps.act(a, "eyedee"));
+  assert.deepEqual([res.ok, res.shard], [true, "Datashard: Manifest"]);
+  const rolled = chat.find((m) => m.rolls?.[0]?.formula === "1d6");
+  assert.ok(rolled && /Paydata: Manifest/.test(rolled.flavor), "the d6 is in chat");
+  const shard = a.items.find((i) => i.name === "Datashard: Manifest");
+  assert.equal(shard.type, "gear");
+  assert.equal(shard.system.price.market, 100);
+  const text = shard.system.description.value;
+  assert.ok(/Manifest/.test(text) && /about 100eb/.test(text) && /Dead drop, floor 1A \(Runner&#x27;s stash\)/.test(text) && /\d{4}-\d\d-\d\d/.test(text), text);
+  assert.deepEqual([shard.flags[M].datashard.paydata, shard.flags[M].datashard.worth, shard.flags[M].datashard.floor], ["manifest", 100, "a1"]);
+  assert.match(chat.at(-1).content, /empties <b>Runner&#x27;s stash<\/b> \(Paydata: 2\): <b>Manifest<\/b>, worth about 100eb/);
+  // emptied: on the architecture and on the dive; still unseen
+  assert.equal(DiveOps.arch(item).opened.a1.by, "Cracker");
+  const d = DiveOps.dive(a);
+  assert.deepEqual([d.floors.a1.taken, d.stealth, d.layout.opened.a1.what], [true, "unseen", "Datashard: Manifest"]);
+  ctx = await Dive.prepare(app, a);
+  assert.deepEqual([ctx.dive.here.cache.opened, ctx.dive.here.done, ctx.dive.can.eyedee, ctx.dive.here.icon], [true, true, false, "fa-solid fa-box-open"]);
+  html = render("dive.hbs", ctx);
+  assert.ok(html.includes("is-open") && html.includes("Emptied"));
+  await assert.rejects(DiveOps.act(a, "eyedee"), /no sealed Data Cache/);
+  await assert.rejects(CacheOps.open(a), /already been emptied/);
+  // the GM's own DV on the second cache: 4 + 2 = 6 beats DV5; a 6 on the table has no price
+  await DiveOps.newTurn(a);
+  await DiveOps.move(a, "a2");
+  dice.next = [2, 6];
+  await withGM(() => DiveOps.act(a, "eyedee"));
+  const red = a.items.find((i) => i.name === "Datashard: [REDACTED]");
+  assert.ok(red && /Worth: unknown/.test(red.system.description.value) && red.system.price.market === 0);
+  await DiveOps.jackOut(a);
+  // the next runner finds both open, until the GM fills them again
+  const b = runner("Latecomer");
+  await DiveOps.jackIn(b, item.uuid, { rig: "chair" });
+  await DiveOps.move(b, "a1");
+  await assert.rejects(DiveOps.act(b, "eyedee"), /no sealed Data Cache/);
+  await assert.rejects(DiveOps.resetCaches(item), /GM/);
+  asUser(true);
+  const actx = await Dive.prepare({ uiState: { dive: { mode: "architect", arch: item.uuid } }, actor: b }, b);
+  assert.deepEqual(actx.dive.opened.map((o) => [o.floor, o.by]), [["1A", "Cracker"], ["2A", "Cracker"]]);
+  assert.deepEqual([actx.dive.rows[0].isCache, actx.dive.rows[0].dvHint, actx.dive.rows[1].dv], [true, 10, 5]);
+  html = render("dive.hbs", actx);
+  assert.ok(html.includes('data-action="diveCacheReset"') && html.includes('data-action="diveNewCache"') && html.includes('placeholder="10"'));
+  await DiveOps.resetCaches(item);
+  assert.deepEqual(DiveOps.arch(item).opened, {});
+  assert.deepEqual(DiveOps.dive(b).layout.opened, {}, "and for whoever's in it");
+  asUser(false);
+  dice.next = [9, 1];
+  assert.equal((await withGM(() => DiveOps.act(b, "eyedee"))).shard, "Datashard: Exclusive blueprints");
+  await DiveOps.jackOut(b);
+  asUser(true);
+  assert.equal(missingKeys.size, 0, [...missingKeys].join(", "));
+});
+
+test("a Data Cache with the GM's own datashard, a table of the GM's, and Night City Messenger's shards", async () => {
+  asUser(true);
+  const placed = await Item.create({ name: "Militech ledger", type: "gear", flags: { [NCM]: { isDataShard: true } } });
+  const item = await newArch({ ...CACHE, floors: [{ ...CACHE.floors[0], shard: placed.uuid }, CACHE.floors[1]] });
+  const a = runner("Shardy");
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  await DiveOps.move(a, "a1");
+  // the GM sees what's in it; the runner gets that, and no table is rolled
+  const actx = await Dive.prepare({ uiState: { dive: { mode: "architect", arch: item.uuid } }, actor: a }, a);
+  assert.ok(render("dive.hbs", actx).includes("Militech ledger"));
+  chat.length = 0;
+  dice.next = [9];
+  assert.equal((await DiveOps.act(a, "eyedee")).shard, "Militech ledger");
+  assert.ok(a.items.find((i) => i.name === "Militech ledger").flags[NCM].isDataShard);
+  assert.ok(!chat.some((m) => m.rolls?.[0]?.formula === "1d6"));
+  assert.equal(DiveOps.arch(item).opened.a1.what, "Militech ledger");
+  // a table of the GM's own, named in the setting: drawn from in chat, its wording read
+  await DiveOps.newTurn(a);
+  await DiveOps.move(a, "a2");
+  const drawn = [];
+  registryTable("RollTable.mine", {
+    name: "My paydata", results: [],
+    draw: async (o) => (drawn.push(o), { roll: { total: 3 }, results: [{ text: "<b>Gang payroll</b>. Who the Maelstrom pays, and when. Worth about 1,250eb.", flags: {} }] })
+  });
+  await game.settings.set(M, "paydataTable", "RollTable.mine");
+  // and Night City Messenger running: the item is converted and the text written as its entry
+  const calls = [];
+  game.modules.set(NCM, { active: true, api: { v2: { shards: { addEntry: async (ref, e) => (calls.push(["addEntry", ref, e]), { ok: true, data: { messageId: "m1" } }) } } } });
+  game.nightcity = { messenger: { convertToDataShard: async (it, config) => (calls.push(["convert", it.name, config]), await it.update({ [`flags.${NCM}.isDataShard`]: true }), { success: true, journalId: "j1" }) } };
+  try {
+    dice.next = [9];
+    assert.equal((await DiveOps.act(a, "eyedee")).shard, "Datashard: Gang payroll");
+    assert.equal(drawn[0].displayChat, true, "the table's own card shows the roll");
+    const shard = a.items.find((i) => i.name === "Datashard: Gang payroll");
+    assert.equal(shard.system.price.market, 1250);
+    assert.ok(/Who the Maelstrom pays, and when\./.test(shard.system.description.value) && !/Worth about 1,250eb\.<\/p><p>Worth/.test(shard.system.description.value));
+    assert.equal(shard.flags[NCM].isDataShard, true);
+    assert.deepEqual(calls.map((c) => c[0]), ["convert", "addEntry"]);
+    assert.equal(calls[0][2].metadata.location, "Dead drop, floor 2A (Data Cache)");
+    assert.deepEqual([calls[1][1], calls[1][2].subject, calls[1][2].from], [shard.uuid, "Gang payroll", "Dead drop"]);
+    assert.match(calls[1][2].body, /about 1,250eb/);
+    // an older Messenger with no api v2: its own addShardMessage; one that refuses: the plain item stands
+    game.modules.set(NCM, { active: true, api: {} });
+    game.nightcity.messenger.addShardMessage = async (it, e) => (calls.push(["old", it.name, e.subject]), { success: true });
+    await CacheOps.makeShard(a, { name: "Loose file", what: "x", worth: 20, source: "nowhere" });
+    assert.deepEqual(calls.at(-1), ["old", "Datashard: Loose file", "Loose file"]);
+    game.nightcity.messenger.convertToDataShard = async () => {
+      throw new Error("no");
+    };
+    const plain = await CacheOps.makeShard(a, { name: "Stubborn", worth: null });
+    assert.ok(plain && !plain.flags[NCM]?.isDataShard && /Stubborn/.test(plain.system.description.value));
+  } finally {
+    game.modules.delete(NCM);
+    delete game.nightcity;
+    await game.settings.set(M, "paydataTable", "");
+    await DiveOps.jackOut(a);
+  }
+  // the module's own rows, reworded by the GM in a world copy: theirs where they wrote, the module's where they didn't
+  assert.deepEqual(CacheOps._read({ text: "", flags: { [M]: { paydata: "greyOps" } } }), { key: "greyOps", name: "Grey ops", what: "The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding.", worth: 1000 });
+  assert.deepEqual(CacheOps._read({ name: "Dirt", description: "<p>On a councilman. 2000eb to the right buyer.</p>", flags: { [M]: { paydata: "greyOps" } } }), { key: "greyOps", name: "Dirt", what: "On a councilman. 2000eb to the right buyer.", worth: 2000 });
+  assert.equal(CacheOps._read({ text: "Nothing but static" }).worth, null);
+});
+
+/** A RollTable (or any document) fromUuid can find. */
+function registryTable(uuid, doc) {
+  const real = globalThis.fromUuid;
+  globalThis.fromUuid = async (u) => (u === uuid ? doc : real(u));
+}
+
+test("the Paydata compendium: a real RollTable of six rows, written from the module's data", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const dir = new URL("../packs/_source/dive-tables/", import.meta.url);
+  const files = readdirSync(dir);
+  assert.equal(files.length, 1);
+  const t = JSON.parse(readFileSync(new URL(files[0], dir), "utf8"));
+  assert.deepEqual([t.formula, t.results.length, t.flags[M].paydata, t._key], ["1d6", 6, true, `!tables!${t._id}`]);
+  assert.deepEqual(t.results.map((r) => r.range), [1, 2, 3, 4, 5, 6].map((n) => [n, n]));
+  assert.deepEqual(t.results.map((r) => r.flags[M].paydata), arch.PAYDATA.map((p) => p.key));
+  assert.deepEqual(t.results.map((r) => CacheOps._read(r).worth), [500, 100, 500, 100, 1000, null]);
+  assert.deepEqual(t.results.map((r) => CacheOps._read(r).name), ["Exclusive blueprints", "Manifest", "Bank records", "Database", "Grey ops", "[REDACTED]"]);
+  const mod = JSON.parse(readFileSync(new URL("../module.json", import.meta.url), "utf8"));
+  assert.ok(mod.packs.some((p) => p.name === "dive-tables" && p.type === "RollTable"));
+});
+
+test("addresses: a private architecture from afar, the GM giving one, and looking for a board", async () => {
+  asUser(true);
+  const item = await newArch({ ...LAYOUT, name: "Black site", private: true });
+  const a = runner("Seeker");
+  asUser(false);
+  // on site needs no address; from afar it does
+  await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "chair", band: 1 }), /keeps a private address/);
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  await DiveOps.jackOut(a);
+  await DiveOps.addAddress(a, item.uuid, { from: "a friend" });
+  assert.deepEqual(DiveOps.addresses(a).map((x) => [x.arch, x.name, x.from]), [[item.uuid, "Black site", "a friend"]]);
+  const ctx = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);
+  assert.ok(ctx.dive.archs.find((x) => x.uuid === item.uuid).tag.includes("address known"));
+  assert.ok(render("dive.hbs", ctx).includes("Addresses you know"));
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair", band: 1 });
+  await DiveOps.jackOut(a);
+  await DiveOps.removeAddress(a, item.uuid);
+  assert.deepEqual(DiveOps.addresses(a), []);
+  // an address whose architecture this client can't see is still somewhere to go
+  await a.setFlag(M, "addresses", [{ arch: "Item.gone", name: "Somewhere" }]);
+  const ctx2 = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);
+  assert.ok(ctx2.dive.archs.some((x) => x.uuid === "Item.gone" && x.name === "Somewhere"));
+  await assert.rejects(DiveOps.find(a, item.uuid), /Only a Bulletin Board/);
+  asUser(true);
+});
+
+test("a Bulletin Board: its own screen, the message board, who's here, what's on offer, and a fight", async () => {
+  asUser(true);
+  const vault = await newArch({ ...LAYOUT, name: "Biotechnica cold store", private: true });
+  const file = await Item.create({ name: "Fixer's list", type: "gear" });
+  const item = await DiveOps.create({ name: "The Afterlife BBS" }, BoardOps.blank("The Afterlife BBS"));
+  assert.deepEqual([DiveOps.arch(item).kind, item.system.floors.length], ["board", 0]);
+  await DiveOps.save(item, { ...DiveOps.arch(item), board: {
+    theme: "A bar that never closes", access: "obscure", band: 1, passkey: "mox1",
+    regulars: [{ id: "r1", name: "Rache's ghost", line: "Sells nothing, knows everything", iface: 6 }],
+    offers: [
+      { id: "o1", kind: "address", label: "Cold store", arch: vault.uuid },
+      { id: "o2", kind: "rumor", label: "Word on Arasaka", text: "They're hiring runners again", price: 50 },
+      { id: "o3", kind: "file", label: "Client list", shard: file.uuid, price: 5000 },
+      { id: "o4", kind: "passkey", label: "Back door", arch: vault.uuid, passkey: "zz99zz" }
+    ]
+  } });
+  // the Architect: the board, to edit and to moderate
+  const gmApp = { uiState: { dive: { mode: "architect", arch: item.uuid } } };
+  const a = runner("Nix");
+  a.system.information = { alias: "N1X" };
+  const b = runner("Vale");
+  let ctx = await Dive.prepare(gmApp, a);
+  assert.deepEqual([ctx.dive.isBoard, ctx.dive.map, ctx.dive.boardEdit.accesses.find((x) => x.selected).label, ctx.dive.boardEdit.offers.length], [true, null, "Obscure (DV9)", 5]);
+  let html = render("dive.hbs", ctx);
+  for (const s of ["The Afterlife BBS", "A bar that never closes", 'data-action="diveBoardSave"', 'data-regular-row="r1"', 'data-offer-row="o3"', 'data-action="diveNewBoard"', 'name="boardPostBy"']) assert.ok(html.includes(s), s);
+  await BoardOps.gmPost(item, "House rules: none.");
+  // a runner: no address, no way in from afar; Pathfinder finds it (4 + 6 beats DV9); then the door wants its key
+  asUser(false);
+  await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "chair" }), /wants its passkey/);
+  await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "chair", passkey: "MOX1" }), /keeps a private address/);
+  dice.next = [5];
+  assert.equal((await DiveOps.find(a, item.uuid)).ok, false);
+  dice.next = [6];
+  chat.length = 0;
+  assert.equal((await DiveOps.find(a, item.uuid)).ok, true);
+  assert.match(chat.at(-1).content, /Pathfinder: rolled <b>10<\/b> against DV9/);
+  const dive = await DiveOps.jackIn(a, item.uuid, { rig: "chair", passkey: "mox1" });
+  // still a dive: the board's band, the rig's safe time, a NET Action to get in
+  assert.deepEqual([dive.band, dive.rig.rounds, dive.turn.used, dive.at], [1, 36, 1, null]);
+  asUser(true);
+  await DiveOps.addAddress(b, item.uuid, { passkey: "MOX1" });
+  asUser(false);
+  await DiveOps.jackIn(b, item.uuid, { rig: "chair" });
+  // the screen
+  const app = { uiState: { dive: { mode: "run" } }, actor: a };
+  ctx = await Dive.prepare(app, a);
+  assert.equal(ctx.dive.onBoard, true);
+  assert.deepEqual(ctx.dive.board.here.map((x) => x.name).sort(), ["N1X", "Vale"]);
+  assert.deepEqual(ctx.dive.board.regulars.map((x) => x.name), ["Rache's ghost"]);
+  assert.deepEqual(ctx.dive.board.offers.map((o) => [o.kind, o.price, o.canTake, o.text]), [["address", "free", true, ""], ["rumor", "50eb", true, ""], ["file", "5000eb", true, ""], ["passkey", "free", true, ""]]);
+  assert.deepEqual(ctx.dive.boardTargets.map((t) => t.label), ["Vale", "Rache's ghost"]);
+  html = render("dive.hbs", ctx);
+  for (const s of ["nah-board", "House rules: none.", "Sysop", 'data-action="diveBoardPost"', 'data-action="diveBoardTake"', 'data-action="diveBoardZap"', 'name="boardTarget"', "Sells nothing, knows everything", 'data-action="diveOut"']) assert.ok(html.includes(s), s);
+  assert.ok(!html.includes("nah-dive-map") && !html.includes('data-action="diveBoardMod"') && !html.includes("They&#x27;re hiring"), "no floors, no moderation, no rumor untaken");
+  // posting: the handle signs it, it's kept on the board, and everyone on it has it
+  await assert.rejects(BoardOps.post(a, "  "), /Write something/);
+  await withGM(() => BoardOps.post(a, "Anyone seen Lattice?"));
+  const posts = DiveOps.arch(item).board.posts;
+  assert.deepEqual(posts.map((p) => [p.by, p.text, p.gm]), [["Sysop", "House rules: none.", true], ["N1X", "Anyone seen Lattice?", false]]);
+  assert.equal(DiveOps.dive(b).layout.board.posts.length, 2);
+  // the GM pins one, hides the other; the runner sees the pinned one, first
+  await assert.rejects(BoardOps.moderate(item, posts[0].id, "pin"), /GM/);
+  asUser(true);
+  await BoardOps.moderate(item, posts[0].id, "pin");
+  await BoardOps.moderate(item, posts[1].id, "hide");
+  ctx = await Dive.prepare(gmApp, a);
+  assert.deepEqual(ctx.dive.board.posts.map((p) => [p.by, p.pinned, p.hidden]), [["Sysop", true, false], ["N1X", false, true]]);
+  assert.ok(render("dive.hbs", ctx).includes('data-action="diveBoardMod"'));
+  asUser(false);
+  ctx = await Dive.prepare(app, a);
+  assert.deepEqual(ctx.dive.board.posts.map((p) => p.by), ["Sysop"]);
+  asUser(true);
+  await BoardOps.moderate(item, posts[1].id, "delete");
+  assert.equal(DiveOps.arch(item).board.posts.length, 1);
+  asUser(false);
+  // taking: an address (a remote dive can now target it), a rumor paid for, a file they can't afford, a passkey kept with the address
+  chat.length = 0;
+  await withGM(() => BoardOps.take(a, "o1"));
+  assert.deepEqual(DiveOps.addresses(a).map((x) => [x.name, x.from]), [["The Afterlife BBS", "found on the open NET"], ["Biotechnica cold store", "the The Afterlife BBS board"]]);
+  assert.ok(chat.at(-1).whisper && /address of <b>Biotechnica cold store<\/b>/.test(chat.at(-1).content));
+  await assert.rejects(withGM(() => BoardOps.take(a, "o1")), /already have/);
+  await withGM(() => BoardOps.take(a, "o2"));
+  assert.equal(a.system.wealth.value, 450);
+  assert.match(chat.at(-1).content, /They&#x27;re hiring runners again/);
+  assert.match(chat.at(-2).content, /pays 50eb for <b>Word on Arasaka<\/b>/);
+  await assert.rejects(withGM(() => BoardOps.take(a, "o3")), /doesn't have 5000eb/);
+  a.system.wealth.value = 6000;
+  await withGM(() => BoardOps.take(a, "o3"));
+  assert.ok(a.items.find((i) => i.name === "Fixer's list") && a.system.wealth.value === 1000);
+  await withGM(() => BoardOps.take(a, "o4"));
+  assert.equal(DiveOps.addresses(a).find((x) => x.arch === vault.uuid).passkey, "ZZ99ZZ");
+  assert.deepEqual(DiveOps.arch(item).board.offers.map((o) => o.taken.map((t) => t.name)), [["Nix"], ["Nix"], ["Nix"], ["Nix"]]);
+  ctx = await Dive.prepare(app, a);
+  assert.deepEqual(ctx.dive.board.offers.map((o) => [o.had, o.canTake]), [[true, false], [true, false], [true, false], [true, false]]);
+  assert.equal(ctx.dive.board.offers[1].text, "They're hiring runners again");
+  // nothing stops a fight: Zap 4 + 8 = 12 against Vale's Interface 4 + 3 = 7; the damage from the card, applied by the GM
+  chat.length = 0;
+  dice.next = [8, 7];
+  const used = DiveOps.dive(a).turn.used;
+  assert.deepEqual(await BoardOps.attack(a, `actor:${b.id}`), { ok: true, total: 12, against: 7 });
+  assert.equal(DiveOps.dive(a).turn.used, used + 1);
+  const hitCard = chat.at(-1);
+  assert.match(hitCard.content, /Zap: rolled <b>12<\/b> against Vale&#x27;s 7.*data-nah-board="damage"/s);
+  assert.equal(hitCard.rolls[0].formula, "1d10 + 4");
+  assert.equal(hitCard.getFlag(M, BOARD_HIT).target, b.uuid);
+  dice.next = [5];
+  assert.deepEqual(await BoardOps.damage(hitCard), { n: 5 });
+  assert.equal(await BoardOps.damage(hitCard), null, "once");
+  const dmgCard = chat.at(-1);
+  assert.ok(dmgCard.rolls.length === 1 && /data-nah-board="apply"/.test(dmgCard.content));
+  assert.equal(b.system.derivedStats.hp.value, 40, "not until the GM applies it");
+  await assert.rejects(BoardOps.apply(dmgCard), /GM/);
+  asUser(true);
+  assert.deepEqual(await BoardOps.apply(dmgCard), { n: 5, hp: 35 });
+  assert.equal(dmgCard.getFlag(M, BOARD_DAMAGE).done, true);
+  asUser(false);
+  // a Rezzed Attacker at a regular: Interface 4 + ATK 3 + 2 = 9 against 6 + 9: a miss, and it switches off
+  await DiveOps.rez(a, "sword", true);
+  dice.next = [2, 15];
+  assert.equal((await BoardOps.attack(a, "npc:r1", { program: "sword" })).ok, false);
+  assert.ok(!chat.at(-1).content.includes("data-nah-board") && a.items.get("sword").system.isRezzed === false);
+  await assert.rejects(BoardOps.attack(a, "npc:nobody"), /still Rezzed/);
+  // Dive Time goes on as in any dive, and Jack Out is the same
+  const round = DiveOps.dive(a).round;
+  await DiveOps.newTurn(a);
+  assert.equal(DiveOps.dive(a).round, round + 1);
+  await DiveOps.jackOut(a);
+  await DiveOps.jackOut(b);
+  assert.equal(DiveOps.dive(a), null);
+  assert.deepEqual(BoardOps.present(item.uuid), []);
+  await assert.rejects(BoardOps.post(a, "hello?"), /jacked into the Bulletin Board/);
+  // the passkey that came with the vault's address is no portal there: it's ignored, and the address still gets them in
+  await DiveOps.jackIn(a, vault.uuid, { rig: "chair", band: 1 });
+  await DiveOps.jackOut(a);
+  asUser(true);
+  assert.equal(missingKeys.size, 0, [...missingKeys].join(", "));
+});
+
+test("a Turbo Magnum Mobility Chair: a dive from it needn't be stationary", async () => {
+  asUser(true);
+  const item = await newArch();
+  const a = runner("Roller");
+  assert.equal(arch.RIGS.turboMagnum.mobile, true);
+  await DiveOps.jackIn(a, item.uuid, { rig: "any:turboMagnum" });
+  const ctx = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);
+  assert.match(ctx.dive.rigStats, /Mobile: the dive needn't be stationary/);
+  assert.match(ctx.dive.rigSpecial, /Mercurius Cyberchair/);
+  await DiveOps.jackOut(a);
+  const out = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);
+  assert.ok(out.dive.rigs.find((r) => r.key === "any:turboMagnum").label.endsWith("· mobile"));
+});

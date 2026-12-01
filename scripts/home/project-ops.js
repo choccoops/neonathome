@@ -236,8 +236,8 @@ export const ProjectOps = {
     // a Medtech cooking, a Netrunner building: their own skill, and no Expertise (a Headquarters' room adds one at the roll)
     if (RANK_MAKER[domain]) return { skill: RANK_MAKER[domain].skill, stat: RANK_MAKER[domain].stat, ability: "" };
     if (domain === "tech" || !MEDTECH_MAKER[domain]) return { skill: fallback, stat, ability: KIND[kind].ability };
-    const m = MEDTECH_MAKER[domain];
-    return { skill: m.skill, ability: m.rank ? m.ability : "" };
+    // a Medtech's Specialty: its skill and nothing else (a Ripperdoc's is TECH + Cybertech + 1d10)
+    return { skill: MEDTECH_MAKER[domain].skill, ability: "" };
   },
 
   /**
@@ -437,8 +437,8 @@ export const ProjectOps = {
     if (complementary || p.data.help) mods.push({ value: 1, source: L("NEONHOME.Maker.Complementary") });
     // a Headquarters' upgraded Medbay or Server Room: the Role's own Expertise for work done there
     const room = roomExpertise(actor, p.data.domain);
-    // (a Ripperdoc's Surgery Skill there stands in for the Specialty's points)
-    const rank = p.ability && room?.replaces !== p.ability ? CPR.abilityRank(actor, p.ability) : 0;
+    // a Medtech's Specialty adds no points of its own (a project begun before that ruling still names them)
+    const rank = p.ability && !MEDTECH_MAKER[p.data.domain] ? CPR.abilityRank(actor, p.ability) : 0;
     if (rank) mods.push({ value: rank, source: p.ability });
     // a repair isn't Maker work: a Tech adds Field Expertise (p.147)
     if (p.kind === "repair") {

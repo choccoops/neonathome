@@ -38,7 +38,7 @@ const page = (title, body, { width = 1220, height = 840, cls = "" } = {}) => `<!
   .window-content > * { flex: 1; min-height: 0; }
   nav.preview { margin-bottom: 12px; font: 13px Signika, sans-serif; } nav.preview a { color: #05d9e8; margin-right: 12px; }
 </style></head><body>
-<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a></nav>
+<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a></nav>
 <div class="application neon-home ${cls}"><header class="window-header"><i class="window-icon fa-solid fa-house-chimney-window"></i><h1>${title}</h1><i class="fa-solid fa-xmark"></i></header>
 <section class="window-content">${art(body)}</section></div>
 <script>
@@ -176,7 +176,8 @@ game.modules.delete("cpr-neon-hub");
       { key: "a6", branch: "a", depth: 6, from: "a5", kind: "password", dv: 8, ice: [] },
       { key: "a7", branch: "a", depth: 7, from: "a6", kind: "file", dv: 8, ice: [], label: "Project Ambrosia" },
       { key: "b4", branch: "b", depth: 4, from: "a3", kind: "file", dv: 8, ice: [], label: "Shipping manifests" },
-      { key: "b5", branch: "b", depth: 5, from: "b4", kind: "node", dv: 8, ice: [], label: "Loading-bay doors" }
+      { key: "b5", branch: "b", depth: 5, from: "b4", kind: "node", dv: 8, ice: [], label: "Loading-bay doors" },
+      { key: "c4", branch: "c", depth: 4, from: "a3", kind: "cache", dv: null, ice: [], label: "Dead runner's stash" }
     ],
     virus: "a7"
   };
@@ -214,6 +215,31 @@ game.modules.delete("cpr-neon-hub");
   game.user = game.users[0];
   dive.uiState.dive = { mode: "architect", arch: item.uuid };
   await writeFile(path.join(out, "dive-architect.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
+  await DiveOps.jackOut(actor);
+  // a Bulletin Board: the GM's Architect over it, and Vex jacked into it
+  const { BoardOps } = await import("../scripts/home/board-ops.js");
+  const board = await DiveOps.create({ name: "The Afterlife BBS" }, BoardOps.blank("The Afterlife BBS"));
+  await DiveOps.save(board, { ...DiveOps.arch(board), board: {
+    theme: "A bar that never closes, rendered in red neon and cigarette smoke", access: "wellKnown", band: 1,
+    regulars: [{ name: "Rache's ghost", line: "Sells nothing, knows everything", iface: 7 }, { name: "Spider", line: "Buys addresses, no questions", iface: 5 }],
+    offers: [
+      { kind: "address", label: "Biotechnica Sub-net 7", arch: item.uuid, price: 200 },
+      { kind: "rumor", label: "Word on Arasaka", text: "They're hiring runners again, through a Fixer in Japantown.", price: 50 },
+      { kind: "file", label: "Client list", text: "Forty names and what they owe.", price: 500 },
+      { kind: "passkey", label: "Back door, floor 7", arch: item.uuid, passkey: "K7QX2M" }
+    ]
+  } });
+  await BoardOps.gmPost(board, "House rules: there are none. Tip your sysop.");
+  await DiveOps.jackIn(actor, board.uuid, { rig: "chair" });
+  await BoardOps.post(actor, "Anyone seen Lattice? She owes me a deck.");
+  await BoardOps.moderate(board, DiveOps.arch(board).board.posts[0].id, "pin");
+  await BoardOps.take(actor, DiveOps.arch(board).board.offers[1].id);
+  dive.uiState.dive = { mode: "architect", arch: board.uuid };
+  await writeFile(path.join(out, "dive-board-architect.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }));
+  game.user = game.users[1];
+  dive.uiState.dive = { mode: "run" };
+  await writeFile(path.join(out, "dive-board.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }));
+  game.user = game.users[0];
   await DiveOps.jackOut(actor);
 }
 // Cooking Your Own: Vex as a Medtech too (Medicine 5), a dose of Stardust dropped into Fabricate

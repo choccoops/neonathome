@@ -53,14 +53,15 @@ export const ICE_EB = 50;
  * runs, minutes to set up, and its special, as what the dive does with it:
  *  bath (on site or within its Range only), track (+n to Track; a Track kept past the week),
  *  speedheal, admin, ghost and tracked (−n to anyone Tracking them), soulEater, paladin, wayfinder,
- *  ronin, deckSwitch, iface (+n to Interface Checks), noBurnout.
+ *  ronin, deckSwitch, iface (+n to Interface Checks), noBurnout, mobile (also a Mercurius Cyberchair:
+ *  a dive from it doesn't have to be stationary; nothing else of that is automated).
  * The keys are Neon Hub's ids for them (its items' diveRig.special).
  */
 export const RIGS = {
   iceBath: { name: "Ice Bath", range: 0, minutes: 60, slots: 0, decks: 1, setup: 10, bath: true },
   ntechBasic: { name: "Ntech Basic Netrunner Chair", range: 1, minutes: 180, slots: 0, decks: 1 },
   chromeSurfer: { name: "Chrome Surfer One Seater", range: 2, minutes: 360, slots: 1, decks: 2 },
-  turboMagnum: { name: "Turbo Magnum Mobility Chair", range: 2, minutes: 240, slots: 1, decks: 1 },
+  turboMagnum: { name: "Turbo Magnum Mobility Chair", range: 2, minutes: 240, slots: 1, decks: 1, mobile: true },
   bountyHunter: { name: "Bounty Hunter Lounger", range: 3, minutes: 360, slots: 0, decks: 1, track: 1 },
   safetySeat: { name: "Safety Seat RED", range: 2, minutes: 480, slots: 1, decks: 1, speedheal: true },
   sysAdmin: { name: "System Admin's Secret", range: 0, minutes: 720, slots: 3, decks: 2, admin: true },
@@ -146,6 +147,26 @@ export function reach({ rank = 0, range = 0, band = null, link = false, pro = fa
 /** Finding a place on the open NET with no address: the Pathfinder DV. */
 export const FIND_DV = { public: 3, wellKnown: 6, obscure: 9, hidden: 12 };
 
+/** How hard a place is to find: the keys of FIND_DV. */
+export const FIND_KEYS = Object.keys(FIND_DV);
+
+/**
+ * Paydata (1d6): what an unlabelled Data Cache turns out to hold, and roughly what it's worth in
+ * eb (null: nobody can say). The names and what each is are the module's own words (lang/en.json,
+ * NEONHOME.Dive.Paydata); the compendium's RollTable is written from this (tools/gen-dive-tables.mjs).
+ */
+export const PAYDATA = [
+  { key: "blueprints", worth: 500 },
+  { key: "manifest", worth: 100 },
+  { key: "bank", worth: 500 },
+  { key: "database", worth: 100 },
+  { key: "greyOps", worth: 1000 },
+  { key: "redacted", worth: null }
+];
+
+/** The Paydata row for a d6. */
+export const paydataFor = (n) => PAYDATA[int(n, 1, PAYDATA.length) - 1];
+
 /** A Data Fortress: two to six architectures chained, no more than 60 floors top to bottom. */
 export const FORTRESS = { max: 6, floors: 60 };
 
@@ -173,8 +194,62 @@ export const DIFFICULTIES = {
 };
 export const DIFFICULTY_KEYS = Object.keys(DIFFICULTIES);
 
-/** What a floor can be. */
-export const FLOOR_KINDS = ["password", "file", "node", "ice", "empty"];
+/** What a floor can be. A Data Cache: sealed until it's Eye-Dee'd, then it gives up a datashard, once. */
+export const FLOOR_KINDS = ["password", "file", "node", "cache", "ice", "empty"];
+
+/** The DV to crack a Data Cache: its own when the GM set one, else the architecture's difficulty. */
+export const cacheDv = (arch, floor) => (floor?.dv === null || floor?.dv === undefined ? DIFFICULTIES[arch?.difficulty]?.dv ?? DIFFICULTIES.standard.dv : floor.dv);
+
+/** What an architecture is: one to run floor by floor, or a Bulletin Board (a place to be, no floors). */
+export const ARCH_KINDS = ["arch", "board"];
+
+/** What a Bulletin Board can have on offer. */
+export const OFFER_KINDS = ["address", "passkey", "rumor", "file"];
+
+const text = (v, max = 2000) => String(v ?? "").slice(0, max);
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+/**
+ * A Bulletin Board as stored (on its architecture): its theme, how hard it is to find, how far out
+ * it is, a passkey for the door (""; none), what's been posted, the regulars, and what's on offer.
+ * Anything missing or odd in a stored one is filled in, never thrown at.
+ */
+export function normalizeBoard(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : []);
+  return {
+    theme: text(r.theme, 400),
+    access: FIND_DV[r.access] !== undefined ? r.access : "public",
+    band: int(r.band, 0, 5),
+    passkey: text(r.passkey, 24).trim().toUpperCase(),
+    posts: list(r.posts).map((p) => ({
+      id: text(p.id || rid(), 24), by: text(p.by, 80), actor: text(p.actor, 120), text: text(p.text), at: Number(p.at) || 0, pinned: !!p.pinned, hidden: !!p.hidden, gm: !!p.gm
+    })).slice(-200),
+    regulars: list(r.regulars).map((n) => ({ id: text(n.id || rid(), 24), name: text(n.name, 80), line: text(n.line, 400), iface: int(n.iface ?? 4, 0, 10) })).slice(0, 40),
+    offers: list(r.offers).map((o) => ({
+      id: text(o.id || rid(), 24),
+      kind: OFFER_KINDS.includes(o.kind) ? o.kind : "rumor",
+      label: text(o.label, 120),
+      text: text(o.text),
+      price: int(o.price, 0),
+      // an address or a passkey: the architecture it's for; a passkey: the key itself; a file: the item (a datashard) it holds
+      arch: text(o.arch, 120),
+      passkey: text(o.passkey, 24).trim().toUpperCase(),
+      shard: text(o.shard, 160),
+      taken: list(o.taken).map((t) => ({ actor: text(t.actor, 120), name: text(t.name, 80), at: Number(t.at) || 0 }))
+    })).slice(0, 60)
+  };
+}
+
+/** A runner's known addresses as stored (an actor flag): [{ arch, name, passkey, from, at }], one per architecture. */
+export function normalizeAddresses(raw) {
+  const out = [];
+  for (const a of Array.isArray(raw) ? raw : []) {
+    if (!a || typeof a !== "object" || !a.arch || out.some((x) => x.arch === String(a.arch))) continue;
+    out.push({ arch: String(a.arch), name: text(a.name, 120), passkey: text(a.passkey, 24).trim().toUpperCase(), from: text(a.from, 120), at: Number(a.at) || 0 });
+  }
+  return out;
+}
 
 const P = (dv) => ({ kind: "password", dv });
 const F = (dv) => ({ kind: "file", dv });
@@ -264,13 +339,26 @@ export function normalizeArch(raw = {}) {
     ice: Array.isArray(f.ice) ? f.ice.filter((i) => BLACK_ICE[i]) : [],
     label: String(f.label ?? ""),
     note: String(f.note ?? ""),
-    // a File floor: the item (a data shard) a runner downloads once they've Eye-Dee'd it
+    // a File floor: the item (a data shard) a runner downloads once they've Eye-Dee'd it.
+    // A Data Cache: the datashard the GM put in it (none: the Paydata table is rolled)
     shard: String(f.shard ?? ""),
     // an access point on this floor: a portal can be Inscribed here (as on the bottom floor)
     access: !!f.access
   }));
   const keys = new Set(floors.map((f) => f.key));
+  // an architecture from before Bulletin Boards and Data Caches has none of what follows: the defaults
+  const kind = r.kind === "board" || (r.board && typeof r.board === "object" && r.kind !== "arch") ? "board" : "arch";
+  const opened = {};
+  for (const [k, v] of Object.entries(r.opened && typeof r.opened === "object" ? r.opened : {})) {
+    if (keys.has(k) && v) opened[k] = { by: text(v.by, 80), at: Number(v.at) || 0, what: text(v.what, 160) };
+  }
   return {
+    kind,
+    // its address is private: a runner needs it (or a portal's passkey) to dive it from afar
+    private: !!r.private,
+    board: kind === "board" ? normalizeBoard(r.board) : null,
+    // the Data Caches emptied, by floor, until the GM resets them: { [key]: { by, at, what } }
+    opened,
     name: String(r.name ?? ""),
     difficulty: DIFFICULTIES[r.difficulty] ? r.difficulty : "standard",
     demon: r.demon && DEMONS[r.demon.type] ? { type: r.demon.type, at: keys.has(r.demon.at) ? r.demon.at : floors[0]?.key ?? null } : null,
@@ -334,6 +422,8 @@ export const deepest = (arch) => Math.max(0, ...arch.floors.map((f) => f.depth))
 /* ------------------------------------------ */
 
 const CPR_CONTENT = { password: "CPR.netArchitecture.floor.options.password", file: "CPR.netArchitecture.floor.options.file", node: "CPR.netArchitecture.floor.options.controlnode", ice: "CPR.global.programClass.blackice" };
+/** Cyberpunk RED has no Data Cache floor: on its own sheet and tiles one is a File, named as a cache. */
+const CPR_CACHE = "Data Cache";
 
 /**
  * The floors as Cyberpunk RED's NET Architecture item keeps them (its sheet and its scene tiles):
@@ -345,10 +435,10 @@ export function cprFloors(arch) {
     index,
     floor: String(Math.min(18, f.depth)),
     branch: f.branch,
-    content: CPR_CONTENT[f.kind],
+    content: CPR_CONTENT[f.kind === "cache" ? "file" : f.kind],
     blackice: f.kind === "ice" ? `CPR.netArchitecture.floor.options.blackIce.${f.ice[0]}` : "--",
-    dv: f.kind === "ice" ? "N/A" : String(Math.min(20, Math.max(4, f.dv ?? 6))),
-    description: [f.label, f.kind === "ice" && f.ice.length > 1 ? f.ice.map((i) => BLACK_ICE[i].name).join(", ") : "", f.note].filter(Boolean).join(" · ")
+    dv: f.kind === "ice" ? "N/A" : String(Math.min(20, Math.max(4, f.kind === "cache" ? cacheDv(arch, f) : f.dv ?? 6))),
+    description: [f.kind === "cache" ? CPR_CACHE : "", f.label, f.kind === "ice" && f.ice.length > 1 ? f.ice.map((i) => BLACK_ICE[i].name).join(", ") : "", f.note].filter(Boolean).join(" · ")
   }));
 }
 

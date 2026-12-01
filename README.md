@@ -563,8 +563,10 @@ either lets a lower Rank do that work there.
 
 **The Medtech as Maker** (Chapter 04): with 4 points in a Specialty, a Medtech gets the Maker
 panels for that Specialty's work, with the same DVs and times. **Ripperdoc**: implantable
-cyberware, TECH + Cybertech + their Ripperdoc points; to fabricate a piece they first blueprint a
-real one (drop it in Fabricate: *Blueprint this piece*). **Cryosystem**: Cryotank and Cryopump mods
+cyberware, TECH + Cybertech + 1d10 and nothing else (the Specialty's points open the work; they
+aren't added to the roll). Only in a Headquarters with an upgraded Medbay is their **Surgery Skill**
+added (4 points: +8). To fabricate a piece they first blueprint a real one (drop it in Fabricate:
+*Blueprint this piece*). **Cryosystem**: Cryotank and Cryopump mods
 and upgrades, TECH + Medical Tech. A character who's a Tech too picks which they're working as.
 
 *Worlds from before these rules:* recipe items, chemistry kits and the other Drug Lab tools are
@@ -606,7 +608,9 @@ GM's in the Actors sidebar.
   Hunter Lounger (+1 Track, kept), Safety Seat RED (Speedheal at half HP, with a Biomonitor and a
   dose carried), System Admin's Secret (a second Black ICE on the first activation a Round),
   Wayfinder Familiar (portals known at the door, passkeys read), Messiah Black (switch decks for a
-  NET Action), Immersion Cradle (no Burnout, +1 Interface Checks). The rest is shown as text.
+  NET Action), Immersion Cradle (no Burnout, +1 Interface Checks). The rest is shown as text; a
+  **Turbo Magnum Mobility Chair** is also a Mercurius Cyberchair, so its rig line says the dive
+  needn't be stationary (nothing else of that is automated).
 - **Gear, by item name.** Microtech Hydra (a natural 1 on a dive doesn't implode), Hyperfocus
   (Rezzed: +2 Inscribe), Biomon Support (a card when it fires at Seriously and Mortally Wounded),
   Biolock (shown), Satellite Uplink (a Professional Link built in; −3 to hits at band 5).
@@ -620,6 +624,41 @@ GM's in the Actors sidebar.
   60 floors top to bottom). A runner on the bottom floor goes **down into** the next: free, but
   seen unless they make a new Quiet Jack In there. A Virus on the deepest floor reaches every
   architecture in the fortress. An unsafe Jack Out runs through the ICE left up in all of them.
+- **Data Caches.** A floor kind of its own, beside Password, File and Control Node (a dashed
+  orange tile). **Eye-Dee** cracks it against its DV: the architecture's difficulty (Basic 6,
+  Standard 8, Uncommon 10, Advanced 12) unless the GM types one on its row. A failure leaves it
+  sealed, to try again with another NET Action; neither breaks stealth. Cracked, it gives up the
+  datashard the GM picked or dropped on its row in the Architect; with none, **1d6 on the Paydata
+  table** is rolled in chat and a datashard is made of the result in the runner's gear: what it
+  is, roughly what it's worth (also the item's price), the architecture and floor it came from,
+  and the date. With **Night City Messenger** running, that item is one of its data shards, the
+  text its entry; without it, a gear item named *Datashard: …* with the same text. The table is
+  the RollTable in the **Neon At Home: Deep Dive Tables** compendium; a copy imported into the
+  world and edited is rolled instead, and the *Paydata table* setting can name any RollTable (a
+  result's bold text, or first sentence, is the paydata's name; a figure in eb its worth). A
+  cache stays empty for every runner once taken (the tile shows it open) until the GM fills the
+  architecture's caches again. The shard is made on the GM's client, so a GM has to be online. A
+  cache adrift on the open NET is an architecture of one floor: **New Data Cache** in the Architect.
+- **Bulletin Boards.** **New Bulletin Board** in the Architect makes an architecture with no
+  floors: a name and theme, how well known it is (the Pathfinder DV to find it from the open NET:
+  public 3, well known 6, obscure 9, hidden 12), its range band, and a passkey for the door if you
+  want one. A runner jacked into one is on a dive like any other (rig, safe time, downtime Rounds,
+  the range band, Jack Out), but sees the board's own screen: the **message board** (anyone on the
+  board posts, signed with their handle, Cyberpunk RED's alias; the GM posts as the Sysop or under
+  any name from the Architect, and pins, hides or deletes posts), **who's here** (the runners
+  jacked in now, and the regulars the GM wrote), and **what's on offer**: an address, a passkey, a
+  rumor, or a file, each free or priced in eb. Taking one pays for it and gives what it holds (the
+  address added to the runner's known addresses; the passkey kept with it; the rumor's words; the
+  file's datashard), whispered to the runner; who took what is kept on the offer. **Nothing stops
+  a fight:** Zap, or a Rezzed Attacker, at another runner or a regular is a NET Action: the
+  attacker's roll against the other's Interface + 1d10, both shown; a hit's card has a button for
+  its damage, and the damage card one for the GM to apply (straight to HP, a Rezzed Armor taking 4
+  off). No more of a fight than that is run.
+- **Addresses.** A character keeps the addresses they know. An architecture the GM ticks as having
+  a **private address**, or a board that isn't public, can only be dived **from afar** by a runner
+  who has its address (or a portal's passkey); on site needs none. The GM gives and takes
+  addresses in the Architect; boards hand them out; and a runner can **look for** a board on the
+  open NET (Pathfinder against how well known it is). The jack-in card lists the ones known.
 - **The map.** Floors by depth, branches side by side, linked by lines that light up as the runner
   breaks through. The runner sees where they've been, the doors right below them, and what
   Pathfinder has mapped (not the DVs); the rest is unknown. Their HUD: the architecture, NET
@@ -628,7 +667,7 @@ GM's in the Actors sidebar.
 - **Moving.** Down a floor (or back up) is free, but a Password or Black ICE still up bars the way
   down. Opening Black ICE's door is a Speed Check against its SPD (Cloak against its PER, unseen);
   if it wins, its Effect lands at once and it attacks every Turn until Derezzed or slid past.
-- **NET Actions.** Backdoor (Passwords), Eye-Dee (Files), Control (Nodes, which breaks stealth) and
+- **NET Actions.** Backdoor (Passwords), Eye-Dee (Files and Data Caches), Control (Nodes, which breaks stealth) and
   Operate, Pathfinder, Slide (once a Turn; Skunks make it harder), Cloak, Zap (ICE or the Demon),
   and Virus at the bottom. Each rolls Cyberpunk RED's own Interface roll with the deck's bonuses.
 - **Programs.** The deck's Programs Rez and Derez (once a Round each) and attack (Interface + ATK
@@ -755,6 +794,7 @@ Every item sheet has a **Home** button for the GM, with Neon At Home's settings 
 - **Spend IP**, **Players can refund IP**, **Compare Skills** (every player's character, the
   scene, or off), and an **upgrade** and **refund sound**.
 - **Cyberdeck tab**: the netrunner's quickhack suite, and the Deep Dive.
+- **Paydata table**: the RollTable a cracked Data Cache rolls on (blank: the module's own).
 - **Downtime tab**, and what's only done in downtime: **Home stash**, **Weaponbench and armor
   upgrades**, **Vehicle Bay changes**, **Maintenance and repairs**.
 
@@ -777,6 +817,10 @@ home.slotIntoDeck(actor, itemId);   // slot a quickhack, Program or Hardware int
 home.deepDive(actor);               // open the Deep Dive window
 home.dive(actor);                   // where they are in an architecture (null when not under)
 home.generateArch({ difficulty: "uncommon", demon: "imp" }, { save: true }); // GM: roll one
+home.addresses(actor);              // the addresses a character knows; addAddress / removeAddress(actor, archUuid)
+home.createBoard("The Afterlife BBS"); // GM: a Bulletin Board; boardPost / boardTake / boardAttack / boardModerate
+home.openCache(actor);              // what the cracked Data Cache they stand on holds; GM: resetCaches(item)
+home.makeDatashard(actor, { name, what, worth, source }); // GM: a datashard (Night City Messenger's, when it's on)
 home.diveRigs(actor);               // the rigs they can dive from (owned, the Headquarters' suite, a tub of ice)
 home.jackIn(actor, archUuid, { rig: "chromeSurfer", band: 2, quiet: true }); // band: null on site, 0-5 remote; live: true alongside a fight
 home.jackOut(actor, { unsafe: false });

@@ -16,13 +16,13 @@ export const MEDTECH_MAKER_POINTS = 4;
  * At 4 points in a Specialty a Medtech uses the Maker rules for that Specialty's work: the role
  * ability holding its points, the skill the check is made with, and what it can make.
  * ability: Cyberpunk RED's Medtech ability name; skill: a skill, or "Medical Tech" (TECH + the
- * Medical Tech Skill); rank: whether the Specialty's points add as the Maker's Specialty Rank
- * (Ripperdoc's do; Medical Tech already counts Pharmaceuticals and Cryosystem points). The
- * Pharmaceuticals row is gone: drugs are Mixing Drugs and Poisoning Minds, below.
+ * Medical Tech Skill). The Specialty's points open the work and add nothing to the roll: a
+ * Ripperdoc's is TECH + Cybertech + 1d10 and no more (the user's ruling), until a Headquarters'
+ * upgraded Medbay adds the Surgery Skill. The Pharmaceuticals row is gone: drugs are Mixing Drugs and Poisoning Minds, below.
  */
 export const MEDTECH_MAKER = {
-  ripperdoc: { ability: "Surgery", skill: "Cybertech", rank: true, kinds: ["fabricate", "upgrade", "invent"] },
-  cryo: { ability: "Medical Tech (Cryosystem Operation)", skill: "Medical Tech", rank: false, kinds: ["fabricate", "upgrade", "invent"] }
+  ripperdoc: { ability: "Surgery", skill: "Cybertech", kinds: ["fabricate", "upgrade", "invent"] },
+  cryo: { ability: "Medical Tech (Cryosystem Operation)", skill: "Medical Tech", kinds: ["fabricate", "upgrade", "invent"] }
 };
 
 /** Cryotank and Cryopump gear (what a Cryosystem Medtech makes): by name. */

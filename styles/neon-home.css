@@ -1818,3 +1818,43 @@
 .neon-home .nah-relic .nah-relic-rows { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 3px; font-size: 12px; color: var(--nah-dim); }
 .neon-home .nah-relic .nah-relic-rows li b { display: inline-block; min-width: 1.6em; font-family: var(--nah-display); color: var(--nah-pink); }
 .neon-home .nah-relic .nah-relic-rows li.current { color: #fff; }
+
+/* ---------- Deep Dive: Data Caches and Bulletin Boards ---------- */
+.neon-home .nah-dive-floor.k-cache { --k: var(--nah-orange); border-style: dashed; }
+.neon-home .nah-dive-floor.k-cache.is-open { --k: var(--nah-cyan); border-style: solid; }
+.neon-home .nah-dive-floor.k-cache.is-open > i { opacity: 0.7; }
+.neon-home .nah-dive-floor.k-cache .nah-dive-file { color: var(--nah-orange); }
+.neon-home .nah-board { display: grid; gap: 12px; padding: 12px; }
+.neon-home .nah-board-head { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--nah-line-2); border-left: 3px solid var(--nah-pink); background: linear-gradient(90deg, rgba(255, 42, 109, 0.12), rgba(7, 7, 11, 0.85)); }
+.neon-home .nah-board-head > i { font-size: 26px; color: var(--nah-pink); text-shadow: 0 0 12px var(--nah-pink); }
+.neon-home .nah-board-head h2 { margin: 0; border: none; font-family: var(--nah-display); font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
+.neon-home .nah-board-head p { margin: 2px 0; color: var(--nah-cyan); font-style: italic; }
+.neon-home .nah-board-head small { color: var(--nah-dim); font-size: 11px; }
+.neon-home .nah-board-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 12px; align-items: start; }
+.neon-home .nah-board-wall, .neon-home .nah-board-side { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--nah-line); background: rgba(7, 7, 11, 0.8); }
+.neon-home .nah-board-post { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+.neon-home .nah-board-post input { grid-column: 1 / -1; }
+.neon-home .nah-board-post textarea { min-height: 44px; resize: vertical; background: rgba(0, 0, 0, 0.4); color: #fff; border: 1px solid var(--nah-line-2); font-family: inherit; }
+.neon-home .nah-board-posts, .neon-home .nah-board-here, .neon-home .nah-board-offers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.neon-home .nah-board-posts > li { padding: 6px 8px; border-left: 2px solid var(--nah-line-2); background: rgba(255, 255, 255, 0.03); }
+.neon-home .nah-board-posts > li.is-pinned { border-left-color: var(--nah-yellow); background: rgba(243, 230, 0, 0.06); }
+.neon-home .nah-board-posts > li.is-mine { border-left-color: var(--nah-cyan); }
+.neon-home .nah-board-posts > li.is-sysop b { color: var(--nah-pink); }
+.neon-home .nah-board-posts > li.is-hidden { opacity: 0.5; }
+.neon-home .nah-board-posts header { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--nah-cyan); }
+.neon-home .nah-board-posts header i { color: var(--nah-yellow); font-size: 10px; }
+.neon-home .nah-board-posts p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #e8e8f0; font-size: 12px; }
+.neon-home .nah-board-mod { margin-left: auto; display: inline-flex; gap: 2px; }
+.neon-home .nah-board-here > li { display: grid; grid-template-columns: 24px 1fr; gap: 2px 8px; align-items: center; font-size: 12px; }
+.neon-home .nah-board-here img { width: 24px; height: 24px; object-fit: cover; border: 1px solid var(--nah-line-2); }
+.neon-home .nah-board-here > li > i { color: var(--nah-violet); text-align: center; }
+.neon-home .nah-board-here > li.is-me b { color: var(--nah-cyan); }
+.neon-home .nah-board-here small { grid-column: 2; color: var(--nah-dim); font-style: italic; }
+.neon-home .nah-board-offers > li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--nah-line); font-size: 12px; }
+.neon-home .nah-board-offers > li > i { color: var(--nah-green); text-align: center; }
+.neon-home .nah-board-offers > li.is-had { opacity: 0.75; }
+.neon-home .nah-board-offers small { display: block; color: var(--nah-dim); font-size: 10px; }
+.neon-home .nah-board-offers p { margin: 2px 0 0; color: #e8e8f0; }
+.neon-home .nah-board-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; margin: 8px 0; }
+.neon-home .nah-board-fields label { display: grid; gap: 2px; font-size: 11px; color: var(--nah-dim); }
+@media (max-width: 900px) { .neon-home .nah-board-cols, .neon-home .nah-board-fields { grid-template-columns: 1fr; } }

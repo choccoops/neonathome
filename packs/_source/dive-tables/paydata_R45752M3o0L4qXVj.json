@@ -1,0 +1,136 @@
+{
+  "_id": "R45752M3o0L4qXVj",
+  "_key": "!tables!R45752M3o0L4qXVj",
+  "name": "Paydata (Data Caches)",
+  "img": "icons/svg/item-bag.svg",
+  "description": "<p>What an unlabelled Data Cache turns out to hold, after the Paydata table of Cyberpunk: The Unification Era (Chapter 10), in Neon At Home's own words. Import this table and edit it to use your own: Neon At Home rolls from your copy, or from the table named in its Paydata table setting. A result's bold text names the paydata, and a figure in eb is its worth.</p>",
+  "results": [
+    {
+      "_id": "VouJVjtR16hIIVVj",
+      "_key": "!tables.results!R45752M3o0L4qXVj.VouJVjtR16hIIVVj",
+      "type": "text",
+      "text": "<strong>Exclusive blueprints</strong>. Design files and teardown notes for something not on the market yet. A Tech, or a rival maker, would pay well for a look. Worth about 500eb.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        1,
+        1
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "blueprints",
+          "worth": 500
+        }
+      }
+    },
+    {
+      "_id": "67OyaGnVrGaaidZu",
+      "_key": "!tables.results!R45752M3o0L4qXVj.67OyaGnVrGaaidZu",
+      "type": "text",
+      "text": "<strong>Manifest</strong>. A month of what went in and out of some site, crew or hauler. Tedious reading, unless a Fixer knows which line counts. Worth about 100eb.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        2,
+        2
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "manifest",
+          "worth": 100
+        }
+      }
+    },
+    {
+      "_id": "sZDrpf5cgWaOlk8e",
+      "_key": "!tables.results!R45752M3o0L4qXVj.sZDrpf5cgWaOlk8e",
+      "type": "text",
+      "text": "<strong>Bank records</strong>. A ledger of payments whose owner never wanted them read by anyone else. Worth about 500eb.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        3,
+        3
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "bank",
+          "worth": 500
+        }
+      }
+    },
+    {
+      "_id": "gLuXTPoCWrkREsNX",
+      "_key": "!tables.results!R45752M3o0L4qXVj.gLuXTPoCWrkREsNX",
+      "type": "text",
+      "text": "<strong>Database</strong>. Rows of people: names, numbers, customer lists. Most of it is noise; one contact in it is worth the dive. Worth about 100eb.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        4,
+        4
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "database",
+          "worth": 100
+        }
+      }
+    },
+    {
+      "_id": "T2qwCxivwqR2lLlb",
+      "_key": "!tables.results!R45752M3o0L4qXVj.T2qwCxivwqR2lLlb",
+      "type": "text",
+      "text": "<strong>Grey ops</strong>. The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding. Worth about 1,000eb.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        5,
+        5
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "greyOps",
+          "worth": 1000
+        }
+      }
+    },
+    {
+      "_id": "jWE3mNWuXPAxARXL",
+      "_key": "!tables.results!R45752M3o0L4qXVj.jWE3mNWuXPAxARXL",
+      "type": "text",
+      "text": "<strong>[REDACTED]</strong>. Something nobody outside a very small room was supposed to lay eyes on. Move it on quickly, or bury it. Nobody can say what it's worth.",
+      "img": "icons/svg/item-bag.svg",
+      "range": [
+        6,
+        6
+      ],
+      "weight": 1,
+      "drawn": false,
+      "flags": {
+        "cpr-neon-at-home": {
+          "paydata": "redacted",
+          "worth": null
+        }
+      }
+    }
+  ],
+  "formula": "1d6",
+  "replacement": true,
+  "displayRoll": true,
+  "folder": null,
+  "sort": 100,
+  "ownership": {
+    "default": 0
+  },
+  "flags": {
+    "cpr-neon-at-home": {
+      "paydata": true
+    }
+  }
+}

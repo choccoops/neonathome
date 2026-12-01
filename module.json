@@ -125,6 +125,16 @@
       }
     },
     {
+      "name": "dive-tables",
+      "label": "Neon At Home: Deep Dive Tables (2070)",
+      "path": "packs/dive-tables",
+      "type": "RollTable",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      }
+    },
+    {
       "name": "drug-lab",
       "label": "Neon At Home: Mixed Drugs (2070)",
       "path": "packs/drug-lab",
@@ -159,6 +169,7 @@
         "malfunction-tables",
         "salvage-tables",
         "netrunning-gear",
+        "dive-tables",
         "drug-lab"
       ]
     }

@@ -17,6 +17,8 @@ import { Deck } from "./apps/deck.js";
 import { Dive } from "./apps/dive.js";
 import { DiveApp } from "./apps/dive-app.js";
 import { DiveOps, DIVE_FLAG } from "./home/dive-ops.js";
+import { BoardOps, BOARD_HIT, BOARD_DAMAGE } from "./home/board-ops.js";
+import { CacheOps } from "./home/cache-ops.js";
 import { generate as generateArch } from "./data/netarch.js";
 import { MakerOps, makerDomains } from "./home/maker-ops.js";
 import { LifeOps } from "./home/life-ops.js";
@@ -116,6 +118,36 @@ Hooks.once("init", () => {
     closePortal: (passkey) => DiveOps.closePortal(passkey),
     /** Go down into the next architecture of a Data Fortress, from the bottom floor ({ quiet }). */
     descend: (actor, archUuid, opts = {}) => DiveOps.descend(actor, archUuid, opts),
+    /**
+     * The addresses a character knows ([{ arch, name, passkey, from, at }]): what lets them dive a
+     * private architecture, or a Bulletin Board that isn't public, from afar. addAddress(actor,
+     * archUuid, { passkey, from }) gives one, removeAddress takes it back; findBoard looks for a
+     * board on the open NET (Pathfinder against how well known it is).
+     */
+    addresses: (actor) => DiveOps.addresses(actor),
+    addAddress: (actor, archUuid, opts = {}) => DiveOps.addAddress(actor, archUuid, opts),
+    removeAddress: (actor, archUuid) => DiveOps.removeAddress(actor, archUuid),
+    findBoard: (actor, archUuid, opts = {}) => DiveOps.find(actor, archUuid, opts),
+    /**
+     * Bulletin Boards. GM: createBoard(name) makes one (a NET Architecture item). A runner jacked
+     * into one: boardPost(actor, text), boardTake(actor, offerId), boardAttack(actor, "actor:<id>" or
+     * "npc:<id>", { program }). GM: boardModerate(item, postId, "pin" | "hide" | "delete").
+     */
+    createBoard: (name = "") => DiveOps.create({ name }, BoardOps.blank(name)),
+    boardPost: (actor, text) => BoardOps.post(actor, text),
+    boardTake: (actor, offerId) => BoardOps.take(actor, offerId),
+    boardAttack: (actor, target, opts = {}) => BoardOps.attack(actor, target, opts),
+    boardModerate: (item, postId, what) => BoardOps.moderate(item, postId, what),
+    /**
+     * Data Caches. openCache(actor): what the cracked cache a runner stands on holds (the Eye-Dee
+     * does this itself). GM: resetCaches(item) fills an architecture's caches again; makeDatashard(
+     * actor, { name, what, worth, source }) puts a datashard in a character's gear (Night City
+     * Messenger's, when it's running); paydataTable() is the RollTable a cache rolls on.
+     */
+    openCache: (actor) => CacheOps.open(actor),
+    resetCaches: (item) => DiveOps.resetCaches(item),
+    makeDatashard: (actor, data = {}) => CacheOps.makeShard(actor, data),
+    paydataTable: () => CacheOps.table(),
     /**
      * Make a dose of a street drug, poison or pharmaceutical (Cooking Your Own): a Fabrication project
      * for the item (its uuid, or the id of one the character holds; a recipe item from the old
@@ -235,6 +267,8 @@ Hooks.once("ready", () => {
   HomeSocket.init();
   HomeOps.init();
   DowntimeOps.init();
+  BoardOps.init();
+  CacheOps.init();
   HomeSocket.on("openHome", ({ tab }) => (tab === "biomonitor" ? BiomonitorApp.open() : HomeApp.open(null, { tab })));
   if (game.user.isGM && game.system.id !== SYSTEM_ID) ui.notifications.warn(L("NEONHOME.Error.WrongSystem", { system: game.system.title }));
 });
@@ -650,6 +684,29 @@ for (const hook of ["updateItem", "deleteItem"]) {
     RelicOps.syncEffect(item.parent).catch((err) => console.warn(`${MODULE_ID} | Relic effect failed`, err));
   });
 }
+
+/** A fight on a Bulletin Board: the attacker's damage button on a hit, the GM's on the damage rolled. */
+function bindBoardCard(message, html) {
+  const root = html?.[0] ?? html;
+  const hit = message.getFlag?.(MODULE_ID, BOARD_HIT);
+  const dmg = message.getFlag?.(MODULE_ID, BOARD_DAMAGE);
+  if (!root?.querySelectorAll || (!hit && !dmg) || root.dataset?.nahBoard) return;
+  if (root.dataset) root.dataset.nahBoard = "1";
+  for (const button of root.querySelectorAll("[data-nah-board]")) {
+    const mine = button.dataset.nahBoard === "damage" ? !!hit && !hit.done && (game.user.isGM || !!fromUuidSync(hit.attacker)?.isOwner) : !!dmg && !dmg.done && game.user.isGM;
+    if (!mine) {
+      button.disabled = true;
+      continue;
+    }
+    button.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      button.disabled = true;
+      HomeOps.run(() => (button.dataset.nahBoard === "damage" ? BoardOps.damage(message) : BoardOps.apply(message)));
+    });
+  }
+}
+Hooks.on("renderChatMessage", (message, html) => bindBoardCard(message, html));
+Hooks.on("renderChatMessageHTML", (message, html) => bindBoardCard(message, html));
 
 /** The GM's buttons on malfunction cards (v12 passes jQuery, v13 an element). */
 function bindMalfunctionCard(message, html) {
