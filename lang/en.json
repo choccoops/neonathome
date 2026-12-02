@@ -159,6 +159,10 @@
       "PaydataTable": {
         "Name": "Paydata table",
         "Hint": "The RollTable rolled when a runner cracks a Data Cache the GM put no datashard in: its uuid, id or name. Blank: the module's own Paydata table (a copy of it imported into the world and edited is rolled first). On a table of your own, a result's bold text (or its first sentence) names the paydata and a figure in eb is its worth."
+      },
+      "Patchwork": {
+        "Name": "Patchwork",
+        "Hint": "The city's social feed, in its own window: accounts, Patches, traction, Screamsheet feeds and news. Off hides its buttons and stops it writing anything."
       }
     },
     "State": {
@@ -3031,6 +3035,334 @@
         "doses": "Doses carried"
       },
       "TherapyBonus": "{patient} is on an Immunosuppressant: +{n}"
+    },
+    "Social": {
+      "Title": "Patchwork",
+      "Short": "Patchwork",
+      "Tagline": "Anyone who wants to be seen has a Patch.",
+      "Wire": "City Wire",
+      "PostingAs": "Posting as",
+      "JustReading": "Just reading (GM)",
+      "Followers": "Followers",
+      "Fans": "Fan groups",
+      "FansHint": "Groups of fans this account has made (a Rocker's, from a Patch that trended)",
+      "Patches": "Patches",
+      "Alt": "Alt",
+      "Npc": "NPC",
+      "Welcome": "You can read Patchwork without a Patch of your own. To post, reply or add friends, make an account for your character.",
+      "Empty": "Nothing here yet.",
+      "NoPeople": "Nobody has a Patch yet.",
+      "Pinned": "Pinned",
+      "Like": "Like",
+      "Reply": "Reply",
+      "ReplyHint": "Reply…",
+      "PushIt": "Push it",
+      "PushHint": "Roll for traction: once per Patch",
+      "PushesLeft": "Pushes left today: {n}",
+      "PushTotal": "Pushed: {total}",
+      "Pin": "Pin",
+      "Hide": "Hide from players",
+      "Delete": "Delete",
+      "Back": "Back",
+      "Save": "Save",
+      "Breaking": "Breaking",
+      "Locked": "Subscribers of {feed} read the rest.",
+      "Tips": "Patchwork tips",
+      "View": {
+        "timeline": "Timeline",
+        "feeds": "Screamsheets",
+        "people": "People",
+        "desk": "News Desk",
+        "rules": "Rules"
+      },
+      "Filter": {
+        "all": "Everything",
+        "patches": "Patches",
+        "news": "News"
+      },
+      "Tier": {
+        "sink": "Sank",
+        "noticed": "Noticed",
+        "trending": "Trending",
+        "viral": "Viral",
+        "breaks": "Broke the Data Pool"
+      },
+      "Mod": {
+        "reputation": "Reputation",
+        "followers": "Followers",
+        "topic": "Trending topic",
+        "image": "Picture",
+        "faction": "Tagged faction"
+      },
+      "Source": {
+        "standing": "Faction Standing",
+        "heat": "NCPD Heat",
+        "reputation": "Reputation",
+        "gig": "Gigs",
+        "hq": "Headquarters",
+        "response": "Security response",
+        "chase": "Chases",
+        "psycho": "Cyberpsychosis",
+        "viral": "A Patch that broke the Data Pool",
+        "hubSheets": "Carry Neon Hub's published screamsheets",
+        "gm": "The GM",
+        "hub": "Neon Hub"
+      },
+      "Error": {
+        "Off": "Patchwork is switched off in this world.",
+        "NoHandle": "An account needs a handle: letters, digits, _ . and -.",
+        "Taken": "@{handle} is taken.",
+        "TooMany": "A character can have {n} accounts at most.",
+        "NoText": "There's nothing to post.",
+        "BadImage": "That isn't a picture Patchwork can show (png, jpg, webp, gif, avif or svg).",
+        "NotYours": "Only the character who posted a Patch can push it.",
+        "Pushed": "That Patch has already been pushed.",
+        "NoPush": "This account has used its pushes for today ({n} a day).",
+        "NoFeed": "No such feed.",
+        "NoEb": "{feed} costs {eb}eb a month, and that's more than you have.",
+        "DeadZone": "No signal here: Patchwork won't post from a dead zone.",
+        "Self": "Those two accounts are the same person.",
+        "NoBrowse": "You can't browse files in this world. Paste a picture's address instead.",
+        "NoMessenger": "Night City Messenger didn't open a message for them.",
+        "NoName": "A feed needs a name."
+      },
+      "Account": {
+        "New": "New account",
+        "NewNpc": "New NPC account",
+        "Edit": "Edit account",
+        "Character": "Character",
+        "Handle": "Handle",
+        "HandleHint": "A character's first account carries their name. Any after it (up to {n} in all) are alts: other players see only the handle.",
+        "Bio": "Bio",
+        "Avatar": "Picture",
+        "Name": "Shown name",
+        "Contact": "Messenger contact id",
+        "ContactHint": "A contact in Night City Messenger's directory. A friend of this account gets that contact card.",
+        "DeleteAsk": "Delete @{handle}, with every Patch and reply it made?"
+      },
+      "Compose": {
+        "Hint": "What's happening in Night City?",
+        "ImageHint": "Picture address (optional)",
+        "Pick": "Choose or upload a picture",
+        "NoImage": "Take the picture off",
+        "Topic": "Ride a trending topic",
+        "NoTopic": "No topic",
+        "Faction": "Tag a faction",
+        "NoFaction": "No faction",
+        "Post": "Post",
+        "NoUpload": "You can't attach pictures in this world: ask your GM for file access."
+      },
+      "Push": {
+        "sink": "<b>@{handle}</b>'s Patch sinks without a ripple ({total}).",
+        "ratio": "<b>@{handle}</b>'s Patch gets ratioed ({total}).",
+        "noticed": "<b>@{handle}</b>'s Patch gets <b>noticed</b> around the neighborhood ({total}).",
+        "trending": "<b>@{handle}</b>'s Patch is <b>trending</b> across the district ({total}).",
+        "viral": "<b>@{handle}</b>'s Patch goes <b>viral</b>: the whole city has seen it ({total}).",
+        "breaks": "<b>@{handle}</b>'s Patch <b>breaks the Data Pool</b> ({total}). Nobody is talking about anything else.",
+        "Gain": "+{n} followers ({total} now).",
+        "Loss": "−{n} followers ({total} now).",
+        "Eb": "{eb}eb in tips.",
+        "Fans": "A small group of new fans, as a Rocker makes them.",
+        "Rep": "+1 Reputation",
+        "RepReason": "A Patch went viral",
+        "RepGiven": "<b>{name}</b> gains 1 Reputation: the city knows the name now.",
+        "Hostile": "<b>@{handle}</b> tagged <b>{faction}</b> in a Patch that got traction, and {faction} doesn't like them. They've seen it.",
+        "GmNext": "GM: pushed at {total}. {tier} starts at {dv}.",
+        "GmTop": "GM: pushed at {total}, the top of the ladder."
+      },
+      "Feed": {
+        "Note": "Screamsheets the GM runs. The City Wire is free to everyone; the rest are read in full by subscribers, paid by the month. Subscribing for:",
+        "New": "New feed",
+        "Edit": "Edit feed",
+        "Name": "Name",
+        "Blurb": "What it covers",
+        "Image": "Masthead picture",
+        "PriceField": "Price a month (eb, 0 for free)",
+        "Price": "{eb}eb a month",
+        "Free": "Free",
+        "Dv": "Library Search DV to find it (0 for none)",
+        "DvHint": "A feed with a DV has to be found first: a Library Search Check when subscribing.",
+        "DvChip": "DV{dv} to find",
+        "Counts": "{stories} stories · {readers} subscribed",
+        "Everyone": "Everyone",
+        "Subscribe": "Subscribe",
+        "Unsubscribe": "Unsubscribe",
+        "Found": "<b>{name}</b> finds <b>{feed}</b> and subscribes.",
+        "NotFound": "<b>{name}</b> can't find where <b>{feed}</b> is published.",
+        "Reason": "Screamsheet: {feed}",
+        "Lapsed": "<b>{name}</b> can't cover {eb}eb for <b>{feed}</b>: the subscription has lapsed.",
+        "DeleteAsk": "Delete {feed}, with its stories and subscriptions?"
+      },
+      "Friend": {
+        "Add": "Add friend",
+        "Accept": "Accept",
+        "Asked": "Asked",
+        "Cancel": "Take the request back",
+        "Remove": "Remove friend",
+        "Message": "Message them",
+        "Requests": "Wants to be friends:",
+        "Note": "Friends swap numbers: with Night City Messenger, each gets the other's contact card. Not for an alt, which would give away who's behind it.",
+        "Made": "<b>@{a}</b> and <b>@{b}</b> are friends on Patchwork.",
+        "Numbers": "They've swapped numbers: look in your Messenger contacts."
+      },
+      "Mail": {
+        "ReplySubject": "@{handle} replied to your Patch",
+        "FriendSubject": "@{handle} wants to be friends",
+        "FriendText": "@{handle} sent you a friend request on Patchwork. Open People to answer it.",
+        "Open": "Open in Patchwork"
+      },
+      "Desk": {
+        "Write": "Write a story",
+        "Quick": "Quick story",
+        "Waiting": "A story is waiting on the News Desk: {headline}",
+        "Waiting2": "Waiting for you",
+        "Auto": "Stories the module writes are published straight away (Rules).",
+        "Held": "Stories the module writes wait here until you publish them. Edit first to add names.",
+        "None": "Nothing waiting.",
+        "Publish": "Publish",
+        "EditFirst": "Edit, then publish",
+        "Drop": "Drop it",
+        "Topics": "Trending topics",
+        "TopicsHint": "A Patch that rides one gets a bonus when it's pushed.",
+        "TopicHint": "New topic",
+        "Feed": "Feed",
+        "Headline": "Headline",
+        "Body": "Story",
+        "Byline": "Byline",
+        "Image": "Picture",
+        "Breaking": "Breaking: a chat card, and mail to every character",
+        "What": "What happened",
+        "Where": "Where",
+        "Who": "Who's involved"
+      },
+      "News": {
+        "Someone": "an unidentified party",
+        "City": "Night City",
+        "standingUp": {
+          "Headline": "{faction} seen keeping new company",
+          "Text": "Word around {where} is that {who} is in good with {faction} these days. Nobody at {faction} would comment."
+        },
+        "standingDown": {
+          "Headline": "{faction} has a problem, and it has a face",
+          "Text": "Sources close to {faction} say {who} is no longer welcome anywhere they do business. Residents of {where} are advised to stand clear."
+        },
+        "heat": {
+          "Headline": "NCPD steps up search after string of incidents",
+          "Text": "The NCPD confirms it is looking for {who} in connection with recent events in {where}. Anyone with information is asked to use the TipLine."
+        },
+        "reputation": {
+          "Headline": "A name to know: {who}",
+          "Text": "People in {where} are talking about {who}. Depending on who you ask, that's a recommendation or a warning."
+        },
+        "gigDone": {
+          "Headline": "Quiet night ends loudly in {where}",
+          "Text": "Witnesses describe a professional job in {where}, over before anyone called it in. No comment from {client}."
+        },
+        "gigFailed": {
+          "Headline": "Botched job leaves a mess in {where}",
+          "Text": "Whatever was planned in {where} did not go to plan. {client} is said to be reconsidering some arrangements."
+        },
+        "hqLost": {
+          "Headline": "Crew forced out of {name}",
+          "Text": "The people who called {name} home have cleared out of {where}. Neighbors report new locks on the doors."
+        },
+        "hqDestroyed": {
+          "Headline": "{name} reduced to rubble",
+          "Text": "Fire crews were still at {name} in {where} this morning. Nobody is saying who had it coming."
+        },
+        "response": {
+          "Headline": "Armed response called to break-in",
+          "Text": "A security team was dispatched in {where} after an alarm went up. The operator would not say what was taken, if anything."
+        },
+        "chase": {
+          "Headline": "High-speed chase tears through {where}",
+          "Text": "Traffic cams caught vehicles trading paint and worse across {where}. Expect closures while the wrecks are cleared."
+        },
+        "psycho": {
+          "Headline": "Cyberpsycho incident reported in {where}",
+          "Text": "MAX-TAC has been notified of an incident in {where} involving {who}. Stay indoors and away from windows."
+        },
+        "viral": {
+          "Headline": "The Patch everyone is sharing",
+          "Text": "@{handle} is all over the Data Pool tonight: \"{text}\""
+        }
+      },
+      "Quick": {
+        "riot": {
+          "Label": "Riot",
+          "Headline": "Riot in {where}",
+          "Text": "Crowds and NCPD are facing off in {where}. Storefronts are shuttered and transit is skipping the stops."
+        },
+        "raid": {
+          "Label": "Raid",
+          "Headline": "Raid in {where}: {who} named",
+          "Text": "Doors came off hinges in {where} overnight. {who} is said to be at the center of it."
+        },
+        "blackout": {
+          "Label": "Blackout",
+          "Headline": "{where} goes dark",
+          "Text": "Power and the CitiNet are down across {where}. No word on when either comes back."
+        },
+        "gangwar": {
+          "Label": "Gang war",
+          "Headline": "Shooting war flares in {where}",
+          "Text": "{who} is trading fire over turf in {where}. Body count unknown, and climbing."
+        },
+        "crash": {
+          "Label": "Crash",
+          "Headline": "AV down in {where}",
+          "Text": "An aerodyne came down in {where}. Trauma Team was on the scene before the smoke cleared."
+        },
+        "killing": {
+          "Label": "Killing",
+          "Headline": "High-profile killing in {where}",
+          "Text": "A body in {where}, and the name attached to it is {who}. NCPD is not taking questions."
+        },
+        "corp": {
+          "Label": "Corporate move",
+          "Headline": "{who} makes its move",
+          "Text": "{who} announced changes today that will be felt all over {where}. The market noticed first."
+        },
+        "weather": {
+          "Label": "Bad weather",
+          "Headline": "Severe weather warning for {where}",
+          "Text": "Stay under cover in {where}: this one strips paint. Filters on, windows shut."
+        }
+      },
+      "Rules": {
+        "Note": "Every number here is a default you can change. Saved for the whole world.",
+        "Traction": "Traction",
+        "Tier": "A push of at least",
+        "Gain": "Followers: 1d10 ×",
+        "PushPerDay": "Pushes per account per day",
+        "Ratio": "A critical failure loses followers: 1d6 ×",
+        "Tips": "Viral Patches earn tips: 1d6 × eb",
+        "Rep": "Reputation: +1 per this many points, up to",
+        "Steps": "Followers that give +1 each",
+        "Topic": "Riding a trending topic",
+        "Image": "A picture",
+        "Faction": "A tagged faction, at a Standing this far from 0",
+        "Accounts": "Accounts and feeds",
+        "MaxAccounts": "Accounts per character",
+        "FeedPrice": "A new feed's price a month (eb)",
+        "Urls": "Players may paste a picture's address",
+        "Messenger": "Night City Messenger",
+        "Mail": "Deliver stories and notices to Agents",
+        "ShareNumbers": "Friends swap contact cards",
+        "DeadZone": "No posting from a dead zone",
+        "News": "News the module writes",
+        "AutoPublish": "Publish straight away (off: held on the News Desk)",
+        "NameAtRep": "Name a character at this Reputation (below it: unidentified)",
+        "Reset": "Back to defaults"
+      },
+      "Notice": {
+        "sink": "Your Patch didn't travel. Nobody's talking about it.",
+        "ratio": "Your Patch is getting ratioed. Followers are leaving.",
+        "noticed": "Your Patch is getting noticed around the neighborhood.",
+        "trending": "Your Patch is trending. The whole district is passing it around.",
+        "viral": "Your Patch is viral. The city has seen it, and your inbox is about to prove it.",
+        "breaks": "Your Patch broke the Data Pool. Every feed in Night City is carrying it."
+      }
     }
   }
 }

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.24.0
+
+Patchwork, the city's social feed. Untested at a live table; the traction numbers are the module's own.
+
+- **Patchwork** is a window of its own, apart from the home suite: a button in the Actors sidebar, a seedling in the
+  Token Controls toolbar, a macro, and `api.patchwork()`. It needs a GM online, who writes every change.
+- **Accounts and Patches.** A character has up to three accounts (the first carries their name, the others are alts
+  seen only as a handle); the GM makes NPC accounts. A Patch is text and an optional picture, with replies and likes.
+  Pictures come from Foundry's own file picker and its upload permission, or a pasted address.
+- **Traction.** The poster pushes a Patch once: a Rocker's Charismatic Impact, a Media's Credibility, or the best of
+  Composition, Photography/Film, Wardrobe & Style and Persuasion, on the system's roll card. Reputation, followers, a
+  trending topic, a picture and a tagged faction add to it. Noticed at 13, Trending at 17, Viral at 21, and at 25 it
+  breaks the Data Pool: followers, tips, a Rocker's fans, and a +1 Reputation button for the GM. All of it is the
+  GM's to change in the Rules view.
+- **Screamsheet feeds.** The GM makes feeds; characters subscribe by the month (50eb by default) and read their
+  stories in full. The City Wire is free. A feed can need a Library Search to find.
+- **City news.** The GM writes stories or picks a quick one; the module drafts others from what Neon Hub and Neon
+  Combat Manager record (Standing, Heat, Reputation, gigs, headquarters, a security response, chases, Extreme
+  Cyberpsychosis), each with a switch, held on a News Desk until published. Neon Hub's published screamsheets are
+  carried too. With Neon Hub 1.40.0 and Neon Combat Manager 1.83.0 these come from their hooks.
+- **The traction card reads two ways.** The poster's player sees Patchwork's notice to them ("Your Patch is
+  trending"); the GM sees the roll against the next DV and the Reputation button.
+- **Night City Messenger.** Friends on Patchwork swap contact cards, so each has the other's number; stories arrive
+  in subscribers' Agents with an Open in Patchwork button; no posting from a dead zone. Through its public API only.
+
 ## 1.23.0
 
 - **Bulletin Boards.** A new kind of place the GM makes in the Architect. Jacking into one opens the board, not

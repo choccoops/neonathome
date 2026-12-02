@@ -1,0 +1,308 @@
+{{#*inline "socialFriendButtons"}}
+{{#if canFriend}}
+  {{#if friends}}
+    {{#if canMessage}}<button type="button" class="nah-mini" data-action="socialMessage" data-tooltip="{{localize "NEONHOME.Social.Friend.Message"}}"><i class="fa-solid fa-envelope"></i></button>{{/if}}
+    <button type="button" class="nah-mini" data-action="socialUnfriend" data-tooltip="{{localize "NEONHOME.Social.Friend.Remove"}}"><i class="fa-solid fa-user-minus"></i></button>
+  {{else}}{{#if asked}}
+    <span class="nah-chip">{{localize "NEONHOME.Social.Friend.Asked"}}</span>
+    <button type="button" class="nah-mini" data-action="socialUnfriend" data-tooltip="{{localize "NEONHOME.Social.Friend.Cancel"}}"><i class="fa-solid fa-xmark"></i></button>
+  {{else}}{{#if asksMe}}
+    <button type="button" data-action="socialFriend"><i class="fa-solid fa-check"></i> {{localize "NEONHOME.Social.Friend.Accept"}}</button>
+  {{else}}
+    <button type="button" class="nah-mini" data-action="socialFriend" data-tooltip="{{localize "NEONHOME.Social.Friend.Add"}}"><i class="fa-solid fa-user-plus"></i></button>
+  {{/if}}{{/if}}{{/if}}
+{{/if}}
+{{/inline}}
+<div class="nah-social-shell{{#if busy}} is-busy{{/if}}">
+  <header class="nah-social-top">
+    <div class="nah-social-brand">
+      <i class="fa-solid fa-seedling"></i>
+      <div>
+        <h2>{{localize "NEONHOME.Social.Title"}}</h2>
+        <small>{{localize "NEONHOME.Social.Tagline"}}</small>
+      </div>
+    </div>
+    <div class="nah-social-who">
+      {{#if accounts.length}}
+      <label>{{localize "NEONHOME.Social.PostingAs"}}
+        <select data-social-account>
+          {{#if gm}}<option value="">{{localize "NEONHOME.Social.JustReading"}}</option>{{/if}}
+          {{#each accounts}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </label>
+      {{/if}}
+      {{#if me}}
+      <span class="nah-chip nah-social-followers" data-tooltip="{{localize "NEONHOME.Social.Followers"}}"><i class="fa-solid fa-users"></i> {{me.followers}}</span>
+      {{#if me.fans}}<span class="nah-chip" data-tooltip="{{localize "NEONHOME.Social.FansHint"}}"><i class="fa-solid fa-microphone-lines"></i> {{me.fans}}</span>{{/if}}
+      <button type="button" class="nah-mini" data-action="socialEditAccount" data-tooltip="{{localize "NEONHOME.Social.Account.Edit"}}"><i class="fa-solid fa-user-pen"></i></button>
+      {{/if}}
+      {{#if canCreate}}<button type="button" class="nah-mini" data-action="socialNewAccount" data-tooltip="{{localize "NEONHOME.Social.Account.New"}}"><i class="fa-solid fa-user-plus"></i></button>{{/if}}
+      {{#if gm}}<button type="button" class="nah-mini" data-action="socialNpc" data-tooltip="{{localize "NEONHOME.Social.Account.NewNpc"}}"><i class="fa-solid fa-user-secret"></i></button>{{/if}}
+    </div>
+  </header>
+
+  <nav class="nah-tabs nah-social-nav">
+    {{#each views}}
+    <button type="button" data-action="socialView" data-view="{{id}}" class="{{#if active}}active{{/if}}"><i class="{{icon}}"></i> {{label}}{{#if badge}} <b class="nah-social-count">{{badge}}</b>{{/if}}</button>
+    {{/each}}
+  </nav>
+
+  <section class="nah-social-main">
+    {{#unless me}}{{#unless reader}}
+    <div class="nah-callout nah-social-welcome">
+      <p>{{localize "NEONHOME.Social.Welcome"}}</p>
+      {{#if canCreate}}<button type="button" data-action="socialNewAccount"><i class="fa-solid fa-user-plus"></i> {{localize "NEONHOME.Social.Account.New"}}</button>{{/if}}
+    </div>
+    {{/unless}}{{/unless}}
+
+    {{#if view.timeline}}
+    {{#if compose}}{{#with compose}}
+    <div class="nah-social-compose">
+      <textarea data-social-draft="text" maxlength="{{max}}" rows="3" placeholder="{{localize "NEONHOME.Social.Compose.Hint"}}">{{text}}</textarea>
+      {{#if image}}
+      <figure class="nah-social-attached"><img src="{{image}}" alt=""><button type="button" class="nah-mini" data-action="socialClearImage" data-tooltip="{{localize "NEONHOME.Social.Compose.NoImage"}}"><i class="fa-solid fa-xmark"></i></button></figure>
+      {{/if}}
+      <div class="nah-social-compose-row">
+        {{#if canBrowse}}<button type="button" class="nah-mini" data-action="socialPickImage" data-tooltip="{{localize "NEONHOME.Social.Compose.Pick"}}"><i class="fa-solid fa-file-image"></i></button>{{/if}}
+        {{#if canUrl}}<input type="text" data-social-draft="image" value="{{image}}" placeholder="{{localize "NEONHOME.Social.Compose.ImageHint"}}">{{/if}}
+        {{#if topics.length}}
+        <select data-social-draft="topic" data-tooltip="{{localize "NEONHOME.Social.Compose.Topic"}}">
+          <option value="">{{localize "NEONHOME.Social.Compose.NoTopic"}}</option>
+          {{#each topics}}<option value="{{id}}" {{#if selected}}selected{{/if}}>#{{name}}</option>{{/each}}
+        </select>
+        {{/if}}
+        {{#if factions.length}}
+        <select data-social-draft="faction" data-tooltip="{{localize "NEONHOME.Social.Compose.Faction"}}">
+          <option value="">{{localize "NEONHOME.Social.Compose.NoFaction"}}</option>
+          {{#each factions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+        </select>
+        {{/if}}
+        <span class="nah-social-left" data-social-left></span>
+        <button type="button" class="nah-social-send" data-action="socialPost"><i class="fa-solid fa-paper-plane"></i> {{localize "NEONHOME.Social.Compose.Post"}}</button>
+      </div>
+      {{#if noImage}}<p class="nah-hint">{{localize "NEONHOME.Social.Compose.NoUpload"}}</p>{{/if}}
+    </div>
+    {{/with}}{{/if}}
+
+    <div class="nah-social-filters">
+      {{#each filters}}<button type="button" class="nah-mini{{#if active}} active{{/if}}" data-action="socialFilter" data-filter="{{id}}">{{label}}</button>{{/each}}
+      {{#if me}}<span class="nah-hint">{{localize "NEONHOME.Social.PushesLeft" n=me.pushes}}</span>{{/if}}
+    </div>
+
+    <ol class="nah-social-posts">
+      {{#each posts}}
+      <li data-post="{{id}}" class="nah-social-post{{#if news}} is-news{{/if}}{{#if breaking}} is-breaking{{/if}}{{#if pinned}} is-pinned{{/if}}{{#if hidden}} is-hidden{{/if}}{{#if own}} is-mine{{/if}}{{#if focus}} is-focus{{/if}}">
+        <header>
+          {{#if news}}
+            {{#if feedImg}}<img class="nah-social-avatar" src="{{feedImg}}" alt="">{{else}}<i class="nah-social-avatar fa-solid fa-newspaper"></i>{{/if}}
+            <div><b>{{feed}}</b>{{#if byline}} <small>{{byline}}</small>{{/if}}</div>
+            {{#if breaking}}<span class="nah-badge nah-badge-danger">{{localize "NEONHOME.Social.Breaking"}}</span>{{/if}}
+          {{else}}
+            <a data-action="socialProfile" data-account="{{author.id}}">{{#if author.avatar}}<img class="nah-social-avatar" src="{{author.avatar}}" alt="">{{else}}<i class="nah-social-avatar fa-solid fa-user"></i>{{/if}}</a>
+            <div><a data-action="socialProfile" data-account="{{author.id}}"><b>@{{author.handle}}</b></a>{{#if author.name}} <small>{{author.name}}</small>{{/if}}</div>
+          {{/if}}
+          {{#if pinned}}<i class="fa-solid fa-thumbtack" data-tooltip="{{localize "NEONHOME.Social.Pinned"}}"></i>{{/if}}
+          {{#if topic}}<span class="nah-chip nah-social-topic">#{{topic}}</span>{{/if}}
+          {{#if faction}}<span class="nah-chip">{{faction}}</span>{{/if}}
+          {{#if pushed}}<span class="nah-badge nah-social-tier is-{{pushed.key}}" data-tooltip="{{localize "NEONHOME.Social.PushTotal" total=pushed.total}}">{{pushed.tier}}</span>{{/if}}
+          <time>{{date}}</time>
+        </header>
+        {{#if headline}}<h3>{{headline}}</h3>{{/if}}
+        {{#if locked}}
+        <p class="nah-social-locked"><i class="fa-solid fa-lock"></i> {{localize "NEONHOME.Social.Locked" feed=feed}}</p>
+        {{else}}
+        {{#if text}}<p class="nah-social-text">{{text}}</p>{{/if}}
+        {{#if image}}<a class="nah-social-image" data-action="socialImage" data-src="{{image}}"><img src="{{image}}" alt="" loading="lazy"></a>{{/if}}
+        {{/if}}
+        {{#if replies.length}}
+        <ul class="nah-social-replies">
+          {{#each replies}}
+          <li data-reply="{{id}}"><b>@{{handle}}</b> <span>{{text}}</span>{{#if canRemove}}<button type="button" class="nah-mini" data-action="socialRemove" data-tooltip="{{localize "NEONHOME.Social.Delete"}}"><i class="fa-solid fa-xmark"></i></button>{{/if}}</li>
+          {{/each}}
+        </ul>
+        {{/if}}
+        <footer>
+          <button type="button" class="nah-mini{{#if liked}} active{{/if}}" data-action="socialLike" {{#unless canAct}}disabled{{/unless}} data-tooltip="{{localize "NEONHOME.Social.Like"}}"><i class="fa-solid fa-heart"></i> {{likes}}</button>
+          {{#if canAct}}
+          <input type="text" data-social-reply maxlength="500" placeholder="{{localize "NEONHOME.Social.ReplyHint"}}">
+          <button type="button" class="nah-mini" data-action="socialReply" data-tooltip="{{localize "NEONHOME.Social.Reply"}}"><i class="fa-solid fa-reply"></i></button>
+          {{/if}}
+          {{#if canPush}}<button type="button" class="nah-social-push" data-action="socialPush" {{#if pushOff}}disabled{{/if}} data-tooltip="{{localize "NEONHOME.Social.PushHint"}}"><i class="fa-solid fa-bullhorn"></i> {{localize "NEONHOME.Social.PushIt"}}</button>{{/if}}
+          <span class="nah-social-mod">
+            {{#if ../gm}}
+            <button type="button" class="nah-mini" data-action="socialModerate" data-how="pin" data-tooltip="{{localize "NEONHOME.Social.Pin"}}"><i class="fa-solid fa-thumbtack"></i></button>
+            <button type="button" class="nah-mini" data-action="socialModerate" data-how="hide" data-tooltip="{{localize "NEONHOME.Social.Hide"}}"><i class="fa-solid fa-eye-slash"></i></button>
+            {{/if}}
+            {{#if canRemove}}<button type="button" class="nah-mini" data-action="socialRemove" data-tooltip="{{localize "NEONHOME.Social.Delete"}}"><i class="fa-solid fa-trash"></i></button>{{/if}}
+          </span>
+        </footer>
+      </li>
+      {{else}}
+      <li class="nah-empty">{{localize "NEONHOME.Social.Empty"}}</li>
+      {{/each}}
+    </ol>
+    {{/if}}
+
+    {{#if view.feeds}}
+    <p class="nah-note">{{localize "NEONHOME.Social.Feed.Note"}}{{#if character}} <b>{{character}}</b>{{/if}}</p>
+    {{#if gm}}<p><button type="button" data-action="socialFeedEdit"><i class="fa-solid fa-plus"></i> {{localize "NEONHOME.Social.Feed.New"}}</button></p>{{/if}}
+    <ul class="nah-social-feeds">
+      {{#each feeds}}
+      <li data-feed="{{id}}" class="{{#if subscribed}}is-on{{/if}}{{#if wire}} is-wire{{/if}}">
+        {{#if img}}<img src="{{img}}" alt="">{{else}}<i class="fa-solid fa-newspaper"></i>{{/if}}
+        <div>
+          <b>{{name}}</b>
+          <span class="nah-chip">{{priceLabel}}</span>
+          {{#if dv}}<span class="nah-chip" data-tooltip="{{localize "NEONHOME.Social.Feed.DvHint"}}">{{localize "NEONHOME.Social.Feed.DvChip" dv=dv}}</span>{{/if}}
+          {{#if blurb}}<p>{{blurb}}</p>{{/if}}
+          <small>{{localize "NEONHOME.Social.Feed.Counts" stories=stories readers=readers}}</small>
+        </div>
+        <span class="nah-social-mod">
+          {{#if wire}}<span class="nah-badge nah-badge-live">{{localize "NEONHOME.Social.Feed.Everyone"}}</span>
+          {{else}}{{#if canSubscribe}}
+            {{#if subscribed}}<button type="button" data-action="socialUnsubscribe"><i class="fa-solid fa-bell-slash"></i> {{localize "NEONHOME.Social.Feed.Unsubscribe"}}</button>
+            {{else}}<button type="button" data-action="socialSubscribe"><i class="fa-solid fa-bell"></i> {{localize "NEONHOME.Social.Feed.Subscribe"}}</button>{{/if}}
+          {{/if}}{{/if}}
+          {{#if ../gm}}
+          <button type="button" class="nah-mini" data-action="socialNews" data-tooltip="{{localize "NEONHOME.Social.Desk.Write"}}"><i class="fa-solid fa-pen-nib"></i></button>
+          <button type="button" class="nah-mini" data-action="socialFeedEdit" data-tooltip="{{localize "NEONHOME.Social.Feed.Edit"}}"><i class="fa-solid fa-pen"></i></button>
+          {{#unless wire}}<button type="button" class="nah-mini" data-action="socialFeedDelete" data-tooltip="{{localize "NEONHOME.Social.Delete"}}"><i class="fa-solid fa-trash"></i></button>{{/unless}}
+          {{/if}}
+        </span>
+      </li>
+      {{/each}}
+    </ul>
+    {{/if}}
+
+    {{#if view.people}}
+    {{#if profile}}{{#with profile}}
+    <div class="nah-social-profile" data-account="{{id}}">
+      <header>
+        {{#if avatar}}<img class="nah-social-avatar is-big" src="{{avatar}}" alt="">{{else}}<i class="nah-social-avatar is-big fa-solid fa-user"></i>{{/if}}
+        <div>
+          <h3>@{{handle}}{{#if alt}} <span class="nah-chip">{{localize "NEONHOME.Social.Alt"}}</span>{{/if}}{{#if npc}} <span class="nah-chip">{{localize "NEONHOME.Social.Npc"}}</span>{{/if}}</h3>
+          {{#if name}}<small>{{name}}</small>{{/if}}
+          {{#if bio}}<p>{{bio}}</p>{{/if}}
+          <p class="nah-social-stats"><span><b>{{followers}}</b> {{localize "NEONHOME.Social.Followers"}}</span><span><b>{{patches}}</b> {{localize "NEONHOME.Social.Patches"}}</span>{{#if fans}}<span><b>{{fans}}</b> {{localize "NEONHOME.Social.Fans"}}</span>{{/if}}</p>
+          {{#if number}}<p class="nah-social-number"><i class="fa-solid fa-phone"></i> {{number}}</p>{{/if}}
+        </div>
+        <span class="nah-social-mod">
+          {{> socialFriendButtons this}}
+          {{#if canEdit}}
+          <button type="button" class="nah-mini" data-action="socialEditAccount" data-tooltip="{{localize "NEONHOME.Social.Account.Edit"}}"><i class="fa-solid fa-user-pen"></i></button>
+          <button type="button" class="nah-mini" data-action="socialDeleteAccount" data-tooltip="{{localize "NEONHOME.Social.Delete"}}"><i class="fa-solid fa-trash"></i></button>
+          {{/if}}
+          <button type="button" class="nah-mini" data-action="socialProfile" data-account="" data-tooltip="{{localize "NEONHOME.Social.Back"}}"><i class="fa-solid fa-arrow-left"></i></button>
+        </span>
+      </header>
+      <ol class="nah-social-posts is-compact">
+        {{#each posts}}
+        <li class="nah-social-post"><header>{{#if pushed}}<span class="nah-badge">{{pushed}}</span>{{/if}}<time>{{date}}</time></header>{{#if text}}<p class="nah-social-text">{{text}}</p>{{/if}}{{#if image}}<a class="nah-social-image" data-action="socialImage" data-src="{{image}}"><img src="{{image}}" alt="" loading="lazy"></a>{{/if}}</li>
+        {{else}}
+        <li class="nah-empty">{{localize "NEONHOME.Social.Empty"}}</li>
+        {{/each}}
+      </ol>
+    </div>
+    {{/with}}{{else}}
+    {{#if requests.length}}
+    <div class="nah-alert">
+      {{localize "NEONHOME.Social.Friend.Requests"}}
+      {{#each requests}}<span class="nah-social-request" data-account="{{id}}"><b>@{{handle}}</b> <button type="button" class="nah-mini" data-action="socialFriend"><i class="fa-solid fa-check"></i> {{localize "NEONHOME.Social.Friend.Accept"}}</button><button type="button" class="nah-mini" data-action="socialUnfriend"><i class="fa-solid fa-xmark"></i></button></span>{{/each}}
+    </div>
+    {{/if}}
+    {{#if numbers}}<p class="nah-note">{{localize "NEONHOME.Social.Friend.Note"}}</p>{{/if}}
+    <ul class="nah-social-people">
+      {{#each people}}
+      <li data-account="{{id}}" class="{{#if me}}is-me{{/if}}{{#if friends}} is-friend{{/if}}">
+        <a data-action="socialProfile">{{#if avatar}}<img class="nah-social-avatar" src="{{avatar}}" alt="">{{else}}<i class="nah-social-avatar fa-solid fa-user"></i>{{/if}}</a>
+        <div>
+          <a data-action="socialProfile"><b>@{{handle}}</b></a>{{#if name}} <small>{{name}}</small>{{/if}}
+          {{#if alt}}<span class="nah-chip">{{localize "NEONHOME.Social.Alt"}}</span>{{/if}}{{#if npc}}<span class="nah-chip">{{localize "NEONHOME.Social.Npc"}}</span>{{/if}}
+          {{#if number}}<span class="nah-chip nah-social-number"><i class="fa-solid fa-phone"></i> {{number}}</span>{{/if}}
+          {{#if bio}}<p>{{bio}}</p>{{/if}}
+        </div>
+        <span class="nah-chip"><i class="fa-solid fa-users"></i> {{followers}}</span>
+        <span class="nah-social-mod">{{> socialFriendButtons this}}</span>
+      </li>
+      {{else}}
+      <li class="nah-empty">{{localize "NEONHOME.Social.NoPeople"}}</li>
+      {{/each}}
+    </ul>
+    {{/if}}
+    {{/if}}
+
+    {{#if view.desk}}
+    <div class="nah-social-desk">
+      <p class="nah-social-deskbar">
+        <button type="button" data-action="socialNews"><i class="fa-solid fa-pen-nib"></i> {{localize "NEONHOME.Social.Desk.Write"}}</button>
+        <button type="button" data-action="socialBreaking"><i class="fa-solid fa-tower-broadcast"></i> {{localize "NEONHOME.Social.Desk.Quick"}}</button>
+      </p>
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Desk.Waiting2"}}</h3>
+      <p class="nah-hint">{{#if autoPublish}}{{localize "NEONHOME.Social.Desk.Auto"}}{{else}}{{localize "NEONHOME.Social.Desk.Held"}}{{/if}}</p>
+      <ul class="nah-social-drafts">
+        {{#each drafts}}
+        <li data-draft="{{id}}">
+          <div><span class="nah-chip">{{source}}</span> <b>{{headline}}</b><p>{{text}}</p></div>
+          <span class="nah-social-mod">
+            <button type="button" data-action="socialDraft" data-how="publish"><i class="fa-solid fa-check"></i> {{localize "NEONHOME.Social.Desk.Publish"}}</button>
+            <button type="button" class="nah-mini" data-action="socialNews" data-tooltip="{{localize "NEONHOME.Social.Desk.EditFirst"}}"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="nah-mini" data-action="socialDraft" data-how="drop" data-tooltip="{{localize "NEONHOME.Social.Desk.Drop"}}"><i class="fa-solid fa-trash"></i></button>
+          </span>
+        </li>
+        {{else}}
+        <li class="nah-hint">{{localize "NEONHOME.Social.Desk.None"}}</li>
+        {{/each}}
+      </ul>
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Desk.Topics"}}</h3>
+      <p class="nah-hint">{{localize "NEONHOME.Social.Desk.TopicsHint"}}</p>
+      <p class="nah-social-topics">
+        {{#each topics}}<span class="nah-chip nah-social-topic" data-topic="{{id}}">#{{name}} <a data-action="socialTopicRemove"><i class="fa-solid fa-xmark"></i></a></span>{{/each}}
+        <input type="text" data-social-topic maxlength="40" placeholder="{{localize "NEONHOME.Social.Desk.TopicHint"}}">
+        <button type="button" class="nah-mini" data-action="socialTopicAdd"><i class="fa-solid fa-plus"></i></button>
+      </p>
+    </div>
+    {{/if}}
+
+    {{#if view.rules}}{{#with rules}}
+    <form class="nah-social-rules" data-social-rules onsubmit="return false">
+      <p class="nah-note">{{localize "NEONHOME.Social.Rules.Note"}}</p>
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Rules.Traction"}}</h3>
+      <table class="nah-table">
+        <thead><tr><th>{{localize "NEONHOME.Social.Rules.Tier"}}</th><th>DV</th><th>{{localize "NEONHOME.Social.Rules.Gain"}}</th></tr></thead>
+        <tbody>
+          {{#each tiers}}<tr><td>{{label}}</td><td><input type="number" name="dv.{{key}}" value="{{dv}}" min="2" max="60"></td><td><input type="number" name="gain.{{key}}" value="{{gain}}" min="0"></td></tr>{{/each}}
+        </tbody>
+      </table>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.PushPerDay"}}</label><input type="number" name="pushPerDay" value="{{pushPerDay}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Ratio"}}</label><input type="number" name="ratio" value="{{ratio}}" min="0"></div>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="tips" {{checked tips}}> {{localize "NEONHOME.Social.Rules.Tips"}}</label><input type="number" name="tipMult" value="{{tipMult}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Rep"}}</label><input type="number" name="repEvery" value="{{repEvery}}" min="0"><input type="number" name="repMax" value="{{repMax}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Steps"}}</label><input type="text" name="followerSteps" value="{{followerSteps}}"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Topic"}}</label><input type="number" name="topicBonus" value="{{topicBonus}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Image"}}</label><input type="number" name="imageBonus" value="{{imageBonus}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Faction"}}</label><input type="number" name="factionBonus" value="{{factionBonus}}" min="0"><input type="number" name="factionAt" value="{{factionAt}}" min="1" max="10"></div>
+
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Rules.Accounts"}}</h3>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.MaxAccounts"}}</label><input type="number" name="maxAccounts" value="{{maxAccounts}}" min="1" max="10"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.FeedPrice"}}</label><input type="number" name="feedPrice" value="{{feedPrice}}" min="0"></div>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="urls" {{checked urls}}> {{localize "NEONHOME.Social.Rules.Urls"}}</label></div>
+
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Rules.Messenger"}}</h3>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="mail" {{checked mail}}> {{localize "NEONHOME.Social.Rules.Mail"}}</label></div>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="shareNumbers" {{checked shareNumbers}}> {{localize "NEONHOME.Social.Rules.ShareNumbers"}}</label></div>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="deadZone" {{checked deadZone}}> {{localize "NEONHOME.Social.Rules.DeadZone"}}</label></div>
+
+      <h3 class="nah-kicker">{{localize "NEONHOME.Social.Rules.News"}}</h3>
+      <div class="form-group"><label class="checkbox"><input type="checkbox" name="autoPublish" {{checked autoPublish}}> {{localize "NEONHOME.Social.Rules.AutoPublish"}}</label></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.NameAtRep"}}</label><input type="number" name="nameAtRep" value="{{nameAtRep}}" min="0" max="11"></div>
+      <div class="nah-social-sources">
+        {{#each sources}}<label class="checkbox"><input type="checkbox" name="news.{{key}}" {{checked on}}> {{label}}</label>{{/each}}
+      </div>
+      <footer class="form-footer">
+        <button type="button" data-action="socialRulesSave"><i class="fa-solid fa-floppy-disk"></i> {{localize "NEONHOME.Social.Save"}}</button>
+        <button type="button" data-action="socialRulesReset"><i class="fa-solid fa-rotate-left"></i> {{localize "NEONHOME.Social.Rules.Reset"}}</button>
+      </footer>
+    </form>
+    {{/with}}{{/if}}
+  </section>
+</div>

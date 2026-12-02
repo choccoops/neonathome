@@ -24,7 +24,8 @@ const GLYPHS = {
   perks: `<circle cx="256" cy="140" r="34"/><circle cx="160" cy="372" r="34"/><circle cx="352" cy="372" r="34"/><path d="M240 170l-66 172M272 170l66 172M194 372h124"/>`,
   spendIp: `<path d="M148 268l108-100 108 100M148 364l108-100 108 100"/>`,
   inspire: `<path d="M256 112l42 92 100 12-74 68 20 98-88-50-88 50 20-98-74-68 100-12z"/>`,
-  dive: `<circle cx="256" cy="128" r="26"/><circle cx="186" cy="256" r="26"/><circle cx="326" cy="256" r="26"/><circle cx="256" cy="384" r="26"/><path d="M242 150l-42 82M270 150l42 82M200 280l42 82M312 280l-42 82"/>`
+  dive: `<circle cx="256" cy="128" r="26"/><circle cx="186" cy="256" r="26"/><circle cx="326" cy="256" r="26"/><circle cx="256" cy="384" r="26"/><path d="M242 150l-42 82M270 150l42 82M200 280l42 82M312 280l-42 82"/>`,
+  patchwork: `<path d="M256 400V236M256 300c-76 0-116-40-116-112 76 0 116 40 116 112zM256 236c0-64 36-104 108-104 0 64-36 104-108 104z"/>`
 };
 
 function icon(key) {
@@ -49,6 +50,7 @@ const MACROS = [
   { key: "perks", name: "Perk Tree", call: "home.perkTree(who)", what: "the Perk Tree" },
   { key: "spendIp", name: "Spend IP", call: "home.spendIp(who)", what: "Spend IP" },
   { key: "dive", name: "Deep Dive", call: "home.deepDive(who)", what: "the Deep Dive" },
+  { key: "patchwork", name: "Patchwork", call: "home.patchwork(who)", what: "Patchwork (the city's social feed)" },
   { key: "inspire", name: "Give Inspiration", call: "home.giveInspiration()", gm: "give 1 Inspiration to each selected token's character, announced in chat" }
 ];
 

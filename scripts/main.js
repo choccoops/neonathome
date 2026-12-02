@@ -43,6 +43,10 @@ import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
 import { RelicOps } from "./home/relic-ops.js";
+import { SocialApp } from "./apps/social-app.js";
+import { SocialOps, SOCIAL_PUSH } from "./home/social-ops.js";
+import { SocialNews } from "./home/social-news.js";
+import { SocialMsg, NC_MESSENGER } from "./home/social-msg.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -255,7 +259,38 @@ Hooks.once("init", () => {
     drop: (actor, itemId) => MaintOps.dropItem(actor, actor.items.get(itemId)),
     /** Open Neon At Home's settings for an item (GM). */
     configureItem: (item) => ItemConfig.open(item),
-    apps: { HomeApp, ItemConfig, RulesConfig, DiveApp }
+    /** Open Patchwork, the city's social feed, on this client (posting as that character's account when given one). */
+    patchwork: (actor = null, options = {}) => SocialApp.open({ ...options, actor }),
+    /**
+     * Patchwork, for macros and other modules. Rules that stop a call become warnings.
+     * state(): the whole record (accounts, posts, feeds, subs, topics, friends, drafts); rules(): the GM's numbers.
+     * show(userIds?, { view, post }) (GM): open it on players' screens.
+     * createAccount(actor, { handle, bio, avatar }), createNpc({ handle, name, followers, contact }) (GM).
+     * post(accountId, { text, image, topic, faction }), reply(accountId, postId, text), push(actor, postId): the traction roll.
+     * saveFeed({ id?, name, blurb, img, price, dv }) (GM), subscribe(actor, feedId), unsubscribe(actor, feedId).
+     * news({ feed, headline, text, image, breaking, byline }) (GM): publish a story now.
+     * report(source, { headline, text, image }) (GM): a story as the module writes them, held on the News Desk unless
+     *   the GM publishes those straight away; `source` is one of the switches in the Rules ("gig", "chase", "viral"...).
+     * topic(name) / topic("", id) (GM): add or drop a trending topic. friend(fromAccountId, toAccountId).
+     */
+    social: {
+      state: () => SocialOps.state,
+      rules: () => SocialOps.rules,
+      show: (userIds = null, options = {}) => HomeSocket.emit("openPatchwork", options, userIds ?? game.users.filter((u) => u.active && !u.isGM).map((u) => u.id)),
+      createAccount: (actor, data) => guarded(() => SocialOps.createAccount(actor, data)),
+      createNpc: (data) => guarded(() => SocialOps.createNpc(data)),
+      post: (accountId, data) => guarded(() => SocialOps.post(accountId, data)),
+      reply: (accountId, postId, text) => guarded(() => SocialOps.reply(accountId, postId, text)),
+      push: (actor, postId, options) => guarded(() => SocialOps.push(actor, postId, options)),
+      saveFeed: (data) => guarded(() => SocialOps.saveFeed(data)),
+      subscribe: (actor, feedId, options) => guarded(() => SocialOps.subscribe(actor, feedId, options)),
+      unsubscribe: (actor, feedId) => guarded(() => SocialOps.unsubscribe(actor, feedId)),
+      news: (story) => guarded(() => SocialOps.news(story)),
+      report: (source, story) => SocialOps.report(source, story),
+      topic: (name, removeId = "") => guarded(() => SocialOps.topic(name, removeId)),
+      friend: (fromId, toId) => guarded(() => SocialOps.friend(fromId, toId))
+    },
+    apps: { HomeApp, ItemConfig, RulesConfig, DiveApp, SocialApp }
   };
 
   Compat.loadTemplates([`${TEMPLATE_PATH}/shell.hbs`, ...features().map((f) => f.template)]);
@@ -269,6 +304,9 @@ Hooks.once("ready", () => {
   DowntimeOps.init();
   BoardOps.init();
   CacheOps.init();
+  SocialOps.init();
+  SocialNews.init();
+  HomeSocket.on("openPatchwork", ({ view, post }) => SocialApp.open({ view, post }));
   HomeSocket.on("openHome", ({ tab }) => (tab === "biomonitor" ? BiomonitorApp.open() : HomeApp.open(null, { tab })));
   if (game.user.isGM && game.system.id !== SYSTEM_ID) ui.notifications.warn(L("NEONHOME.Error.WrongSystem", { system: game.system.title }));
 });
@@ -810,32 +848,86 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (Settings.get("perks") !== false) button("neon-home-perks", "fa-solid fa-diagram-project", "NEONHOME.Perks.Short", () => PerksApp.open());
   if (Settings.get("spendIp") !== false) button("neon-home-ip", "fa-solid fa-angles-up", "NEONHOME.IP.Short", () => SpendIPApp.open(selectedCharacter()));
   if (Settings.get("deckTab") !== false && game.user.isGM) button("neon-home-dive", "fa-solid fa-network-wired", "NEONHOME.Dive.Short", () => DiveApp.open());
+  if (SocialOps.on) button("neon-home-patchwork", "fa-solid fa-seedling", "NEONHOME.Social.Short", () => SocialApp.open());
 });
 
 /** A home button in the left toolbar's Token Controls. v12 passes an array, v13 an object. */
 Hooks.on("getSceneControlButtons", (controls) => {
   const tool = { name: "neonHome", title: "NEONHOME.Title", icon: "fa-solid fa-house-chimney-window", button: true, visible: true };
+  const patchworkTool = { name: "neonPatchwork", title: "NEONHOME.Social.Title", icon: "fa-solid fa-seedling", button: true, visible: true };
   if (Array.isArray(controls)) {
-    controls.find((c) => c.name === "token")?.tools.push({ ...tool, onClick: () => HomeApp.open() });
+    const tools = controls.find((c) => c.name === "token")?.tools;
+    tools?.push({ ...tool, onClick: () => HomeApp.open() });
+    if (SocialOps.on) tools?.push({ ...patchworkTool, onClick: () => SocialApp.open() });
     return;
   }
   const token = controls.tokens ?? controls.token;
   if (!token) return;
   token.tools.neonHome = { ...tool, order: Object.keys(token.tools).length, onChange: () => HomeApp.open() };
+  if (SocialOps.on) token.tools.neonPatchwork = { ...patchworkTool, order: Object.keys(token.tools).length, onChange: () => SocialApp.open() };
 });
 
 // With no scene on the canvas Foundry ignores tool clicks.
 Hooks.on("renderSceneControls", (app, html) => {
   if (canvas?.ready) return;
-  const button = Compat.element(html)?.querySelector('[data-tool="neonHome"]');
-  if (!button || button.dataset.neonHome) return;
-  button.dataset.neonHome = "1";
-  button.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    HomeApp.open();
-  });
+  for (const [name, open] of [["neonHome", () => HomeApp.open()], ["neonPatchwork", () => SocialApp.open()]]) {
+    const button = Compat.element(html)?.querySelector(`[data-tool="${name}"]`);
+    if (!button || button.dataset.neonHome) continue;
+    button.dataset.neonHome = "1";
+    button.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      open();
+    });
+  }
 });
+
+/* ------------------------------------------ */
+/*  Patchwork                                 */
+/* ------------------------------------------ */
+
+Hooks.on(`${MODULE_ID}.socialChanged`, () => {
+  SocialApp.refresh();
+  if (!SocialOps.on) SocialApp.instance?.close();
+});
+
+// Night City Messenger: an "Open in Patchwork" button under the mail Patchwork sent.
+const patchworkMail = () => SocialMsg.buttons((messageId) => SocialOps.state.mail[messageId] ?? null, (post) => SocialApp.open({ post }), L("NEONHOME.Social.Mail.Open"));
+Hooks.once(`${NC_MESSENGER}.apiReady`, () => patchworkMail());
+Hooks.once("ready", () => patchworkMail());
+
+/**
+ * The traction card is one message read two ways: the poster's players see Patchwork's notice to
+ * them ("Your Patch is trending"), the GM sees the roll against the DVs and, for a Patch that
+ * went viral, the "+1 Reputation" button. Everyone else sees neither.
+ */
+function bindSocialCard(message, html) {
+  const root = html?.[0] ?? html;
+  const flag = message.getFlag?.(MODULE_ID, SOCIAL_PUSH);
+  if (!root?.querySelectorAll || !flag || root.dataset?.nahSocial) return;
+  const ours = !!(message.author ?? message.user)?.isGM;
+  if (root.dataset) root.dataset.nahSocial = "1";
+  const mine = !game.user.isGM && !!fromUuidSync(flag.actor)?.isOwner;
+  if (!mine) for (const el of root.querySelectorAll("[data-nah-social-you]")) el.remove();
+  if (!game.user.isGM || !ours) for (const el of root.querySelectorAll("[data-nah-social-gm]")) el.remove();
+  for (const button of root.querySelectorAll("[data-nah-social]")) {
+    if (!game.user.isGM || !ours) {
+      button.remove();
+      continue;
+    }
+    if (flag.given) {
+      button.disabled = true;
+      continue;
+    }
+    button.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      button.disabled = true;
+      HomeOps.run(() => SocialOps.grantReputation(message));
+    });
+  }
+}
+Hooks.on("renderChatMessage", (m, h) => bindSocialCard(m, h));
+Hooks.on("renderChatMessageHTML", (m, h) => bindSocialCard(m, h));
 
 /* ------------------------------------------ */
 /*  Perks                                     */

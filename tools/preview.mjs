@@ -38,7 +38,7 @@ const page = (title, body, { width = 1220, height = 840, cls = "" } = {}) => `<!
   .window-content > * { flex: 1; min-height: 0; }
   nav.preview { margin-bottom: 12px; font: 13px Signika, sans-serif; } nav.preview a { color: #05d9e8; margin-right: 12px; }
 </style></head><body>
-<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a></nav>
+<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a></nav>
 <div class="application neon-home ${cls}"><header class="window-header"><i class="window-icon fa-solid fa-house-chimney-window"></i><h1>${title}</h1><i class="fa-solid fa-xmark"></i></header>
 <section class="window-content">${art(body)}</section></div>
 <script>
@@ -292,5 +292,44 @@ const [bp] = await actor.createEmbeddedDocuments("Item", [{ name: "Blueprint: Wh
 await writeFile(path.join(out, "blueprint-config.html"), page("Neon At Home: Blueprint: Whisper Can", render("item-config.hbs", await new ItemConfig(bp)._prepareContext()), { width: 560, height: 760, cls: "nah-config" }));
 const rules = new RulesConfig();
 await writeFile(path.join(out, "rules.html"), page("Carry & Weight Rules", render("rules-config.hbs", await rules._prepareContext()), { width: 720, height: 760, cls: "nah-config" }));
+// Patchwork: its own window, with a few accounts, Patches, a feed and a story on the News Desk
+{
+  const { SocialOps } = await import("../scripts/home/social-ops.js");
+  const { SocialApp } = await import("../scripts/apps/social-app.js");
+  const { CPR } = await import("../scripts/cpr.js");
+  const { makeActor, dice } = await import("../tests/helpers/foundry.mjs");
+  const who = (name, role) => Object.assign(makeActor({ name, type: "character", system: { stats: { cool: { value: 7 } }, reputation: { value: 6 }, wealth: { value: 900, transactions: [] } } }, [{ name: role, type: "role", system: { rank: 6, abilities: [] } }]), { hasPlayerOwner: true });
+  CPR.skillCheck = async () => ({ total: 22, html: "", critFail: false, critSuccess: false });
+  const rocker = who("Kerry Vance", "Rockerboy");
+  const media = who("Lyra Okoye", "Media");
+  const k = (await SocialOps.createAccount(rocker, { handle: "kerry_vance", bio: "Chrome, noise, no apologies. New single out now." })).id;
+  await SocialOps.createAccount(rocker, { handle: "nobody_2070" });
+  const l = (await SocialOps.createAccount(media, { handle: "lyra.reports", bio: "I ask. They hang up." })).id;
+  await SocialOps.createNpc({ handle: "N54_News", name: "Network 54", followers: 2400000, bio: "All the news that fits the feed." });
+  await SocialOps.topic("WatsonBlackout");
+  const topic = SocialOps.state.topics[0].id;
+  const feed = (await SocialOps.saveFeed({ name: "Insider Trading Today", blurb: "Who's buying, who's selling, who's about to be bought.", dv: 15 })).id;
+  await SocialOps.subscribe(media, feed);
+  await SocialOps.news({ feed, headline: "Petrochem slides on CHOOH2 rumor", text: "Three sources say the Badlands refinery is offline. The fourth stopped answering.", byline: "Markets desk" });
+  await SocialOps.news({ headline: "Watson goes dark", text: "Power and the CitiNet are down across Watson. No word on when either comes back.", breaking: true });
+  const first = await SocialOps.post(l, { text: "Six blocks of Watson dark and Night Corp says 'scheduled maintenance'. Scheduled by who?", topic });
+  await SocialOps.reply(k, first.id, "playing a candlelight set at the Totentanz then");
+  await SocialOps.like(k, first.id);
+  const second = await SocialOps.post(k, { text: "Rooftop show tonight. Bring your own generator.", image: "icons/svg/mystery-man.svg".replace(".svg", ".png"), topic });
+  dice.next = [6, 4];
+  await SocialOps.push(rocker, second.id);
+  await SocialOps.post(k, { text: "Soundcheck. If you can hear this from Heywood, we're doing it right." });
+  await SocialOps.friend(k, l);
+  await SocialOps.report("chase", { headline: "High-speed chase tears through Night City", text: "Traffic cams caught vehicles trading paint and worse. Expect closures while the wrecks are cleared." });
+  const social = new SocialApp();
+  social.uiState.account = k;
+  for (const [view, file] of [["timeline", "patchwork"], ["feeds", "patchwork-feeds"], ["people", "patchwork-people"], ["desk", "patchwork-desk"], ["rules", "patchwork-rules"]]) {
+    social.uiState.view = view;
+    await writeFile(path.join(out, `${file}.html`), page("Patchwork", render("social.hbs", await social._prepareContext()), { width: 980, height: 820, cls: "nah-social" }));
+  }
+  social.uiState.view = "people";
+  social.uiState.profile = k;
+  await writeFile(path.join(out, "patchwork-profile.html"), page("Patchwork", render("social.hbs", await social._prepareContext()), { width: 980, height: 820, cls: "nah-social" }));
+}
 await writeFile(path.join(out, "index.html"), page("Neon At Home previews", "<p style='padding:20px'>Pick a page above.</p>", { height: 200 }));
 console.log(`previews written to ${path.relative(root, out)}/`);
