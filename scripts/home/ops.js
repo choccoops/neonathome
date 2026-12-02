@@ -353,8 +353,7 @@ export const HomeOps = {
       if (!upgrade) throw new Error(L("NEONHOME.Error.NotFound"));
     }
     await this._syncArmorSlots(armor, info.upgradeSlots);
-    // one upgrade slot each (2070): Cyberpunk RED counts the item's own size when it installs
-    if (info.cls !== "acpa" && Number(upgrade.system?.size) !== 1) await upgrade.update({ "system.size": 1 });
+    // Cyberpunk RED counts the item's own size when it installs: the upgrade's slot cost (Chapter 12).
     await CPR.install(armor, [upgrade]);
     await this.syncLoadoutEffect(actor);
   },

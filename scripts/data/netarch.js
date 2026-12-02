@@ -53,8 +53,8 @@ export const ICE_EB = 50;
  * runs, minutes to set up, and its special, as what the dive does with it:
  *  bath (on site or within its Range only), track (+n to Track; a Track kept past the week),
  *  speedheal, admin, ghost and tracked (−n to anyone Tracking them), soulEater, paladin, wayfinder,
- *  ronin, deckSwitch, iface (+n to Interface Checks), noBurnout, mobile (also a Mercurius Cyberchair:
- *  a dive from it doesn't have to be stationary; nothing else of that is automated).
+ *  ronin, deckSwitch, iface (+n to Interface Checks), noBurnout, mobile (also a Mercurius Cyberchair,
+ *  which stops by itself when its pilot Jacks In: Item Compendium, Chapter 06; nothing else of that is automated).
  * The keys are Neon Hub's ids for them (its items' diveRig.special).
  */
 export const RIGS = {

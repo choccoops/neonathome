@@ -16,7 +16,7 @@
       "market": 5000
     },
     "description": {
-      "value": "<p><b>Cybersuite</b> · Neuralware, Hospital, HL 7 (2d6), 1 Neural Link slot. Requires a Neuroport. Installs one Cyberdeck inside your Neuroport, Hardware slots and all: 20m to architectures, 50m to Neuroports and vehicles. Swapping the deck is a Clinic job (1 hour).</p><p><b>Built-in quickhacks</b> (take no deck slots, can't be removed): Short Circuit, Overheat</p><p>Reroll the lowest damage die on its built-in quickhacks (keep the new roll). Any quickhack you run that beats its DV by 2 or less fries: 1d6 to your HP.</p><p><em>5,000eb (Luxury).</em></p>"
+      "value": "<p><b>Cybersuite</b> · Neuralware, Hospital, HL 7 (2d6), 1 Neural Link slot. Requires a Neuroport. Installs one Cyberdeck inside your Neuroport, Hardware slots and all: 20m to architectures, 50m to Neuroports and vehicles. Swapping the deck is a Clinic job (1 hour).</p><p><b>Built-in quickhacks</b> (take no deck slots, can't be removed): Short Circuit, Overheat</p><p>Reroll the lowest damage die on its built-in quickhacks (keep the new roll). Any quickhack you run that beats its DV by 2 or less fries: 1d6 to your HP, and the quickhack still takes effect.</p><p><em>5,000eb (Luxury).</em></p>"
     }
   },
   "flags": {
@@ -26,7 +26,7 @@
           "Short Circuit",
           "Overheat"
         ],
-        "perk": "Reroll the lowest damage die on its built-in quickhacks (keep the new roll). Any quickhack you run that beats its DV by 2 or less fries: 1d6 to your HP."
+        "perk": "Reroll the lowest damage die on its built-in quickhacks (keep the new roll). Any quickhack you run that beats its DV by 2 or less fries: 1d6 to your HP, and the quickhack still takes effect."
       }
     }
   },

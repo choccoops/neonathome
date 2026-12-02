@@ -71,9 +71,10 @@ export function classFromName(name) {
   if (/\bflak\b/.test(n)) return "flak";
   if (/heavy\s+armou?rjack/.test(n)) return "heavy";
   if (/medium\s+armou?rjack/.test(n)) return "medium";
-  if (/light\s+armou?rjack|bodyweight/.test(n)) return "light";
+  // A Mimic Clothing Kit turns a garment into Light Armorjack and carries as it (2070 Item Compendium, Chapter 03).
+  if (/light\s+armou?rjack|bodyweight|mimic/.test(n)) return "light";
   if (/\bacpa\b|powered\s+armou?r/.test(n)) return "acpa";
-  if (/mimic|leathers|kevlar|unarmou?red/.test(n)) return "unarmored";
+  if (/leathers|kevlar|unarmou?red/.test(n)) return "unarmored";
   return "";
 }
 
@@ -380,11 +381,12 @@ export function wouldFit(items, change, rules, moduleId, opts = {}) {
 /* ------------------------------------------ */
 
 /**
- * The upgrade slots an armor upgrade takes: one each (Cyberpunk: The Unification Era, Chapter 12:
- * "armor upgrades and enhancements fill your armor's upgrade slots, one each"); an ACPA's own
- * fittings keep theirs.
+ * The upgrade slots an armor upgrade takes: its own size (Cyberpunk: The Unification Era, Chapter 12;
+ * the Armor & Carrying 2.0 costs). Most take 1, the big ones 2 or 3, War Paint and a Frame Mount none.
+ * An upgrade with no size takes 1 (Corgo's Enhancements and Kits), except on an ACPA, whose own
+ * fittings take none unless they say so.
  */
-export const armorUpgradeSize = (upgrade, cls) => (cls === "acpa" ? int(upgrade?.system?.size ?? 0) : 1);
+export const armorUpgradeSize = (upgrade, cls) => int(upgrade?.system?.size ?? (cls === "acpa" ? 0 : 1));
 
 /**
  * Can this upgrade go into this armor?

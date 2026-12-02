@@ -109,8 +109,8 @@ The armor worn on the body sets the carry slots:
 
 | Armor | Carry slots | Upgrade slots |
 | --- | --- | --- |
-| Unarmored / Mimic Kit | 10 | — |
-| Light Armorjack | 15 | 4 |
+| Unarmored | 10 | — |
+| Light Armorjack (and a Mimic Clothing Kit, which becomes it) | 15 | 4 |
 | Medium Armorjack | 21 | 5 |
 | Heavy Armorjack | 25 | 6 |
 | Flak | 30 | 8 |
@@ -152,8 +152,9 @@ warning, or switch it off, in the module settings.
 
 The **Neon At Home: Armor Upgrades** compendium has every upgrade from the spreadsheet, each
 limited to the armor classes that list it and to the body, head or shield. In 2070 (*Cyberpunk:
-The Unification Era*, Chapter 12) every armor upgrade or enhancement takes **one** upgrade slot,
-whatever its size elsewhere (a shield has 4), and the AI Armor Interface is gone with the AIs. The
+The Unification Era*, Chapter 12) an armor upgrade takes its own number of upgrade slots: most **1**, the big ones **2** or **3**,
+War Paint and a Frame Mount none (Corgo's enhancements and kits take 1 each). A shield has 4 slots,
+and the AI Armor Interface is gone with the AIs. The
 ACPA versions take a Cyberware option slot instead. Fitting one sets the armor's upgrade slots from
 its class, then installs it through Cyberpunk RED.
 
