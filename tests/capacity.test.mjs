@@ -295,11 +295,13 @@ test("Neon Hub's shield upgrades only fit a shield, and its worn-armor upgrades 
 
 test("the Combat Weave line's upper tiers go by armor class, and take 3 slots", () => {
   const hub = (name, classes, size) => ({ ...upgrade(name, {}, { size }), flags: { "cpr-neon-hub": { upgradeFor: "armor", ...(classes ? { armorClasses: classes } : {}) } } });
-  const [basic, improved, servo] = [hub("Combat Weave", null, 1), hub("Improved Combat Weave", ["medium", "heavy", "flak"], 3), hub("Servo Combat Weave", ["metalgear"], 3)];
+  const [basic, improved, servo] = [hub("Combat Weave", null, 1), hub("Improved Combat Weave", ["medium", "heavy", "flak"], 3), hub("Servo Combat Weave", ["metalgear"], 4)];
   const worn = (name, sp) => computeLoadout([armor(name, { sp }), basic, improved, servo], rules, M).armors[0];
   const [light, heavy, metal] = [worn("Light Armorjack (Body)", 11), worn("Heavy Armorjack (Body)", 13), worn("Metalgear (Body)", 18)];
   assert.deepEqual([light, heavy, metal].map((a) => canInstallUpgrade(a, basic, M).ok), [true, true, true]);
   assert.deepEqual([light, heavy, metal].map((a) => canInstallUpgrade(a, improved, M).reason), ["class", "", "class"]);
   assert.deepEqual([light, heavy, metal].map((a) => canInstallUpgrade(a, servo, M).reason), ["class", "class", ""]);
   assert.equal(canInstallUpgrade({ ...heavy, upgradesUsed: 4 }, improved, M).reason, "slots", "3 more won't fit in a Heavy Armorjack's last 2");
+  assert.equal(canInstallUpgrade({ ...metal, upgradesUsed: 8 }, servo, M).reason, "slots", "Metalgear's 10 slots hold two Servo weaves, not three");
+  assert.equal(canInstallUpgrade({ ...metal, upgradesUsed: 4 }, servo, M).ok, true);
 });

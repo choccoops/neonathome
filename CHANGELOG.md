@@ -7,7 +7,7 @@
   and Ultralight Rebuild cut armor penalties) and the **Lightweight Frame** (Freedom Style throws a shield). Copies
   already in a world keep working as they did (Item Compendium, Chapter 03; Core Rules, Chapter 12).
 - **The Combat Weave line.** The bench fits Neon Hub's Improved Combat Weave only to a Medium or Heavy Armorjack or
-  Flak, and its Servo Combat Weave only to Metalgear, at 3 upgrade slots each (Neon Hub 1.41.4 says which classes).
+  Flak, and its Servo Combat Weave only to Metalgear, at 3 and 4 upgrade slots (Neon Hub 1.41.4 says which classes).
 
 ## 1.24.4
 
