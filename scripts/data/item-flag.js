@@ -3,7 +3,7 @@
  * Every field is optional; an item without the flag follows the GM's rules for its type.
  * Pure: no Foundry calls.
  */
-import { int, str, optNum } from "./util.js";
+import { int, str, optNum, countsAs } from "./util.js";
 
 /** Carry slot categories (costs come from the GM's carry rules). */
 export const CATEGORIES = ["heavy", "twoHanded", "oneHanded", "ammo", "utility", "bulky", "none"];
@@ -12,7 +12,7 @@ export const CATEGORIES = ["heavy", "twoHanded", "oneHanded", "ammo", "utility",
 export const ARMOR_CLASSES = ["unarmored", "light", "medium", "heavy", "flak", "metalgear", "acpa"];
 
 /** What a bonus carry pool takes. "any" takes everything. */
-export const POOL_ACCEPTS = ["any", "ammo", "pistolAmmo", "utility", "pistol", "twoHanded", "oneHanded", "heavy", "weapon", "pocket"];
+export const POOL_ACCEPTS = ["any", "ammo", "pistolAmmo", "utility", "pistol", "twoHanded", "oneHanded", "heavy", "weapon", "pocket", "twoHands"];
 
 /** Accept keys that take more than one kind of thing. Every other key takes the tag of its name. */
 export const ACCEPT_TAGS = {
@@ -82,7 +82,9 @@ function normalizePool(raw) {
   return {
     slots: int(r.slots, 0, 99),
     accepts: POOL_ACCEPTS.includes(r.accepts) ? r.accepts : "any",
-    label: str(r.label).trim()
+    label: str(r.label).trim(),
+    // one: the pool holds a single item, whatever it would cost to carry (a back holster's one long gun)
+    one: r.one === true
   };
 }
 
@@ -163,5 +165,13 @@ export function normalizeItemFlag(raw = {}) {
 
 /** The flag of an item document or its plain data. */
 export function itemFlag(item, moduleId) {
-  return normalizeItemFlag(item?.flags?.[moduleId]?.item);
+  const flag = normalizeItemFlag(item?.flags?.[moduleId]?.item);
+  // A Magnetic Back Holster (Item Compendium, Chapter 07) comes from Neon Hub with no carry data of its own.
+  if (!flag.carry.pools.length && !flag.carry.group && BACK_HOLSTER.test(countsAs(item))) {
+    return normalizeItemFlag({ ...item?.flags?.[moduleId]?.item, carry: { group: "backHolster", pools: [{ slots: 1, accepts: "twoHands", label: "", one: true }] } });
+  }
+  return flag;
 }
+
+/** The gear that holds one two-handed weapon on the back at no carry cost. */
+export const BACK_HOLSTER = /^magnetic back holster$/i;
