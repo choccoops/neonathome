@@ -398,6 +398,10 @@ export const armorUpgradeSize = (upgrade, cls) => int(upgrade?.system?.size ?? (
 export function canInstallUpgrade(armor, upgrade, moduleId) {
   if (upgrade.type !== "itemUpgrade" || upgrade.system?.type !== "armor") return { ok: false, reason: "type" };
   const flag = itemFlag(upgrade, moduleId).upgrade;
+  // Neon Hub's armor upgrades say what they're for (Item Compendium Ch03): a shield upgrade only fits a shield,
+  // and one made for worn armor never does.
+  const madeFor = String(upgrade.flags?.["cpr-neon-hub"]?.upgradeFor ?? "");
+  if (madeFor && (madeFor === "shield") !== (armor.location === "shield")) return { ok: false, reason: "location" };
   const loc = flag.location;
   const fitsLocation = loc === "any"
     || (loc === "both" && armor.location !== "shield")

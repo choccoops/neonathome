@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.4
+
+- **Shield upgrades go on shields.** The armor bench refuses one of Neon Hub's Shield Attachments or Enhancements in
+  worn armor, and a worn-armor upgrade on a shield (Item Compendium, Chapter 03). Needs Neon Hub 1.41.3 for its
+  items to say which they are; older copies fit as before. A shield still has 4 upgrade slots.
+
 ## 1.24.3
 
 - **A Magnetic Back Holster carries a long gun for nothing.** Worn, it holds one two-handed weapon (heavy weapons
