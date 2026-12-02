@@ -45,6 +45,10 @@ test("armor class from name, then stopping power", () => {
   assert.equal(classFromName("Metalgear (Body)"), "metalgear");
   assert.equal(classFromName("Flak (Body)"), "flak");
   assert.equal(classFromName("Kevlar (Body)"), "unarmored");
+  // A Mimic Clothing Kit carries as the Light Armorjack it becomes: 15 carry slots, 4 upgrade slots (Ch03).
+  assert.equal(classFromName("Mimic Clothing Kit (Body)"), "light");
+  const mimic = describeArmor(armor("Mimic Clothing Kit (Body)", { sp: 11 }), M, rules);
+  assert.deepEqual([mimic.cls, mimic.upgradeSlots], ["light", 4]);
   assert.equal(classFromName("Mystery Coat"), "");
   assert.equal(classFromSP(7), "unarmored");
   assert.equal(classFromSP(11), "light");
@@ -138,7 +142,7 @@ test("armor upgrades: class, location, requirements and slots", () => {
   assert.equal(canInstallUpgrade(h, neuro, M).ok, true);
   helmet.system.installedItems.list = [neuro._id];
   const h2 = computeLoadout(items, rules, M).armors[0];
-  assert.equal(h2.upgradesUsed, 1, "one slot each, whatever the item's own size (2070)");
+  assert.equal(h2.upgradesUsed, 3, "an upgrade takes its own size in slots (Armor & Carrying 2.0)");
   assert.equal(canInstallUpgrade(h2, ai, M).ok, true);
   assert.equal(canInstallUpgrade(h2, neuro, M).reason, "duplicate");
   const light = computeLoadout([armor("Light Armorjack (Body)", { sp: 11 }), knife], rules, M).armors[0];
@@ -146,7 +150,11 @@ test("armor upgrades: class, location, requirements and slots", () => {
   assert.equal(canInstallUpgrade(light, flex, M).reason, "class");
   const four = [1, 2, 3, 4].map((n) => upgrade(`Pad ${n}`, {}, { size: 5 }));
   const full = { ...light, upgrades: four.map((u) => ({ size: 1, flag: { upgrade: {} } })), upgradesUsed: 4 };
-  assert.equal(canInstallUpgrade(light, four[0], M).ok, true, "a big upgrade still takes one slot");
+  assert.equal(canInstallUpgrade(light, four[0], M).reason, "slots", "an upgrade bigger than the armor's slots doesn't fit");
+  assert.equal(canInstallUpgrade(light, upgrade("Paint", {}, { size: 0 }), M).ok, true, "a free upgrade takes no slot");
+  const mid = computeLoadout([armor("Medium Armorjack (Body)", { sp: 12 }), knife], rules, M).armors[0];
+  assert.equal(canInstallUpgrade(mid, flex, M).ok, true, "3 of a Medium Armorjack's 5");
+  assert.equal(canInstallUpgrade({ ...mid, upgradesUsed: 3 }, flex, M).reason, "slots", "3 more won't fit in the 2 left");
   assert.equal(canInstallUpgrade(full, upgrade("Fifth", {}), M).reason, "slots", "a Light Armorjack has 4");
   assert.equal(canInstallUpgrade(light, upgrade("Scope", {}, { type: "weapon" }), M).reason, "type");
 });

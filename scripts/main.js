@@ -200,12 +200,14 @@ Hooks.once("init", () => {
     psyche: (actor) => psycheState(HomeStore.psyche(actor), CPR.humanity(actor).value),
     /**
      * A Relic Biochip (2.0): relic.state(actor) is null without the chip installed, else { awake, stab, points, scale, emp, at }.
-     * relic.wake(actor, { emp }): the engram wakes (STAB 10); relic.week(actor, { restful }): a week's 2d6 (4d6 below 5);
+     * relic.chance(actor, { emp }): the dying bearer's 1d100, waking it on 10 or less; relic.wake(actor, { emp }): the engram
+     * wakes whatever the dice say (STAB 10); relic.week(actor, { restful }): a week's 2d6 (4d6 below 5);
      * relic.moment(actor): the GM's 1d6 at a dramatic moment (STAB 8 or lower); relic.sleep(actor): GM, forget it woke.
      */
     relic: {
       state: (actor) => RelicOps.state(actor),
       wake: (actor, opts = {}) => guarded(() => RelicOps.wake(actor, opts)),
+      chance: (actor, opts = {}) => guarded(() => RelicOps.chance(actor, opts)),
       week: (actor, opts = {}) => guarded(() => RelicOps.week(actor, opts)),
       moment: (actor) => guarded(() => RelicOps.moment(actor)),
       sleep: (actor) => guarded(() => RelicOps.sleep(actor))

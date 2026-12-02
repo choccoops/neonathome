@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.24.2
+
+Rulings from the Item Compendium's full-entry pass. With Neon Hub 1.41.1 and Neon Combat Manager 1.84.1.
+
+- **The Relic's chance.** A dormant Relic Biochip (2.0) no longer wakes for certain. The Biomonitor's button now
+  rolls 1d100 in the open when its bearer, Mortally Wounded, fails a Death Save or is stabilized: 10 or less and the
+  engram wakes; anything higher and nothing happens (Item Compendium, Chapter 11). `api.relic.chance(actor)` rolls
+  it; `api.relic.wake` is still the GM's say-so.
+- **Armor upgrades take their own slots again**, as Armor & Carrying 2.0 has them and as the bench did before 1.9:
+  a Deployable Shield or Lightweight Frame 2; Improved Flexibility, Mobility and Reflexes, Deployable Armor and a
+  Neuro-port 3; War Paint and a Frame Mount none; the rest 1 (Core Rules, Chapter 12). The bench no longer rewrites an
+  upgrade's size to 1 when it's fitted. Upgrades already on a character keep the size they have: re-drag them from
+  the compendium to pick up the new cost.
+- **A Mimic Clothing Kit carries as Light Armorjack**, the armor it becomes: 15 carry slots and 4 upgrade slots on the
+  Loadout and the bench, and Light Armorjack's weight (Item Compendium, Chapter 03). The carry settings' first row is
+  now just "Unarmored".
+- **Kirama Entry and Advanced Decks** make an unsafe Jack Out from a dive a safe one: no Black ICE hits on the way out.
+  The chat card says so.
+- **The Turbo Magnum Mobility Chair** stops by itself when its pilot Jacks In; the dive panel says so instead of
+  "the dive needn't be stationary".
+- Netrunning Gear wording: quickhacks count as Attackers on a Kirama Entry Deck (one) and an SGI Warlock's Book (none);
+  a Kirama deck's safe Jack Out cancels the 60-minute lockout too; a Zetatech Byteforce's hack that fries its runner
+  still takes effect; a Partition Wall covers every quickhack with a Needs entry. The Armored Trench Coat (Carry Gear)
+  is SP4 body armor with its −2 penalty, not +4 SP: only the highest SP counts.
+
 ## 1.24.1
 
 With Neon Hub 1.41.0, whose Item Compendium has the Corpochrome models.

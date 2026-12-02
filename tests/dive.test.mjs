@@ -210,6 +210,24 @@ test("Black ICE that wins the Speed Check hits at once; an unsafe Jack Out runs 
   assert.equal(DiveOps.dive(a), null);
 });
 
+test("a Kirama Entry or Advanced Deck: an unsafe Jack Out counts as safe, so the ICE still up doesn't hit", async () => {
+  const item = await newArch();
+  const a = runner("Kira");
+  a.items.get("deck").name = "Kirama Advanced Deck";
+  asUser(true);
+  await DiveOps.jackIn(a, item.uuid, { rig: "chair" });
+  await DiveOps.move(a, "a1");
+  dice.next = [2, 9, 7];
+  await DiveOps.move(a, "a2");
+  assert.equal(a.system.derivedStats.hp.value, 33);
+  assert.equal(DiveOps.dive(a).floors.a2.ice[0].active, true);
+  dice.next = [4];
+  await DiveOps.jackOut(a, { unsafe: true });
+  assert.equal(a.system.derivedStats.hp.value, 33, "no hit on the way out");
+  assert.equal(DiveOps.dive(a), null);
+  assert.ok(chat.some((m) => /Kirama Advanced Deck's safety cutouts make it a safe Jack Out/.test(m.content)));
+});
+
 test("hidden runners: a quiet Jack In past the Demon, and Black ICE that never notices", async () => {
   const item = await newArch({ ...LAYOUT, demon: { type: "imp", at: "a4" } });
   const a = runner("Ghost", [{ _id: "cradle", name: "Immersion Cradle", type: "gear", system: {} }]);
@@ -1395,14 +1413,14 @@ test("a Bulletin Board: its own screen, the message board, who's here, what's on
   assert.equal(missingKeys.size, 0, [...missingKeys].join(", "));
 });
 
-test("a Turbo Magnum Mobility Chair: a dive from it needn't be stationary", async () => {
+test("a Turbo Magnum Mobility Chair: mobile, but it stops by itself when its pilot Jacks In", async () => {
   asUser(true);
   const item = await newArch();
   const a = runner("Roller");
   assert.equal(arch.RIGS.turboMagnum.mobile, true);
   await DiveOps.jackIn(a, item.uuid, { rig: "any:turboMagnum" });
   const ctx = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);
-  assert.match(ctx.dive.rigStats, /Mobile: the dive needn't be stationary/);
+  assert.match(ctx.dive.rigStats, /stops by itself when you Jack In/);
   assert.match(ctx.dive.rigSpecial, /Mercurius Cyberchair/);
   await DiveOps.jackOut(a);
   const out = await Dive.prepare({ uiState: { dive: { mode: "run" } }, actor: a }, a);

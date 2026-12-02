@@ -10,7 +10,7 @@
       "market": 500
     },
     "description": {
-      "value": "<p><b>Quickhack hardware</b> · 1 slot</p><p>Defense. Quickhacks that need a specific piece of your chrome are +2 DV against you.</p><p><em>500eb (Expensive).</em></p>"
+      "value": "<p><b>Quickhack hardware</b> · 1 slot</p><p>Defense. Every quickhack with a Needs entry (a piece of your chrome, or your deck) is +2 DV against you.</p><p><em>500eb (Expensive).</em></p>"
     },
     "modifiers": {}
   },
@@ -18,7 +18,7 @@
     "cpr-neon-at-home": {
       "hardware": {
         "kind": "quickhack",
-        "effect": "Defense. Quickhacks that need a specific piece of your chrome are +2 DV against you."
+        "effect": "Defense. Every quickhack with a Needs entry (a piece of your chrome, or your deck) is +2 DV against you."
       }
     }
   },

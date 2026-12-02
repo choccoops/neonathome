@@ -226,3 +226,18 @@ test("a week on Neon Hub's calendar: the lead GM gets a whispered card to roll i
   assert.match(html, /data-action="bioRelicMoment"/);
   assert.deepEqual([...missingKeys].filter((k) => /Relic/.test(k)), []);
 });
+
+test("the chip's chance: a dying bearer's 1d100 wakes it on 10 or less, and does nothing above", async () => {
+  const v = character("V", [chip()]);
+  dice.next = [11];
+  assert.deepEqual(await RelicOps.chance(v), { roll: 11, woke: false });
+  assert.equal(RelicOps.awake(v), false, "11 or more: nothing happens");
+  assert.match(chat.at(-1).content, /stays silent/);
+  dice.next = [10];
+  assert.deepEqual(await RelicOps.chance(v, { emp: 6 }), { roll: 10, woke: true });
+  assert.equal(RelicOps.state(v).stab, 10, "10 or less: the engram wakes");
+  const n = chat.length;
+  assert.deepEqual(await RelicOps.chance(v), { roll: 0, woke: true }, "already awake: no roll");
+  assert.equal(chat.length, n);
+  await assert.rejects(RelicOps.chance(character("Plain")), /no Relic Biochip/);
+});

@@ -180,7 +180,7 @@
       "none": "No slots"
     },
     "Class": {
-      "unarmored": "Unarmored / Mimic Kit",
+      "unarmored": "Unarmored",
       "light": "Light Armorjack",
       "medium": "Medium Armorjack",
       "heavy": "Heavy Armorjack",
@@ -388,12 +388,14 @@
     },
     "Relic": {
       "Title": "Relic 2.0",
-      "Dormant": "The chip is in and can't come out. It does nothing until the day its bearer would have died: then they sleep six hours and wake at 5 HP, Seriously Wounded, with someone else in their head.",
-      "WakeButton": "The engram wakes",
-      "WakeTitle": "{name}: the engram wakes",
-      "WakeAsk": "From now on their EMP is Stability, starting at 10, and they take no Humanity Loss. Empathy Checks go by the EMP they started the game with.",
+      "Dormant": "The chip is in and can't come out. It does nothing until its bearer, Mortally Wounded, fails a Death Save or is stabilized: then roll 1d100. On 10 or less they sleep six hours and wake at 5 HP, Seriously Wounded, with someone else in their head. On anything higher nothing happens.",
+      "WakeButton": "The chip's chance (1d100)",
+      "WakeTitle": "{name}: the chip's chance",
+      "WakeAsk": "They failed a Death Save, or were stabilized, while Mortally Wounded: 1d100 is rolled in the open, and on 10 or less the engram wakes. From then on their EMP is Stability, starting at 10, and they take no Humanity Loss. Empathy Checks go by the EMP they started the game with.",
       "StartEmp": "EMP they started with",
-      "WakeGo": "Wake it",
+      "WakeGo": "Roll 1d100",
+      "Chance": "{name}: the Relic's chance ({at} or less)",
+      "NoRevive": "<b>{name}</b>'s Relic stays silent ({roll}, needing {at} or less). A failed Death Save is still a flatline; stabilized, they lie unconscious like anyone else. If they die, the chip starts to degrade outside its cryostorage, as the GM decides.",
       "WakeCard": "<b>{name}</b> wakes with the engram in their head. Stability 10. No Humanity Loss from here on, and no cyberpsychosis; Empathy Checks go by EMP {emp}. Every week costs Stability, and it never comes back.",
       "NoChip": "{name} has no Relic Biochip (2.0) installed.",
       "NotAwake": "{name}'s engram hasn't woken.",
@@ -2207,7 +2209,8 @@
       "Burnout": "<b>{name}</b> is past the rig's safe time: Burnout.",
       "Out": {
         "safe": "<b>{name}</b> jacks out of <b>{arch}</b>.",
-        "unsafe": "<b>{name}</b> is ejected from <b>{arch}</b>."
+        "unsafe": "<b>{name}</b> is ejected from <b>{arch}</b>.",
+        "cushioned": "<b>{name}</b> is ejected from <b>{arch}</b>, but the {deck}'s safety cutouts make it a safe Jack Out: no Black ICE on the way out."
       },
       "RunLog": "Run log",
       "Feeds": "Security feeds",
@@ -2243,7 +2246,7 @@
       },
       "RigLine": "{name} · Range {range} · {safe} · {setup} to set up",
       "RigStats": "Range {range} · {slots} Hardware slot(s) · {decks} deck(s)",
-      "RigMobile": "Mobile: the dive needn't be stationary",
+      "RigMobile": "Mobile: drives as a Cyberchair, but stops by itself when you Jack In and stays put until you Jack Out or someone moves it",
       "RigMobileShort": "mobile",
       "SafeRounds": "{n} Rounds safe",
       "SafeLeft": "{n} Rounds",

@@ -17,6 +17,9 @@ export const DIVE_FLAG = "dive";
 export const ARCH_FLAG = "arch";
 /** ActiveEffect flag: when a Black ICE effect wears off (world time, seconds). */
 export const DIVE_EXPIRES = "diveExpires";
+/** Decks whose unsafe Jack Out counts as safe: a Kirama Entry or Advanced Deck. */
+const SAFE_EXIT = /\bkirama\s+(?:entry|advanced)\b/i;
+
 /** Actor flags: the portals a runner has Inscribed, the runners they've Tracked, and their 24-hour lockouts. */
 export const PORTALS_FLAG = "portals";
 export const TRACKS_FLAG = "tracks";
@@ -1185,7 +1188,8 @@ export const DiveOps = {
   /**
    * Jack Out. Safely (a NET Action; none for a Digital Ghost a Watcher has just found): the
    * architecture resets. Unsafe (ejected, out of range, the rig cut out, the time run out): every
-   * Rezzed enemy Black ICE met on the way out hits, in every architecture of a fortress.
+   * Rezzed enemy Black ICE met on the way out hits, in every architecture of a fortress. A Kirama
+   * Entry or Advanced Deck makes an unsafe Jack Out a safe one (Item Compendium, Chapter 06).
    */
   async jackOut(actor, { unsafe = false, except = null } = {}) {
     const dive = this.dive(actor);
@@ -1194,7 +1198,9 @@ export const DiveOps = {
     if (!unsafe && !dive.ghost) {
       if (!game.user.isGM && dive.turn.used + 1 > dive.turn.total) throw new RuleBlock(L("NEONHOME.Dive.NoActionsOut"));
     }
-    if (unsafe) {
+    const { deck } = CPR.netrunning(actor);
+    const cushioned = unsafe && SAFE_EXIT.test(deck?.name ?? "");
+    if (unsafe && !cushioned) {
       // every enemy Black ICE met and still Rezzed hits on the way out (ICE that never noticed a hidden runner doesn't)
       const here = await this._arch(dive);
       const levels = [{ arch: here, floors: dive.floors }, ...dive.above.map((l) => ({ arch: l.layout, floors: l.floors }))];
@@ -1211,7 +1217,7 @@ export const DiveOps = {
       }
     }
     await actor.unsetFlag(MODULE_ID, DIVE_FLAG);
-    await this._card(actor, L(`NEONHOME.Dive.Out.${unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name) }), "fa-solid fa-plug-circle-xmark");
+    await this._card(actor, L(`NEONHOME.Dive.Out.${cushioned ? "cushioned" : unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name), deck: esc(deck?.name ?? "") }), "fa-solid fa-plug-circle-xmark");
   },
 
   /* ---------------------------------------- */

@@ -109,7 +109,7 @@ export function normalizeItemFlag(raw = {}) {
     // carry gear worn on the body (holsters, slings, bags)
     carry: {
       pools: pools(carry.pools),
-      // only wearable without armor (Unarmored / Mimic Kit)
+      // only wearable without armor (Unarmored)
       noArmor: !!carry.noArmor,
       // only one item of a group counts (e.g. "holster")
       group: str(carry.group).trim(),

@@ -20,7 +20,7 @@
     "equipped": "owned",
     "quality": "standard",
     "description": {
-      "value": "<p><b>Slots:</b> 9 either</p><p>No Attacker Programs or Black ICE.</p><p><em>500eb (Expensive). Installs in a Cybersuite, a Bodyweight Suit or a cyberarm, or runs hand-held on your Personal Link.</em></p>"
+      "value": "<p><b>Slots:</b> 9 either</p><p>No Attacker Programs or Black ICE; quickhacks count as Attackers, so none.</p><p><em>500eb (Expensive). Installs in a Cybersuite, a Bodyweight Suit or a cyberarm, or runs hand-held on your Personal Link.</em></p>"
     }
   },
   "flags": {
@@ -31,7 +31,7 @@
           "hardware": 0,
           "either": 9
         },
-        "rule": "No Attacker Programs or Black ICE."
+        "rule": "No Attacker Programs or Black ICE; quickhacks count as Attackers, so none."
       }
     }
   },

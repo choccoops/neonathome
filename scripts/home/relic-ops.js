@@ -10,6 +10,8 @@ const { getProperty, hasProperty } = foundry.utils;
 const DAY = 86400;
 const HUMANITY = "system.derivedStats.humanity.value";
 const EMP = "system.stats.emp.value";
+/** The 1d100 a dormant chip needs, at most, to wake its dying bearer. */
+const REVIVE_AT = 10;
 
 /**
  * Stability, for a character with a Relic Biochip (2.0) that has woken (data/relic.js). Everything here asks for
@@ -69,6 +71,24 @@ export const RelicOps = {
     await this.syncEffect(actor);
     await this.card(actor, L("NEONHOME.Relic.WakeCard", { name: esc(actor.name), emp: start }), rowsReached(STAB_START + 1, STAB_START));
     return this.state(actor);
+  },
+
+  /**
+   * The chip's chance (Item Compendium, Chapter 11): a living bearer who is Mortally Wounded and fails a Death Save, or
+   * is stabilized, rolls 1d100. On 10 or less the engram wakes; on anything higher nothing happens, and they flatline
+   * or lie stabilized like anyone else. Rolled in the open, each time it comes up, until the engram has woken.
+   * @returns {{roll: number, woke: boolean}}
+   */
+  async chance(actor, { emp = null } = {}) {
+    const st = this.state(actor);
+    if (!st) throw new RuleBlock(L("NEONHOME.Relic.NoChip", { name: actor?.name ?? "" }));
+    if (st.awake) return { roll: 0, woke: true };
+    const roll = await new Roll("1d100").evaluate();
+    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: L("NEONHOME.Relic.Chance", { name: actor.name, at: REVIVE_AT }) });
+    const woke = roll.total <= REVIVE_AT;
+    if (woke) await this.wake(actor, { emp });
+    else await this.card(actor, L("NEONHOME.Relic.NoRevive", { name: esc(actor.name), roll: roll.total, at: REVIVE_AT }));
+    return { roll: roll.total, woke };
   },
 
   /** GM: take the record off (the chip is still in their head; it's as if it never woke). */

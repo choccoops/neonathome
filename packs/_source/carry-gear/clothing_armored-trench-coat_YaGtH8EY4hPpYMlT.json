@@ -8,7 +8,7 @@
   "sort": 300,
   "system": {
     "description": {
-      "value": "<p>Can be used to conceal one non-concealable weapon. Does not count for carry amount.</p><p>Adds 4 SP to armor. Can be removed with an action. If destroyed loses all benefits but the penalty is also removed. -2 to REF/DEX/MOVE (apply the SP and penalty at the table).</p><p>If being searched for some reason, the weapon will be immediately discovered along with any armor you might be wearing underneath.</p>"
+      "value": "<p>Can be used to conceal one non-concealable weapon. Does not count for carry amount.</p><p>Body armor with SP4 and -2 to REF/DEX/MOVE. As with any armor, only the highest SP counts: over better armor it adds no SP but its penalty still applies (apply the SP and penalty at the table). Can be removed with an action. If destroyed loses all benefits but the penalty is also removed.</p><p>If being searched for some reason, the weapon will be immediately discovered along with any armor you might be wearing underneath.</p>"
     },
     "favorite": false,
     "source": {

@@ -353,7 +353,7 @@ export const Biomonitor = {
         ok: { label: L("NEONHOME.Relic.WakeGo"), icon: "fa-solid fa-memory", callback: (event, button) => Number(button.form?.elements?.emp?.value) || null }
       });
       if (!emp) return null;
-      return this.act(() => RelicOps.wake(actor, { emp }));
+      return this.act(() => RelicOps.chance(actor, { emp }));
     },
     bioRelicWeek(event, target) {
       return this.act(() => RelicOps.week(this.actor, { restful: target.dataset.restful === "1" }));
