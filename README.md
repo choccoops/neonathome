@@ -7,7 +7,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 
 - **Loadout.** What the character wears and carries, against the carry slots their armor gives
   them (the *Armor & Carrying 2.0* homebrew), plus a weight limit. Equip, carry or store things,
-  move them to and from a **home stash**, and fit **armor upgrades**.
+  move them to and from a **home stash**, and fit **armor enhancements**.
 - **Cyberdeck.** The netrunner's quickhack suite (*Cyberpunk: The Unification Era*, Chapter 10):
   the deck they run and how it connects, its Program-only, Hardware-only and either slots, and
   swapping quickhacks, Programs and Hardware in and out, with a **Netrunning Gear (2070)**
@@ -148,9 +148,9 @@ dropped on the sheet) are never refused, so nothing paid for is lost: the pop-up
 over. Storing things or marking them owned is always allowed. The GM can relax the limit to a
 warning, or switch it off, in the module settings.
 
-### Armor upgrades
+### Armor enhancements
 
-The **Neon At Home: Armor Upgrades** compendium has every upgrade from the spreadsheet, each
+The **Neon At Home: Armor Enhancements** compendium has every upgrade from the spreadsheet, each
 limited to the armor classes that list it and to the body, head or shield. In 2070 (*Cyberpunk:
 The Unification Era*, Chapter 12) an armor upgrade takes its own number of upgrade slots: most **1**, the big ones **2** or **3**,
 War Paint and a Frame Mount none (Corgo's enhancements and kits take 1 each). A shield has 4 slots,
@@ -434,7 +434,7 @@ decides, in the module settings, what's only done in downtime (all of these by d
 for the GM):
 
 - the **home stash** (taking things out, putting things in, upgrades from it);
-- the **Weaponbench and armor upgrades** (attaching, detaching, custom attachments, fitting armor
+- the **Weaponbench and armor enhancements** (attaching, detaching, custom attachments, fitting armor
   upgrades);
 - the **Vehicle Bay** (parking, swapping, adding and removing vehicles);
 - **maintenance and repairs**, which also spend the time they take (from the worker, whoever

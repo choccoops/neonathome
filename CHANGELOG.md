@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.6
+
+- **Armor Upgrades are Armor Enhancements.** The compendium is now *Neon At Home: Armor Enhancements*, and the bench
+  and settings say enhancements (Item Compendium, Chapter 03). Armor still has upgrade slots.
+- **Helmet enhancements.** The bench reads which piece and which armor classes each of Neon Hub's enhancements is for
+  (Neon Hub 1.41.5), so its eight new helmet pieces (Flash Visor, Sound Baffles, Filter Mask, Night Visor, Tac-Comm
+  Suite, Helmet Lamp, Shock Liner, Combat Faceplate) only go in a helmet of the right class, and Mag Boots only in the
+  body armor.
+
 ## 1.24.5
 
 - **Corgo's gear replaces five Armor & Carrying pieces.** Out of the compendiums: the **Weapon Sling** (Neon Hub's
