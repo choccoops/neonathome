@@ -272,7 +272,8 @@ export function borgwareBy(piece = {}, upgrades = []) {
  * Borgware (or a piece that counts as one), −8 for Linear Frame Ω; nothing for the free Neuroport,
  * an FBC's free chrome or 0-HL pieces; +10 on Fresh Food. Cyberpunk RED counts the −2s and −4s
  * itself; `adjust` is what 2070 changes on top.
- * @param {{name: string, borgware: boolean, hl: number, countsAsBorgware?: boolean, borgwareBy?: string}[]} chrome - installed cyberware
+ * @param {{name: string, as?: string, borgware: boolean, hl: number, countsAsBorgware?: boolean, borgwareBy?: string}[]} chrome - installed cyberware
+ *   (`as`: what it counts as, a Corpochrome model's base piece: an FBC's free Cyberarm may be an Arasaka Kohama MZ)
  *   (borgwareBy: the Operating System or Enhancement that makes it count as Borgware, for its line)
  * @param {object} o - { emp: original EMP, freshFood }
  * @returns {{max: number, cpr: number, adjust: number, lines: {label: string, n: number}[]}}
@@ -295,7 +296,7 @@ export function maxHumanity(chrome, { emp = 0, freshFood = false } = {}) {
     else if (!c.borgware && /^(neural link|neuroport)/i.test(c.name) && !neuroport) {
       neuroport = true;
       ours = 0;
-    } else if (fbc && !c.borgware && FBC_FREE.test(c.name)) ours = 0;
+    } else if (fbc && !c.borgware && FBC_FREE.test(c.as ?? c.name)) ours = 0;
     if (compressed && ours) ours = Math.max(0, ours - (ours >= 4 ? 2 * Math.round(ours / 4) : 1));
     max -= ours;
     if (ours) lines.push({ label: c.countsAsBorgware && c.borgwareBy && !["flag", "self"].includes(c.borgwareBy) ? `${c.name} + ${c.borgwareBy}` : c.name, n: -ours });

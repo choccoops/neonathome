@@ -96,6 +96,19 @@ test("the rig counts the slots Neon Hub adds for chrome, on top of its own", () 
   assert.equal(rig.layout.cells.length, 10);
 });
 
+test("an Arasaka Neural Bridge (Corpochrome) counts as one Ex-Disk; Neon Hub adds its second Hardware slot", () => {
+  const bridge = { ...net.exDiskItem(M, "bridge"), name: "Arasaka Neural Bridge", flags: { "cpr-neon-hub": { countsAs: "Ex-Disk", corpochrome: { base: "Ex-Disk", option: "slot" }, deckSlots: { hardware: 1 } } } };
+  bridge.system = { ...bridge.system, isInstalled: true };
+  const a = runner([SUITE("Zetatech Poolshark", "suite"), DECK("Zetatech Parraline 6000", "deck", "equipped"), bridge]);
+  a.items.get("deck").flags = { ...(a.items.get("deck").flags ?? {}), "cpr-neon-hub": { deckSlotsAdded: 1 } };
+  const rig = DeckOps.rig(a);
+  assert.equal(rig.extras.exDisks, 1, "one Ex-Disk, for the two-Ex-Disk rule too");
+  assert.deepEqual([rig.cap.hardware, rig.capAll.hardware], [7, 8], "the Ex-Disk's slot here, the second from Neon Hub");
+  // Without the flag it's just a piece of chrome by another name.
+  const plain = runner([SUITE("Zetatech Poolshark", "suite"), DECK("Zetatech Parraline 6000", "deck", "equipped"), { ...bridge, flags: {} }]);
+  assert.equal(DeckOps.rig(plain).extras.exDisks, 0);
+});
+
 test("slotting and unslotting: each kind in its own slots; full is full", async () => {
   asUser(false);
   const a = runner([

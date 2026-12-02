@@ -45,4 +45,11 @@ export function excerpt(html, max = 180) {
  * A Neon Hub lifestyle item (housing, a lifestyle package, a membership, transit...): a CPR gear
  * item that's really a monthly expense, so it is never carried, stored or weighed.
  */
+/**
+ * The piece an item counts as where chrome is known by name: a Corpochrome model's base piece (Neon Hub's
+ * flags.cpr-neon-hub.countsAs: an Arasaka Neural Bridge is an Ex-Disk), else its own name. Read from the flag, so it
+ * works without Neon Hub.
+ */
+export const countsAs = (item) => String(item?.flags?.["cpr-neon-hub"]?.countsAs ?? item?.name ?? "");
+
 export const isLifestyle = (item) => !!item?.flags?.["cpr-neon-hub"]?.lifestyle;

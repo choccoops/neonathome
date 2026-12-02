@@ -8,6 +8,7 @@ import {
   LINKS, rigRange, deckBase, deckCapacity, layout, fits, slotKind, slotSize, quickhackOf, cybersuiteOf, QUICKHACK_BY_NAME, narrativeDv,
   DECKS, deckItem, quickhackItem
 } from "../data/netrun.js";
+import { countsAs } from "../data/util.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -24,6 +25,8 @@ export const CLINIC_MINUTES = 60;
 export const netActions = (rank) => (rank >= 10 ? 5 : rank >= 7 ? 4 : rank >= 4 ? 3 : 2);
 
 const named = (re) => (i) => re.test(i.name ?? "");
+/** By what it counts as: an Arasaka Neural Bridge is an Ex-Disk (its second Hardware slot is Neon Hub's, on the deck). */
+const countsAsNamed = (re) => (i) => re.test(countsAs(i));
 
 /**
  * The netrunner's quickhack suite (Cyberpunk: The Unification Era, Chapter 10): the deck they run
@@ -44,7 +47,7 @@ export const DeckOps = {
     const stored = actor?.getFlag?.(MODULE_ID, RIG_FLAG)?.link;
     const link = LINKS.includes(stored) && can[stored] ? stored : cybersuite ? "suite" : armDeck ? "arm" : "hand";
     const extras = {
-      exDisks: installed.filter(named(/^ex-disk/i)).length,
+      exDisks: installed.filter(countsAsNamed(/^ex-disk/i)).length,
       armUpgrades: installed.filter(named(/integrated cyberdeck upgrade/i)).length,
       coatings: installed.filter(named(/integrated bodyweight/i)).length,
       suit: items.some((i) => i.system?.equipped === "equipped" && /bodyweight suit|netsuit/i.test(i.name ?? ""))

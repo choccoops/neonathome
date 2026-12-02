@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.24.1
+
+With Neon Hub 1.41.0, whose Item Compendium has the Corpochrome models.
+
+- **An Arasaka Neural Bridge is an Ex-Disk.** Installed with a Cybersuite, it gives the deck the Ex-Disk's
+  Hardware-only slot and counts as one Ex-Disk; its second Hardware-only slot is Neon Hub's, which the Cyberdeck tab
+  already adds on top of the deck's own.
+- **An FBC's free limbs include Corpochrome.** In the 2070 Maximum Humanity, a Cyberarm or Cyberaudio Suite model
+  (an Arasaka Kohama MZ, an Arasaka Yonaguni XC) goes by its base piece, so it's as free in a Full Body Conversion
+  as the plain one.
+- A Corpochrome model's built-in option is not its Tech Upgrade: the Maker's one-upgrade mark is only ever set by an
+  upgrade project or by hand, so it can still be given one.
+
 ## 1.24.0
 
 Patchwork, the city's social feed. Untested at a live table; the traction numbers are the module's own.
