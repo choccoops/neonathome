@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.5
+
+- **Corgo's gear replaces five Armor & Carrying pieces.** Out of the compendiums: the **Weapon Sling** (Neon Hub's
+  Magnetic Back Holster carries a long gun for nothing), **Improved Flexibility, Mobility and Reflexes** (Combat Weave
+  and Ultralight Rebuild cut armor penalties) and the **Lightweight Frame** (Freedom Style throws a shield). Copies
+  already in a world keep working as they did (Item Compendium, Chapter 03; Core Rules, Chapter 12).
+- **The Combat Weave line.** The bench fits Neon Hub's Improved Combat Weave only to a Medium or Heavy Armorjack or
+  Flak, and its Servo Combat Weave only to Metalgear, at 3 and 4 upgrade slots (Neon Hub 1.41.4 says which classes).
+
 ## 1.24.4
 
 - **Shield upgrades go on shields.** The armor bench refuses one of Neon Hub's Shield Attachments or Enhancements in

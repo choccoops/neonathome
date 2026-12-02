@@ -402,6 +402,9 @@ export function canInstallUpgrade(armor, upgrade, moduleId) {
   // and one made for worn armor never does.
   const madeFor = String(upgrade.flags?.["cpr-neon-hub"]?.upgradeFor ?? "");
   if (madeFor && (madeFor === "shield") !== (armor.location === "shield")) return { ok: false, reason: "location" };
+  // ...and some name the armor classes they fit (an Improved Combat Weave: Medium, Heavy, Flak; a Servo one: Metalgear).
+  const hubClasses = upgrade.flags?.["cpr-neon-hub"]?.armorClasses;
+  if (Array.isArray(hubClasses) && hubClasses.length && !hubClasses.includes(armor.cls)) return { ok: false, reason: "class" };
   const loc = flag.location;
   const fitsLocation = loc === "any"
     || (loc === "both" && armor.location !== "shield")

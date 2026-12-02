@@ -133,9 +133,9 @@ name (*Light Armorjack*, *Flak*, *Metalgear*...), else by its SP; the GM can set
 slot kind or the slot cost on any item (see *Item settings* below).
 
 The **Neon At Home: Carry Gear** compendium has the External Gear sheet's items: the
-**Shoulder Holster** (4 slots for pistols and 2 for pistol ammo, no armor), **Weapon Sling**
-(3 slots for a two-handed weapon, no armor), **Carryall Bag** (+10 slots), and the **Trench Coat**
-and **Armored Trench Coat**. Only one holster and one sling count at a time.
+**Shoulder Holster** (4 slots for pistols and 2 for pistol ammo, no armor), **Carryall Bag** (+10 slots),
+and the **Trench Coat** and **Armored Trench Coat**. Only one holster counts at a time. Neon Hub's
+**Magnetic Back Holster** took the Weapon Sling's place: worn, it carries one two-handed weapon for nothing.
 
 Each **Subdermal Pocket** installed as cyberware adds 2 bonus slots for gear or a one-handed
 weapon, shown like a Gear bag; two pockets give two. No other cyberware gives slots. The GM can
@@ -159,9 +159,9 @@ ACPA versions take a Cyberware option slot instead. Fitting one sets the armor's
 its class, then installs it through Cyberpunk RED.
 
 While the armor is worn, Neon At Home keeps an effect on the character, *Neon At Home: armor
-fit*, for what the upgrades do: Improved Flexibility and Reflexes cancel the armor penalty on DEX
-and REF rolls, Plate Padding gives +2 Stealth, and War Paint on both head and body +2 Wardrobe &
-Style. The rest (Improved Mobility, Enviro-Shielding,
+fit*, for what the upgrades do: Plate Padding gives +2 Stealth, and War Paint on both head and body +2
+Wardrobe & Style (an Improved Flexibility or Reflexes still in a world keeps cancelling its armor
+penalty; Corgo's Combat Weave and Ultralight Rebuild replaced them in the compendium). The rest (Enviro-Shielding,
 Fireproof Padding, the Neuro-port, Rocket Boosters...) are listed on the Loadout for the table.
 The GM can turn the effect off.
 
