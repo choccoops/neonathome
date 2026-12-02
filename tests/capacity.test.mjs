@@ -278,3 +278,17 @@ test("a Magnetic Back Holster holds one two-handed weapon at no carry cost", () 
   const hub = { ...holster, _id: "h2", name: "Kendachi Maglock", flags: { "cpr-neon-hub": { countsAs: "Magnetic Back Holster" } } };
   assert.equal(computeLoadout([hub, rifle], rules, M).used, 0, "a variant counts as one");
 });
+
+test("Neon Hub's shield upgrades only fit a shield, and its worn-armor upgrades never do", () => {
+  const hubUp = (name, madeFor) => ({ ...upgrade(name, {}), flags: { "cpr-neon-hub": { upgradeFor: madeFor } } });
+  const [hide, carbon] = [hubUp("Armored Hide", "shield"), hubUp("Carbon Plated", "armor")];
+  const shield = { _id: "sh", name: "Bulletproof Shield", type: "armor", system: { isShield: true, equipped: "equipped", shieldHitPoints: { value: 10, max: 10 }, installedItems: { list: [], slots: 4 } }, flags: {} };
+  const l = computeLoadout([shield, armor("Light Armorjack (Body)", { sp: 11 }), hide, carbon], rules, M);
+  const sh = l.armors.find((a) => a.location === "shield");
+  const body = l.armors.find((a) => a.location === "body");
+  assert.equal(sh.upgradeSlots, 4, "a shield has 4 upgrade slots");
+  assert.equal(canInstallUpgrade(sh, hide, M).ok, true);
+  assert.equal(canInstallUpgrade(body, hide, M).reason, "location");
+  assert.equal(canInstallUpgrade(sh, carbon, M).reason, "location");
+  assert.equal(canInstallUpgrade(body, carbon, M).ok, true);
+});
