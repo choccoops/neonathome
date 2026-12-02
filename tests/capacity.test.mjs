@@ -305,3 +305,18 @@ test("the Combat Weave line's upper tiers go by armor class, and take 3 slots", 
   assert.equal(canInstallUpgrade({ ...metal, upgradesUsed: 8 }, servo, M).reason, "slots", "Metalgear's 10 slots hold two Servo weaves, not three");
   assert.equal(canInstallUpgrade({ ...metal, upgradesUsed: 4 }, servo, M).ok, true);
 });
+
+test("Neon Hub's helmet enhancements only go in a helmet of the right class", () => {
+  const hub = (name, where, classes, size = 1) => ({ ...upgrade(name, {}, { size }), flags: { "cpr-neon-hub": { upgradeFor: "armor", armorWhere: where, armorClasses: classes } } });
+  const visor = hub("Night Visor", "head", ["light", "medium", "heavy", "flak", "metalgear"], 2);
+  const plate = hub("Combat Faceplate", "head", ["heavy", "flak", "metalgear"], 2);
+  const boots = hub("Mag Boots", "body", ["flak", "metalgear"]);
+  const lamp = hub("Helmet Lamp", "head", ["light"], 0);
+  const piece = (name, sp, head) => computeLoadout([armor(name, { sp, head }), visor, plate, boots, lamp], rules, M).armors[0];
+  const [lightHelm, flakHelm, flakBody] = [piece("Light Armorjack (Head)", 11, true), piece("Flak (Head)", 15, true), piece("Flak (Body)", 15, false)];
+  assert.deepEqual([lightHelm, flakHelm, flakBody].map((a) => canInstallUpgrade(a, visor, M).reason), ["", "", "location"]);
+  assert.deepEqual([lightHelm, flakHelm, flakBody].map((a) => canInstallUpgrade(a, plate, M).reason), ["class", "", "location"]);
+  assert.deepEqual([lightHelm, flakHelm, flakBody].map((a) => canInstallUpgrade(a, boots, M).reason), ["class", "location", ""], "a Light helmet fails on class first");
+  assert.equal(canInstallUpgrade({ ...lightHelm, upgradesUsed: 4 }, lamp, M).ok, true, "a Helmet Lamp takes no slot");
+  assert.equal(canInstallUpgrade({ ...lightHelm, upgradesUsed: 3 }, visor, M).reason, "slots");
+});

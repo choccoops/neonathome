@@ -405,7 +405,9 @@ export function canInstallUpgrade(armor, upgrade, moduleId) {
   // ...and some name the armor classes they fit (an Improved Combat Weave: Medium, Heavy, Flak; a Servo one: Metalgear).
   const hubClasses = upgrade.flags?.["cpr-neon-hub"]?.armorClasses;
   if (Array.isArray(hubClasses) && hubClasses.length && !hubClasses.includes(armor.cls)) return { ok: false, reason: "class" };
-  const loc = flag.location;
+  // Neon Hub's enhancements name their piece too (body, head, or both together), where Neon At Home's own flag doesn't.
+  const hubWhere = String(upgrade.flags?.["cpr-neon-hub"]?.armorWhere ?? "");
+  const loc = flag.location === "any" && ["body", "head", "both"].includes(hubWhere) ? hubWhere : flag.location;
   const fitsLocation = loc === "any"
     || (loc === "both" && armor.location !== "shield")
     || loc === armor.location;

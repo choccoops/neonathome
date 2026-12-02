@@ -92,8 +92,8 @@
         "Hint": "Players reach their home stash (from the Loadout, or for upgrades and attachments) only while they're in downtime. The GM always can."
       },
       "DowntimeBench": {
-        "Name": "Weaponbench and armor upgrades only in downtime",
-        "Hint": "Attaching and detaching weapon attachments, making custom ones, and fitting or removing armor upgrades happen at home, in downtime. The GM always can."
+        "Name": "Weaponbench and armor enhancements only in downtime",
+        "Hint": "Attaching and detaching weapon attachments, making custom ones, and fitting or removing armor enhancements happen at home, in downtime. The GM always can."
       },
       "DowntimeBay": {
         "Name": "Vehicle Bay changes only in downtime",
@@ -268,7 +268,7 @@
       "OverWeight": "Over the weight limit: {current} of {max} units.",
       "TooManyHands": "Not enough free hands for {name}.",
       "Effects": "Armor effects",
-      "EffectChange": "{label} +{value} (worn armor upgrades)",
+      "EffectChange": "{label} +{value} (worn armor enhancements)",
       "EffectName": "Neon At Home: armor fit",
       "EffectsOff": "The GM has armor upgrade bonuses switched off: apply these at the table."
     },
@@ -290,13 +290,13 @@
       }
     },
     "Upgrade": {
-      "Title": "Armor upgrades",
+      "Title": "Armor enhancements",
       "PickArmor": "Pick the armor to upgrade",
       "SlotsUsed": "{used}/{slots} upgrade slots",
       "NotWorn": "not worn: upgrades do nothing until it is",
       "NoSlots": "This armor takes no upgrades.",
       "Available": "Available",
-      "NoneAvailable": "No armor upgrades on you or in your stash.",
+      "NoneAvailable": "No armor enhancements on you or in your stash.",
       "Install": "Install",
       "Remove": "Remove (stays on you)",
       "Reason": {
@@ -1144,7 +1144,7 @@
     "Downtime": {
       "Only": {
         "stash": "The home stash is reached in downtime.",
-        "bench": "Workbench jobs (attachments and armor upgrades) are done at home, in downtime.",
+        "bench": "Workbench jobs (attachments and armor enhancements) are done at home, in downtime.",
         "bay": "Parking and swapping vehicles is done in downtime.",
         "maintenance": "Maintenance and repairs are done in downtime.",
         "actions": "Downtime actions are taken in downtime."
