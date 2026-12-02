@@ -1962,4 +1962,6 @@
 .neon-home-chat.nah-social-card header i { color: var(--nah-green); }
 .neon-home-chat .nah-social-breaking { color: var(--nah-pink); font-weight: bold; letter-spacing: 0.14em; text-transform: uppercase; }
 .neon-home-chat .nah-social-from { color: var(--nah-dim); font-size: 11px; }
-.neon-home-chat .nah-social-gm { margin-top: 6px; }
+.neon-home-chat .nah-social-gm { margin-top: 6px; padding: 4px 8px; font-size: 12px; color: var(--nah-dim); border-left: 2px solid var(--nah-yellow); }
+.neon-home-chat .nah-social-you { margin-top: 6px; padding: 6px 8px; color: #fff; border-left: 2px solid var(--nah-green); background: rgba(57, 255, 136, 0.08); }
+.neon-home-chat .nah-social-you i { color: var(--nah-green); margin-right: 4px; }

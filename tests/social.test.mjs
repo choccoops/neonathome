@@ -228,7 +228,9 @@ test("pushing a Patch: a Rocker rolls Charismatic Impact, on the system's card, 
   assert.match(card.content, /trending/);
   assert.match(card.content, /\+400 followers/);
   assert.equal(card.rolls[0].formula, "1d10", "the followers die is in the message");
-  assert.doesNotMatch(card.content, /data-nah-social/, "no Reputation button below viral");
+  assert.doesNotMatch(card.content, /data-nah-social="rep"/, "no Reputation button below viral");
+  assert.match(card.content, /data-nah-social-you[^>]*>.*Your Patch is trending/, "the poster's notice is on the card");
+  assert.match(card.content, /data-nah-social-gm[^>]*>GM: pushed at 19\. Viral starts at 21\./, "and the GM's line");
   await assert.rejects(SocialOps.push(a, post.id), /already been pushed/);
   const second = await SocialOps.post(id, { text: "encore" });
   await assert.rejects(SocialOps.push(a, second.id), /used its pushes for today/);
@@ -435,6 +437,56 @@ test("city news: what Neon Hub and Neon Combat Manager record becomes a story", 
   assert.equal(psycho.length, 1);
   assert.match(psycho[0].text, /an unidentified party/);
   assert.doesNotMatch(psycho[0].text, /Unknown/);
+});
+
+test("city news: with Neon Hub 1.40 and Neon Combat Manager 1.83 their hooks are the source, and the old watching stands down", async () => {
+  await reset();
+  await SocialOps.saveRules({ autoPublish: true });
+  const { atLeast } = await import("../scripts/home/social-news.js");
+  assert.deepEqual([atLeast("1.40.0", "1.40.0"), atLeast("1.39.9", "1.40.0"), atLeast("2.0.0", "1.40.0"), atLeast("1.100.0", "1.40.0"), atLeast(undefined, "1.40.0")], [true, false, true, true, false]);
+  const a = character("Known", [], { rep: 6 });
+  const settle = () => SocialOps._chain;
+  const headlines = () => SocialOps.state.posts.map((p) => p.headline);
+  assert.equal(SocialNews.hubEvents, false);
+  assert.equal(SocialNews.ncmEvents, false);
+  game.modules.set(HUB, { active: true, version: "1.40.0" });
+  game.modules.set(NCM, { active: true, version: "1.83.0", api: { hooks: { alertResponse: "x", chaseEnded: "y" } } });
+  try {
+    assert.equal(SocialNews.hubEvents, true);
+    assert.equal(SocialNews.ncmEvents, true);
+    // Neon Hub's hooks: a threshold crossed is a story, a step inside a band isn't
+    SocialNews.onCred(a, "standing", { faction: { id: "mox", name: "The Mox" }, from: 3, to: 4 });
+    SocialNews.onCred(a, "standing", { faction: { id: "mox", name: "The Mox" }, from: 4, to: 5 });
+    SocialNews.onCred(a, "standing", { faction: { id: "maelstrom", name: "Maelstrom" }, from: -4, to: -6 });
+    SocialNews.onCred(a, "heat", { from: 4, to: 5 });
+    SocialNews.onCred(a, "heat", { from: 6, to: 5 });
+    await settle();
+    assert.deepEqual(headlines(), ["The Mox seen keeping new company", "Maelstrom has a problem, and it has a face", "NCPD steps up search after string of incidents"]);
+    SocialNews.onGig({ from: "active", to: "completed", gig: { status: "completed", location: "Kabuki", client: "Wakako" } });
+    SocialNews.onGig({ from: null, to: "completed", gig: { status: "completed", location: "Nowhere" } });
+    SocialNews.onGig({ from: "found", to: "active", gig: { status: "active" } });
+    SocialNews.onResponse();
+    SocialNews.onChase();
+    await settle();
+    assert.deepEqual(headlines().slice(3), ["Quiet night ends loudly in Kabuki", "Armed response called to break-in", "High-speed chase tears through Night City"]);
+    // the same events seen the old way are not told twice
+    const before = headlines().length;
+    const page = { id: "pgX", flags: { [HUB]: { page: { kind: "gig", data: { status: "active" } } } } };
+    SocialNews.page(page, true);
+    page.flags[HUB].page.data.status = "failed";
+    SocialNews.page(page);
+    const combat = { id: "cX", flags: { [NCM]: { alert: { called: false }, chase: { ended: false } } } };
+    SocialNews.combat(combat);
+    combat.flags[NCM].alert.called = true;
+    combat.flags[NCM].chase.ended = true;
+    SocialNews.combat(combat);
+    SocialNews.cred();
+    await settle();
+    assert.equal(headlines().length, before);
+  } finally {
+    game.modules.delete(HUB);
+    game.modules.delete(NCM);
+  }
 });
 
 test("friends swap numbers through Night City Messenger (and an alt never does); stories reach a subscriber's Agent", async () => {

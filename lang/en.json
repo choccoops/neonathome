@@ -3166,7 +3166,9 @@
         "Rep": "+1 Reputation",
         "RepReason": "A Patch went viral",
         "RepGiven": "<b>{name}</b> gains 1 Reputation: the city knows the name now.",
-        "Hostile": "<b>@{handle}</b> tagged <b>{faction}</b> in a Patch that got traction, and {faction} doesn't like them. They've seen it."
+        "Hostile": "<b>@{handle}</b> tagged <b>{faction}</b> in a Patch that got traction, and {faction} doesn't like them. They've seen it.",
+        "GmNext": "GM: pushed at {total}. {tier} starts at {dv}.",
+        "GmTop": "GM: pushed at {total}, the top of the ladder."
       },
       "Feed": {
         "Note": "Screamsheets the GM runs. The City Wire is free to everyone; the rest are read in full by subscribers, paid by the month. Subscribing for:",
@@ -3352,6 +3354,14 @@
         "AutoPublish": "Publish straight away (off: held on the News Desk)",
         "NameAtRep": "Name a character at this Reputation (below it: unidentified)",
         "Reset": "Back to defaults"
+      },
+      "Notice": {
+        "sink": "Your Patch didn't travel. Nobody's talking about it.",
+        "ratio": "Your Patch is getting ratioed. Followers are leaving.",
+        "noticed": "Your Patch is getting noticed around the neighborhood.",
+        "trending": "Your Patch is trending. The whole district is passing it around.",
+        "viral": "Your Patch is viral. The city has seen it, and your inbox is about to prove it.",
+        "breaks": "Your Patch broke the Data Pool. Every feed in Night City is carrying it."
       }
     }
   }

@@ -819,7 +819,9 @@ in-game day, on the system's roll card:
 | 21 | Viral | +1d10 × 1,000 followers, 1d6 × 50eb in tips, and a **+1 Reputation** button on the card for the GM |
 | 25 | Breaks the Data Pool | as Viral, and it becomes a story on the City Wire |
 
-The dice for followers and tips are rolled in the chat card. Reputation is never given
+The dice for followers and tips are rolled in the chat card. That one card reads two ways: the
+poster's player also sees Patchwork's notice to them ("Your Patch is trending"), and the GM sees
+the roll against the next DV and the Reputation button. Reputation is never given
 automatically. These numbers are the module's own, not the rulebook's, and every one of them can
 be changed in the **Rules** view.
 
@@ -841,7 +843,9 @@ find it once, when subscribing.
   Faction Standing reaching Trusted or better, or Marked or worse; NCPD Heat reaching Wanted or
   worse; Reputation going up; a gig completed or failed; a headquarters lost or destroyed (all
   from Neon Hub); a security response arriving after an Alert, a chase ending, and Extreme
-  Cyberpsychosis (from Neon Combat Manager); and a Patch that broke the Data Pool. These wait on
+  Cyberpsychosis (from Neon Combat Manager); and a Patch that broke the Data Pool. Neon Hub 1.40.0
+  and Neon Combat Manager 1.83.0 report these through hooks; with earlier versions Patchwork reads
+  what they store instead. These wait on
   the **News Desk** for the GM to publish, edit or drop, unless the Rules say to publish straight
   away. A character is named only at Reputation 5 or more.
 - **Neon Hub's screamsheets**: an issue published from its Journal is carried on a free feed named

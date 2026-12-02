@@ -19,7 +19,9 @@ Patchwork, the city's social feed. Untested at a live table; the traction number
 - **City news.** The GM writes stories or picks a quick one; the module drafts others from what Neon Hub and Neon
   Combat Manager record (Standing, Heat, Reputation, gigs, headquarters, a security response, chases, Extreme
   Cyberpsychosis), each with a switch, held on a News Desk until published. Neon Hub's published screamsheets are
-  carried too.
+  carried too. With Neon Hub 1.40.0 and Neon Combat Manager 1.83.0 these come from their hooks.
+- **The traction card reads two ways.** The poster's player sees Patchwork's notice to them ("Your Patch is
+  trending"); the GM sees the roll against the next DV and the Reputation button.
 - **Night City Messenger.** Friends on Patchwork swap contact cards, so each has the other's number; stories arrive
   in subscribers' Agents with an Open in Patchwork button; no posting from a dead zone. Through its public API only.
 

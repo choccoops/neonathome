@@ -6,7 +6,7 @@ import { CPR } from "../cpr.js";
 import { RuleBlock } from "./rule-block.js";
 import { SocialMsg } from "./social-msg.js";
 import {
-  WIRE, LIMITS, PUSH_SKILLS, normalizeSocial, normalizeRules, normalizePost, cleanHandle, handleKey, cleanImage,
+  WIRE, LIMITS, TIERS, PUSH_SKILLS, normalizeSocial, normalizeRules, normalizePost, cleanHandle, handleKey, cleanImage,
   accountsOf, friendship, clock, pushMods, tierFor, pushReward, pushDice, reads
 } from "../data/social.js";
 
@@ -541,9 +541,16 @@ export const SocialOps = {
     if (reward.eb) lines.push(L("NEONHOME.Social.Push.Eb", { eb: reward.eb }));
     if (reward.fans) lines.push(L("NEONHOME.Social.Push.Fans"));
     const button = reward.reputation ? `<button type="button" data-nah-social="rep"><i class="fa-solid fa-star"></i> ${esc(L("NEONHOME.Social.Push.Rep"))}</button>` : "";
+    // One card, read two ways: the poster gets Patchwork's notice to them, the GM gets the roll against the
+    // DVs and the Reputation button (main.js takes out whichever part isn't this user's).
+    const next = TIERS[TIERS.indexOf(tier) + 1] ?? null;
+    const you = `<p class="nah-social-you" data-nah-social-you><i class="fa-solid fa-bell"></i> ${L(`NEONHOME.Social.Notice.${tier || (reward.followers < 0 ? "ratio" : "sink")}`)}</p>`;
+    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(next
+      ? L("NEONHOME.Social.Push.GmNext", { total: sum, tier: L(`NEONHOME.Social.Tier.${next}`), dv: rules.dv[next] })
+      : L("NEONHOME.Social.Push.GmTop", { total: sum }))}${button ? ` ${button}` : ""}</p>`;
     // an alt's card is signed with the handle, never the character behind it
     const data = {
-      content: this._card(lines.join("<br>") + (button ? `</p><p class="nah-social-gm">${button}` : "")),
+      content: this._card(`${lines.join("<br>")}</p>${you}${forGm}<p hidden>`),
       speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls,
       flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor.uuid, post: post.id, tier, rep: reward.reputation, given: false } } }

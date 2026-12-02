@@ -14,11 +14,22 @@ const setting = (scope, key) => {
   }
 };
 
+/** Whether a version string is at least another ("1.40.0"). */
+export const atLeast = (version, min) => {
+  const a = String(version ?? "").split(".").map((n) => parseInt(n, 10) || 0);
+  const b = String(min).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+};
+
 /**
- * The city's news, written from what the other Neon modules already record. Neither Neon Hub nor
- * Neon Combat Manager announces these as events, so this watches what they store (Street Cred's
- * log, a gig's status, an HQ's status, a combat's Alert and chase) and compares it with what it
- * saw last. Nothing that was already true when the world loaded makes a story.
+ * The city's news, written from what the other Neon modules report. Neon Hub (1.40.0 and later)
+ * calls a hook for each Standing, Heat and gig change, and Neon Combat Manager (1.83.0 and later)
+ * for the Alert's security response and a chase ending; Patchwork listens to those. With an
+ * earlier version of either it falls back to watching what that module stores (Street Cred's
+ * log, a gig's status, a combat's Alert and chase flags) and comparing it with what it saw last.
+ * A headquarters lost and Reputation are always read that way. Nothing that was already true when
+ * the world loaded makes a story.
  *
  * Only the lead GM's client writes; each kind of story has a switch in Patchwork's Rules.
  */
@@ -34,6 +45,11 @@ export const SocialNews = {
   init() {
     this.snapshot();
     Hooks.on(`${NEON_HUB_ID}.credChanged`, () => this.cred());
+    Hooks.on(`${NEON_HUB_ID}.standingChanged`, (actor, change) => this.onCred(actor, "standing", change));
+    Hooks.on(`${NEON_HUB_ID}.heatChanged`, (actor, change) => this.onCred(actor, "heat", change));
+    Hooks.on(`${NEON_HUB_ID}.gigChanged`, (entry, change) => this.onGig(change));
+    Hooks.on(`${NCM_ID}.alertResponse`, () => this.onResponse());
+    Hooks.on(`${NCM_ID}.chaseEnded`, () => this.onChase());
     Hooks.on("updateActor", (actor, changes) => this.reputation(actor, changes));
     Hooks.on("createJournalEntryPage", (page) => this.page(page, true));
     Hooks.on("updateJournalEntryPage", (page) => this.page(page));
@@ -85,9 +101,36 @@ export const SocialNews = {
       .catch((err) => console.warn("cpr-neon-at-home | Patchwork: a story wasn't written", err));
   },
 
+  /** Neon Hub calls standingChanged, heatChanged and gigChanged itself (1.40.0 and later). */
+  get hubEvents() {
+    const hub = game.modules.get(NEON_HUB_ID);
+    return !!hub?.active && atLeast(hub.version, "1.40.0");
+  },
+
+  /** Neon Combat Manager calls alertResponse and chaseEnded itself (1.83.0 and later: the names are in its api.hooks). */
+  get ncmEvents() {
+    const ncm = game.modules.get(NCM_ID);
+    return !!ncm?.active && !!ncm.api?.hooks?.alertResponse && !!ncm.api.hooks.chaseEnded;
+  },
+
   /* Neon Hub: Street Cred */
 
+  _credStory(actor, n) {
+    const data = { who: this.who(actor), faction: n.name, where: this.where(actor) };
+    if (n.what === "heat") this._tell("heat", "heat", data);
+    else this._tell("standing", n.up ? "standingUp" : "standingDown", data);
+  },
+
+  /** Neon Hub's standingChanged / heatChanged: (actor, { faction, from, to }). */
+  onCred(actor, what, change = {}) {
+    if (!actor?.hasPlayerOwner) return;
+    const entry = { at: 1, what, key: change.faction?.id ?? "ncpd", name: change.faction?.name ?? "", from: change.from, to: change.to };
+    for (const n of credNews([entry], 0)) this._credStory(actor, n);
+  },
+
+  /** An earlier Neon Hub: read the record's log. */
   cred() {
+    if (this.hubEvents) return;
     const people = setting(NEON_HUB_ID, "streetCred")?.people ?? {};
     for (const [uuid, person] of Object.entries(people)) {
       const since = this._cred.get(uuid) ?? this._boot;
@@ -95,11 +138,7 @@ export const SocialNews = {
       if (!lead()) continue;
       const actor = fromUuidSync(uuid);
       if (!actor?.hasPlayerOwner) continue;
-      for (const n of credNews(person?.log, since)) {
-        const data = { who: this.who(actor), faction: n.name, where: this.where(actor) };
-        if (n.what === "heat") this._tell("heat", "heat", data);
-        else this._tell("standing", n.up ? "standingUp" : "standingDown", data);
-      }
+      for (const n of credNews(person?.log, since)) this._credStory(actor, n);
     }
   },
 
@@ -141,10 +180,20 @@ export const SocialNews = {
     if (!gig) return;
     const before = this._gigs.get(page.id);
     this._gigs.set(page.id, gig.status ?? null);
-    if (created || before === undefined || before === gig.status) return;
-    const data = { where: String(gig.location ?? "").trim() || L("NEONHOME.Social.News.City"), client: String(gig.client ?? "").trim() || L("NEONHOME.Social.News.Someone") };
-    if (gig.status === "completed") this._tell("gig", "gigDone", data);
-    else if (gig.status === "failed") this._tell("gig", "gigFailed", data);
+    // an earlier Neon Hub: tell a move from the page itself
+    if (this.hubEvents || created || before === undefined || before === gig.status) return;
+    this._gigStory(gig);
+  },
+
+  _gigStory(gig) {
+    const data = { where: String(gig?.location ?? "").trim() || L("NEONHOME.Social.News.City"), client: String(gig?.client ?? "").trim() || L("NEONHOME.Social.News.Someone") };
+    if (gig?.status === "completed") this._tell("gig", "gigDone", data);
+    else if (gig?.status === "failed") this._tell("gig", "gigFailed", data);
+  },
+
+  /** Neon Hub's gigChanged: (entry, { from, to, gig }). A gig made already finished isn't a story. */
+  onGig({ from = null, gig = null } = {}) {
+    if (from !== null) this._gigStory(gig);
   },
 
   /* Neon Hub: headquarters */
@@ -166,13 +215,24 @@ export const SocialNews = {
     return { called: !!flags.alert?.called, chase: !!flags.chase, over: !!flags.chase?.ended };
   },
 
+  /** An earlier Neon Combat Manager: read the combat's flags. */
   combat(combat) {
     const before = this._combat.get(combat.id) ?? { called: false, chase: false, over: false };
     const state = this._combatState(combat);
     this._combat.set(combat.id, state);
-    const data = { where: L("NEONHOME.Social.News.City") };
-    if (state.called && !before.called) this._tell("response", "response", data);
-    if (before.chase && !before.over && (state.over || !state.chase)) this._tell("chase", "chase", data);
+    if (this.ncmEvents) return;
+    if (state.called && !before.called) this.onResponse();
+    if (before.chase && !before.over && (state.over || !state.chase)) this.onChase();
+  },
+
+  /** Neon Combat Manager's alertResponse: the countdown ran out. */
+  onResponse() {
+    this._tell("response", "response", { where: L("NEONHOME.Social.News.City") });
+  },
+
+  /** Neon Combat Manager's chaseEnded. */
+  onChase() {
+    this._tell("chase", "chase", { where: L("NEONHOME.Social.News.City") });
   },
 
   /* Neon Combat Manager: Extreme Cyberpsychosis */

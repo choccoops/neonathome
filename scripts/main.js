@@ -896,13 +896,20 @@ const patchworkMail = () => SocialMsg.buttons((messageId) => SocialOps.state.mai
 Hooks.once(`${NC_MESSENGER}.apiReady`, () => patchworkMail());
 Hooks.once("ready", () => patchworkMail());
 
-/** The GM's "+1 Reputation" button on the card of a Patch that went viral. */
+/**
+ * The traction card is one message read two ways: the poster's players see Patchwork's notice to
+ * them ("Your Patch is trending"), the GM sees the roll against the DVs and, for a Patch that
+ * went viral, the "+1 Reputation" button. Everyone else sees neither.
+ */
 function bindSocialCard(message, html) {
   const root = html?.[0] ?? html;
   const flag = message.getFlag?.(MODULE_ID, SOCIAL_PUSH);
   if (!root?.querySelectorAll || !flag || root.dataset?.nahSocial) return;
   const ours = !!(message.author ?? message.user)?.isGM;
   if (root.dataset) root.dataset.nahSocial = "1";
+  const mine = !game.user.isGM && !!fromUuidSync(flag.actor)?.isOwner;
+  if (!mine) for (const el of root.querySelectorAll("[data-nah-social-you]")) el.remove();
+  if (!game.user.isGM || !ours) for (const el of root.querySelectorAll("[data-nah-social-gm]")) el.remove();
   for (const button of root.querySelectorAll("[data-nah-social]")) {
     if (!game.user.isGM || !ours) {
       button.remove();
