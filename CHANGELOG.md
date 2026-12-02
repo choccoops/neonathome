@@ -4,6 +4,10 @@
 
 Rulings from the Item Compendium's full-entry pass. With Neon Hub 1.41.1 and Neon Combat Manager 1.84.1.
 
+- **The Relic's chance.** A dormant Relic Biochip (2.0) no longer wakes for certain. The Biomonitor's button now
+  rolls 1d100 in the open when its bearer, Mortally Wounded, fails a Death Save or is stabilized: 10 or less and the
+  engram wakes; anything higher and nothing happens (Item Compendium, Chapter 11). `api.relic.chance(actor)` rolls
+  it; `api.relic.wake` is still the GM's say-so.
 - **Armor upgrades take their own slots again**, as Armor & Carrying 2.0 has them and as the bench did before 1.9:
   a Deployable Shield or Lightweight Frame 2; Improved Flexibility, Mobility and Reflexes, Deployable Armor and a
   Neuro-port 3; War Paint and a Frame Mount none; the rest 1 (Core Rules, Chapter 12). The bench no longer rewrites an
