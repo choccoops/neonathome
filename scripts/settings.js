@@ -3,6 +3,7 @@ import { normalizeCarryRules } from "./data/capacity.js";
 import { normalizeWeightRules } from "./data/weight.js";
 
 const changed = () => Hooks.callAll(`${MODULE_ID}.rulesChanged`);
+const social = () => Hooks.callAll(`${MODULE_ID}.socialChanged`);
 
 /**
  * World and client settings. The carry and weight rules are objects the GM edits in the
@@ -292,6 +293,18 @@ export const Settings = {
     } });
     // the GM's own maintenance counter: { n }
     reg("maintCycle", { scope: "world", config: false, type: Object, default: { n: 1 }, onChange: changed });
+    // Patchwork (the social feed): its switch, the whole record (written by the GM's client only), and the GM's numbers
+    reg("patchwork", {
+      name: "NEONHOME.Settings.Patchwork.Name",
+      hint: "NEONHOME.Settings.Patchwork.Hint",
+      scope: "world",
+      config: true,
+      type: Boolean,
+      default: true,
+      onChange: social
+    });
+    reg("social", { scope: "world", config: false, type: Object, default: {}, onChange: social });
+    reg("socialRules", { scope: "world", config: false, type: Object, default: {}, onChange: social });
     reg("tab", { scope: "client", config: false, type: String, default: "loadout" });
   },
 

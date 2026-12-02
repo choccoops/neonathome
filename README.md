@@ -1,4 +1,4 @@
-# Neon At Home: Loadout, Cyberdeck, Deep Dive, Vehicle Bay, Weaponbench, Maintenance, Downtime, Biomonitor, Perk Tree & Spend IP for Cyberpunk RED
+# Neon At Home: Loadout, Cyberdeck, Deep Dive, Vehicle Bay, Weaponbench, Maintenance, Downtime, Biomonitor, Perk Tree, Spend IP & Patchwork for Cyberpunk RED
 
 A home suite for each character in **Cyberpunk RED - CORE** on Foundry VTT: one window, opened
 from the character sheet, with a tab for each part of their home, and the **Biomonitor** in a
@@ -36,6 +36,9 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 - **Perk Tree** (its own window). The Perk System of *Cyberpunk: The Unification Era* (Chapter 16):
   every perk in a skill tree, Perk Points, and each perk the character has as an effect on their
   sheet that switches on and off.
+- **Patchwork** (its own window, apart from the home suite). The city's social feed: characters
+  make accounts and post Patches with pictures, push one for traction, subscribe to the GM's
+  Screamsheet feeds, read the city's news and add friends.
 
 | Requirement | Version |
 | --- | --- |
@@ -45,6 +48,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 | [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) | optional: crew seats, mounted weapons and upgrades on vehicle actors |
 | [MMuton's CPR Weight System](https://github.com/MMuton/MMutons-Cyberpunk-Red-Weight-System) | optional: item weights set there are used here |
 | [Item Piles](https://foundryvtt.com/packages/item-piles) | optional: what a lost hand (or a malfunction) drops lands in a pile beside the token |
+| [Night City Messenger](https://github.com/christinophrappuccino/night-city-messenger) | optional (2.5.0+): Patchwork's stories arrive in a character's Agent, and friends swap contact cards |
 
 ![The Loadout tab](docs/loadout.jpg)
 
@@ -63,15 +67,15 @@ Enable **Neon At Home** in your world. Updates come through Foundry's module upd
 ## Opening it
 
 - **Macros**: the **Neon At Home: Macros** compendium has one for each window: Home, Loadout,
-  Cyberdeck, Vehicle Bay, Weaponbench, Maintenance, Downtime, Biomonitor, Perk Tree, Spend IP and
-  Deep Dive. Each opens for the selected token's character (or your own). Put them on the
+  Cyberdeck, Vehicle Bay, Weaponbench, Maintenance, Downtime, Biomonitor, Perk Tree, Spend IP,
+  Deep Dive and Patchwork. Each opens for the selected token's character (or your own). Put them on the
   hotbar, drop them on **Neon Combat Manager's Action HUD** (1.15+, its Macros group), or run
   them from a Neon Hub page button or an active tile. Players run the copies they drag to their
   own hotbar; for copies the GM imports, give players Limited ownership. One more is the GM's:
   **Give Inspiration** gives 1 Inspiration to each selected token's character and says so in chat.
-- The **Home**, **Biomonitor**, **Perks** and **Spend IP** buttons at the top of the Actors sidebar
-  (Spend IP opens on the selected token's character, if it's yours).
-- The house button in the Token Controls toolbar.
+- The **Home**, **Biomonitor**, **Perks**, **Spend IP** and **Patchwork** buttons at the top of the
+  Actors sidebar (Spend IP opens on the selected token's character, if it's yours).
+- The house button in the Token Controls toolbar, and the seedling beside it for Patchwork.
 - **Go home** on the chat card players get when downtime starts.
 - In a character sheet's header, if the GM turns them on (**Character sheet buttons**: Home only,
   or all four). They're off by default, to leave the sheet's own buttons room.
@@ -763,6 +767,99 @@ the *Spend IP* macro (Character Level Up 2.4.2) does:
   Perception + INT reads them: 6 for their threat, 10 for levels and character level (ranked by
   threat), 15 for their best skill (ranked by levels bought), 18 for their specialization.
 
+## Patchwork
+
+The city's social feed, in a window of its own: it isn't a tab of the home suite, and it isn't
+tied to anyone's home. Open it with the **Patchwork** button in the Actors sidebar, the seedling
+in the Token Controls toolbar, the **Neon At Home: Patchwork** macro, or
+`game.modules.get("cpr-neon-at-home").api.patchwork()`. In the Night City 2070 book this is what
+the Garden became when Ziggurat folded; a post is still a Patch.
+
+Everything players do goes through the GM's client, which checks whose character and whose
+account it is, so **Patchwork needs a GM online**. Untested at a live table.
+
+**Accounts.** A character can have up to three. The first carries their name; the others are
+**alts**, which other players see only as a handle (the GM always sees who is behind one). The GM
+makes **NPC accounts** with any follower count. A handle is unique. An alt's owner and a
+subscribers-only story are hidden in the window, not kept secret: Patchwork is one world setting
+every client holds, so someone reading the world's data in the console can find both. An alt's
+traction card is signed with the handle, and its roll card goes only to its owner and the GM.
+
+**Patches.** Up to 500 characters and an optional picture, with replies and likes. A Patch can
+ride a **trending topic** the GM has set and tag one of Neon Hub's factions. The GM can pin, hide
+or delete any Patch and post as any NPC.
+
+**Pictures.** The picture button opens Foundry's own file picker for anyone allowed to browse
+files; whether they can upload there is Foundry's permission (on The Forge, Trusted Players can),
+and the module never goes around it. Anyone else can paste a picture's address, unless the GM
+turns that off, or post without one. Only image files are accepted (png, jpg, webp, gif, avif,
+bmp, svg), from the world's storage or an http(s) address.
+
+**Pushing a Patch** is the poster's roll for traction, once per Patch and once per account per
+in-game day, on the system's roll card:
+
+- a **Rocker**: COOL + Charismatic Impact + 1d10; a **Media**: COOL + Credibility + 1d10 (with
+  both, the higher Rank);
+- anyone else: the best of Composition, Photography/Film, Wardrobe & Style and Persuasion, rolled
+  as the system rolls that Skill (with none of them, COOL alone).
+
+| Bonus | |
+| --- | --- |
+| Reputation | +1 per 3 points, up to +3 |
+| Followers | +1 at 1,000, +2 at 10,000, +3 at 100,000 |
+| Rides a trending topic | +2 |
+| Has a picture | +1 |
+| Tags a faction the poster has Standing +4 or better, or −4 or worse, with | +1 (a hostile one sees it: the GM is told) |
+
+| Total | | Worth |
+| --- | --- | --- |
+| under 13 | Sinks | nothing; a critical failure is ratioed and loses 1d6 × 10 followers |
+| 13 | Noticed | +1d10 × 10 followers |
+| 17 | Trending | +1d10 × 100 followers; a Rocker makes a small group of fans |
+| 21 | Viral | +1d10 × 1,000 followers, 1d6 × 50eb in tips, and a **+1 Reputation** button on the card for the GM |
+| 25 | Breaks the Data Pool | as Viral, and it becomes a story on the City Wire |
+
+The dice for followers and tips are rolled in the chat card. Reputation is never given
+automatically. These numbers are the module's own, not the rulebook's, and every one of them can
+be changed in the **Rules** view.
+
+**Screamsheet feeds.** The GM makes feeds (a name, a blurb, a masthead picture, a price). The
+**City Wire** is free and everyone reads it. Any other feed shows its headlines to everyone and
+its stories to subscribers (a free feed with no DV is read by everyone, and subscribing only has
+it mailed). A subscription is **50eb a month** by default (0 makes a feed free),
+paid on subscribing and again when the month turns (Neon Hub's calendar, or 30 days of world time
+without it); a character who can't pay loses it and is told. The rulebook's monthly Library Search
+for each issue is skipped, as with FeedJack; a feed can instead have a **Library Search DV** to
+find it once, when subscribing.
+
+**City news.** Stories come from three places:
+
+- **The GM writes one** on the News Desk (headline, story, byline, picture, which feed), or picks
+  a **Quick story** (riot, raid, blackout, gang war, crash, killing, corporate move, weather) and
+  fills in where and who. **Breaking** adds a chat card and mails every character.
+- **The module writes one** when something happens, each kind with its own switch: a character's
+  Faction Standing reaching Trusted or better, or Marked or worse; NCPD Heat reaching Wanted or
+  worse; Reputation going up; a gig completed or failed; a headquarters lost or destroyed (all
+  from Neon Hub); a security response arriving after an Alert, a chase ending, and Extreme
+  Cyberpsychosis (from Neon Combat Manager); and a Patch that broke the Data Pool. These wait on
+  the **News Desk** for the GM to publish, edit or drop, unless the Rules say to publish straight
+  away. A character is named only at Reputation 5 or more.
+- **Neon Hub's screamsheets**: an issue published from its Journal is carried on a free feed named
+  after its masthead.
+
+**Friends and Night City Messenger.** Add another account as a friend; when they accept, the two
+are friends. With Night City Messenger running (through its public API only):
+
+- **friends swap numbers**: each gets the other's contact card in their Messenger contacts, their
+  number shows on the profile, and a button opens a message to them. An alt never swaps, since the
+  card would say who it is. An NPC account can carry a directory contact's id to hand out;
+- a story on a feed is **mailed to its subscribers' Agents** (a breaking one to every character)
+  from the feed's own directory contact, with an **Open in Patchwork** button under it;
+- the first reply to your Patch, and a friend request, arrive as mail from Patchwork;
+- Patchwork won't post from a **dead zone**.
+
+Each of these has a switch in the Rules, and none of it happens without the Messenger.
+
 ## Item settings (GM)
 
 Every item sheet has a **Home** button for the GM, with Neon At Home's settings for that item:
@@ -795,6 +892,7 @@ Every item sheet has a **Home** button for the GM, with Neon At Home's settings 
   scene, or off), and an **upgrade** and **refund sound**.
 - **Cyberdeck tab**: the netrunner's quickhack suite, and the Deep Dive.
 - **Paydata table**: the RollTable a cracked Data Cache rolls on (blank: the module's own).
+- **Patchwork**: the social feed and its buttons. Its own numbers are in its **Rules** view.
 - **Downtime tab**, and what's only done in downtime: **Home stash**, **Weaponbench and armor
   upgrades**, **Vehicle Bay changes**, **Maintenance and repairs**.
 
@@ -854,6 +952,14 @@ home.maintenanceCycle(actor);       // their month: { scheme, n, label, next, ca
 home.newMaintenanceCycle();         // GM: next month (or week), when not following Rent Day
 home.drop(actor, itemId);           // drop it where they stand
 home.registerFeature({ id, icon, label, template, prepare, actions }); // add a tab
+home.patchwork(actor);              // open Patchwork (posting as that character's account)
+home.social.state();                // accounts, posts, feeds, subs, topics, friends, drafts
+home.social.post(accountId, { text, image, topic, faction });
+home.social.push(actor, postId);    // the traction roll
+home.social.news({ feed, headline, text, image, breaking }); // GM: publish a story now
+home.social.report("chase", { headline, text }); // GM: a story as the module writes them (held on the News Desk)
+home.social.saveFeed({ name, blurb, price, dv }); // GM: a Screamsheet feed
+home.social.show();                 // GM: open Patchwork on the players' screens
 ```
 
 New sub-features plug into the same window: see `scripts/apps/features.js`.
@@ -868,6 +974,8 @@ New sub-features plug into the same window: see `scripts/apps/features.js`.
 - Stashes are Cyberpunk RED container actors flagged `cpr-neon-at-home.stashOf`.
 - Actor flag `cpr-neon-at-home.perks` (perks owned, awards, confirmations, starting Role ranks,
   kill count). Perk effects are Active Effects flagged `cpr-neon-at-home.perk`.
+- World settings `cpr-neon-at-home.social` (all of Patchwork: accounts, posts, feeds, subscriptions,
+  friends; written by the GM's client only) and `socialRules` (its numbers).
 - Cyberpunk RED data it reads: equip state, armor locations, SP and penalty, installed items,
   upgrade modifiers, HP, wound state, Humanity, EMP, LUCK and critical injuries.
 

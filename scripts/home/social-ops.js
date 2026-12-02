@@ -1,0 +1,802 @@
+import { MODULE_ID, NEON_HUB_ID } from "../constants.js";
+import { HomeSocket } from "../socket.js";
+import { Compat } from "../compat.js";
+import { Settings } from "../settings.js";
+import { CPR } from "../cpr.js";
+import { RuleBlock } from "./rule-block.js";
+import { SocialMsg } from "./social-msg.js";
+import {
+  WIRE, LIMITS, PUSH_SKILLS, normalizeSocial, normalizeRules, normalizePost, cleanHandle, handleKey, cleanImage,
+  accountsOf, friendship, clock, pushMods, tierFor, pushReward, pushDice, reads
+} from "../data/social.js";
+
+const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
+const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
+const newId = () => foundry.utils.randomID(10);
+const now = () => Number(game.time?.worldTime) || 0;
+
+export const SOCIAL_PUSH = "socialPush";
+export const ICON = "fa-solid fa-seedling";
+
+/**
+ * Patchwork: accounts, Patches, traction, Screamsheet feeds, news and friends.
+ *
+ * The whole thing is one world record (the "social" setting) that only the GM's client writes: a
+ * player's action is a request to the GM, who checks it again (whose character, whose account)
+ * before changing anything. So Patchwork needs a GM online, like the rest of the module's shared
+ * places.
+ */
+export const SocialOps = {
+  _chain: Promise.resolve(),
+  _month: null,
+
+  init() {
+    HomeSocket.register("social", (payload, user) => this._gm(payload, user));
+  },
+
+  /** Whether Patchwork is switched on in this world. */
+  get on() {
+    return Settings.get("patchwork") !== false;
+  },
+
+  get state() {
+    return normalizeSocial(Settings.get("social"), L("NEONHOME.Social.Wire"));
+  },
+
+  get rules() {
+    return normalizeRules(Settings.get("socialRules"));
+  },
+
+  /** The in-game date (Neon Hub's calendar), or null without one. */
+  today() {
+    try {
+      const hub = game.modules.get(NEON_HUB_ID);
+      const cal = hub?.active ? hub.api?.listCalendars?.()?.[0] : null;
+      return cal ? { year: cal.year, month: cal.month, day: cal.day } : null;
+    } catch {
+      return null;
+    }
+  },
+
+  clock() {
+    return clock(this.today(), now());
+  },
+
+  /** The accounts this user may post as: their characters' (a GM: every account). */
+  mine(state = this.state) {
+    const all = Object.values(state.accounts);
+    if (game.user.isGM) return all;
+    const owned = new Set(game.actors.filter((a) => a.isOwner).map((a) => a.uuid));
+    return all.filter((a) => a.actor && owned.has(a.actor));
+  },
+
+  /** How many pushes an account has left today. */
+  pushesLeft(account, rules = this.rules) {
+    if (!account) return 0;
+    const used = account.pushDay === this.clock().day ? account.pushes : 0;
+    return Math.max(0, rules.pushPerDay - used);
+  },
+
+  /** Neon Hub's factions a Patch can tag: [{ id, name }]. */
+  factions() {
+    try {
+      const list = CPR.credApi()?.factions?.() ?? [];
+      return list.filter((f) => game.user.isGM || !f.hidden).map((f) => ({ id: f.id, name: f.name }));
+    } catch {
+      return [];
+    }
+  },
+
+  _standing(actor, factionId) {
+    if (!factionId) return null;
+    try {
+      const v = CPR.credApi()?.standing?.(actor, factionId);
+      return Number.isFinite(Number(v)) ? Number(v) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /** What a character pushes a Patch with: Charismatic Impact, Credibility, or their best fitting Skill. */
+  pushRoll(actor) {
+    const roles = CPR.roles(actor);
+    const rocker = roles.rockerboy ?? -1;
+    const media = roles.media ?? -1;
+    if (rocker >= 0 || media >= 0) {
+      return rocker >= media
+        ? { skill: "__Charismatic Impact", stat: "cool", rank: rocker, label: "Charismatic Impact", rocker: true }
+        : { skill: "__Credibility", stat: "cool", rank: media, label: "Credibility", rocker: false };
+    }
+    let best = null;
+    for (const name of PUSH_SKILLS) {
+      const skill = CPR.skill(actor, name);
+      if (!skill) continue;
+      const stat = String(skill.system?.stat ?? "cool");
+      const base = (Number(skill.system?.level) || 0) + (Number(foundry.utils.getProperty(actor, `system.stats.${stat}.value`)) || 0);
+      if (!best || base > best.base) best = { skill: name, stat, base };
+    }
+    return { skill: best?.skill ?? "__Patchwork", stat: best?.stat ?? "cool", rank: 0, label: best?.skill ?? "", rocker: false };
+  },
+
+  /** The bonuses a character's push of a Patch gets: [{ key, value }]. */
+  modsFor(actor, account, post, state = this.state, rules = this.rules) {
+    return pushMods({
+      reputation: Number(foundry.utils.getProperty(actor, "system.reputation.value")) || 0,
+      followers: account.followers,
+      topic: !!post.topic && state.topics.some((t) => t.id === post.topic),
+      image: !!post.image,
+      standing: this._standing(actor, post.faction)
+    }, rules);
+  },
+
+  /* ---------------------------------------- */
+  /*  What a user does                         */
+  /* ---------------------------------------- */
+
+  /** Only the lead GM's client writes the record, so two GMs can't overwrite each other. */
+  _ask(payload) {
+    return game.user.isGM && Compat.activeGM?.id === game.user.id ? this._gm(payload, game.user) : HomeSocket.request("social", payload);
+  },
+
+  /**
+   * The system's roll card, posted by whoever rolled (their own message, as every roll in the
+   * module is). An alt's roll goes to its owners and the GM only: the card names the character.
+   */
+  async _rollCard(actor, html, { secret = false } = {}) {
+    if (!html) return null;
+    const data = { content: html, speaker: ChatMessage.getSpeaker({ actor }) };
+    if (secret) data.whisper = this._whisperTo(actor);
+    else if (typeof ChatMessage.applyRollMode === "function") ChatMessage.applyRollMode(data, game.settings.get("core", "rollMode"));
+    return ChatMessage.create(data);
+  },
+
+  async _signal() {
+    if (!game.user.isGM && this.rules.deadZone && await SocialMsg.deadZone()) throw new RuleBlock(L("NEONHOME.Social.Error.DeadZone"));
+  },
+
+  createAccount(actor, { handle, bio = "", avatar = "", alt = false } = {}) {
+    if (!cleanHandle(handle)) throw new RuleBlock(L("NEONHOME.Social.Error.NoHandle"));
+    return this._ask({ op: "account", actor: actor?.uuid ?? "", handle, bio, avatar, alt });
+  },
+
+  /** An NPC's account (GM): no character needed; `contact` ties it to a Messenger directory contact. */
+  createNpc({ handle, name = "", bio = "", avatar = "", followers = 0, actor = null, contact = "" } = {}) {
+    return this._ask({ op: "account", npc: true, actor: actor?.uuid ?? "", handle, name, bio, avatar, followers, contact });
+  },
+
+  editAccount(accountId, changes = {}) {
+    return this._ask({ op: "accountEdit", account: accountId, changes });
+  },
+
+  deleteAccount(accountId) {
+    return this._ask({ op: "accountDelete", account: accountId });
+  },
+
+  async post(accountId, { text = "", image = "", topic = "", faction = "" } = {}) {
+    const body = String(text ?? "").trim();
+    if (!body && !cleanImage(image)) throw new RuleBlock(L(image ? "NEONHOME.Social.Error.BadImage" : "NEONHOME.Social.Error.NoText"));
+    if (image && !cleanImage(image)) throw new RuleBlock(L("NEONHOME.Social.Error.BadImage"));
+    await this._signal();
+    return this._ask({ op: "post", account: accountId, text: body, image, topic, faction });
+  },
+
+  async reply(accountId, postId, text) {
+    const body = String(text ?? "").trim();
+    if (!body) throw new RuleBlock(L("NEONHOME.Social.Error.NoText"));
+    await this._signal();
+    return this._ask({ op: "reply", account: accountId, post: postId, text: body });
+  },
+
+  like(accountId, postId) {
+    return this._ask({ op: "like", account: accountId, post: postId });
+  },
+
+  remove(postId, replyId = "") {
+    return this._ask({ op: "remove", post: postId, reply: replyId });
+  },
+
+  /**
+   * Push a Patch: the poster's roll for traction, on the system's roll card. Once per Patch.
+   * @returns {Promise<object|null>} { tier, followers, eb } or null when the roll was cancelled
+   */
+  async push(actor, postId, { event = null } = {}) {
+    const state = this.state;
+    const rules = this.rules;
+    const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = state.accounts[post?.account];
+    if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if (post.pushed) throw new RuleBlock(L("NEONHOME.Social.Error.Pushed"));
+    if (!this.pushesLeft(account, rules)) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: rules.pushPerDay }));
+    await this._signal();
+    const how = this.pushRoll(actor);
+    const mods = this.modsFor(actor, account, post, state, rules).map((m) => ({ value: m.value, source: L(`NEONHOME.Social.Mod.${m.key}`) }));
+    if (how.rank) mods.unshift({ value: how.rank, source: how.label });
+    const res = await CPR.skillCheck(actor, how.skill, { event, stat: how.stat, mods });
+    if (!res) return null;
+    await this._rollCard(actor, res.html, { secret: account.alt });
+    return this._ask({ op: "push", post: postId, actor: actor.uuid, total: res.total, critFail: !!res.critFail });
+  },
+
+  /** Subscribe a character to a Screamsheet feed: the first month is paid now. A feed with a DV is a Library Search first. */
+  async subscribe(actor, feedId, { event = null } = {}) {
+    const state = this.state;
+    const feed = state.feeds[feedId];
+    if (!feed || feedId === WIRE) throw new RuleBlock(L("NEONHOME.Social.Error.NoFeed"));
+    if (state.subs[actor.uuid]?.[feedId]) return { ok: true, already: true };
+    if (feed.price > CPR.wealth(actor)) throw new RuleBlock(L("NEONHOME.Social.Error.NoEb", { eb: feed.price, feed: feed.name }));
+    let roll = null;
+    if (feed.dv > 0) {
+      roll = await CPR.skillCheck(actor, "Library Search", { event, stat: "int" });
+      if (!roll) return null;
+      await this._rollCard(actor, roll.html);
+    }
+    return this._ask({ op: "subscribe", actor: actor.uuid, feed: feedId, total: roll?.total ?? null });
+  },
+
+  unsubscribe(actor, feedId) {
+    return this._ask({ op: "unsubscribe", actor: actor.uuid, feed: feedId });
+  },
+
+  friend(fromId, toId) {
+    return this._ask({ op: "friend", from: fromId, to: toId });
+  },
+
+  unfriend(fromId, toId) {
+    return this._ask({ op: "unfriend", from: fromId, to: toId });
+  },
+
+  /* GM */
+
+  saveFeed(data = {}) {
+    return this._ask({ op: "feed", feed: data });
+  },
+
+  deleteFeed(feedId) {
+    return this._ask({ op: "feedDelete", feed: feedId });
+  },
+
+  /** Publish a news story (GM): { feed, headline, text, image, breaking, byline }. */
+  news(story = {}) {
+    return this._ask({ op: "news", story });
+  },
+
+  draft(postId, how, changes = null) {
+    return this._ask({ op: "draft", post: postId, how, changes });
+  },
+
+  moderate(postId, how) {
+    return this._ask({ op: "moderate", post: postId, how });
+  },
+
+  topic(name, removeId = "") {
+    return this._ask({ op: "topic", name, remove: removeId });
+  },
+
+  saveRules(rules) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    return game.settings.set(MODULE_ID, "socialRules", normalizeRules(rules));
+  },
+
+  /* ---------------------------------------- */
+  /*  The GM's client                          */
+  /* ---------------------------------------- */
+
+  /** One change at a time: read the record, change it, write it back. */
+  _edit(fn) {
+    const job = this._chain.then(async () => {
+      const state = this.state;
+      const result = await fn(state);
+      if (result !== false) await game.settings.set(MODULE_ID, "social", normalizeSocial(state, L("NEONHOME.Social.Wire")));
+      return result;
+    });
+    this._chain = job.catch(() => null);
+    return job;
+  },
+
+  async _owns(user, account) {
+    if (user?.isGM) return true;
+    if (!account?.actor || account.npc) return false;
+    const actor = await Promise.resolve(fromUuid(account.actor)).catch(() => null);
+    return !!actor?.testUserPermission?.(user, "OWNER");
+  },
+
+  async _actorOf(account) {
+    return account?.actor ? Promise.resolve(fromUuid(account.actor)).catch(() => null) : null;
+  },
+
+  _card(html, icon = ICON) {
+    return `<div class="neon-home-chat nah-social-card"><header><i class="${icon}"></i> ${L("NEONHOME.Social.Title")}</header><p>${html}</p></div>`;
+  },
+
+  _whisperTo(actor) {
+    return game.users.filter((u) => u.isGM || actor?.testUserPermission?.(u, "OWNER")).map((u) => u.id);
+  },
+
+  async _gm({ op, ...rest } = {}, user = null) {
+    if (!this.on) throw new RuleBlock(L("NEONHOME.Social.Error.Off"));
+    const gm = !!user?.isGM;
+    const rules = this.rules;
+    const denied = () => new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    const gmOnly = () => {
+      if (!gm) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    };
+    // a picture that can't be shown is refused, not silently dropped
+    const picture = (v) => {
+      const src = String(v ?? "").trim();
+      if (src && !cleanImage(src)) throw new RuleBlock(L("NEONHOME.Social.Error.BadImage"));
+      return src;
+    };
+    return this._edit(async (state) => {
+      const acct = async (id) => {
+        const account = state.accounts[id];
+        if (!account || !(await this._owns(user, account))) throw denied();
+        return account;
+      };
+      switch (op) {
+        case "account": {
+          const handle = cleanHandle(rest.handle);
+          if (!handle) throw new RuleBlock(L("NEONHOME.Social.Error.NoHandle"));
+          if (Object.values(state.accounts).some((a) => handleKey(a.handle) === handleKey(handle))) throw new RuleBlock(L("NEONHOME.Social.Error.Taken", { handle }));
+          const actor = rest.actor ? await Promise.resolve(fromUuid(rest.actor)).catch(() => null) : null;
+          const npc = !!rest.npc;
+          if (npc) gmOnly();
+          else {
+            if (!actor || (!gm && !actor.testUserPermission?.(user, "OWNER"))) throw denied();
+            const have = accountsOf(state, actor.uuid);
+            if (have.length >= rules.maxAccounts) throw new RuleBlock(L("NEONHOME.Social.Error.TooMany", { n: rules.maxAccounts }));
+            // the first is the one with their name on it; the rest are alts
+            rest.alt = have.length > 0;
+          }
+          const account = {
+            id: newId(), handle, actor: actor?.uuid ?? "", name: npc ? String(rest.name ?? "") : "", bio: rest.bio, avatar: picture(rest.avatar),
+            followers: npc ? rest.followers : 0, alt: !npc && !!rest.alt, npc, contact: npc ? String(rest.contact ?? "") : "", created: now()
+          };
+          state.accounts[account.id] = account;
+          return { ok: true, id: account.id };
+        }
+        case "accountEdit": {
+          const account = await acct(rest.account);
+          const c = rest.changes ?? {};
+          if (c.handle !== undefined && handleKey(c.handle) !== handleKey(account.handle)) {
+            const handle = cleanHandle(c.handle);
+            if (!handle) throw new RuleBlock(L("NEONHOME.Social.Error.NoHandle"));
+            if (Object.values(state.accounts).some((a) => a.id !== account.id && handleKey(a.handle) === handleKey(handle))) throw new RuleBlock(L("NEONHOME.Social.Error.Taken", { handle }));
+            account.handle = handle;
+          }
+          if (c.bio !== undefined) account.bio = String(c.bio);
+          if (c.avatar !== undefined) account.avatar = picture(c.avatar);
+          if (gm) {
+            if (c.followers !== undefined) account.followers = c.followers;
+            if (c.fans !== undefined) account.fans = c.fans;
+            if (c.name !== undefined) account.name = String(c.name);
+            if (c.contact !== undefined) account.contact = String(c.contact);
+          }
+          return { ok: true };
+        }
+        case "accountDelete": {
+          const account = await acct(rest.account);
+          delete state.accounts[account.id];
+          return { ok: true };
+        }
+        case "post": {
+          const account = await acct(rest.account);
+          const post = normalizePost({
+            id: newId(), kind: "patch", account: account.id, text: rest.text, image: rest.image, at: now(), date: this.today(),
+            topic: state.topics.some((t) => t.id === rest.topic) ? rest.topic : "", faction: rest.faction
+          });
+          if (!post) throw new RuleBlock(L("NEONHOME.Social.Error.NoText"));
+          state.posts.push(post);
+          return { ok: true, id: post.id };
+        }
+        case "reply": {
+          const account = await acct(rest.account);
+          const post = state.posts.find((p) => p.id === rest.post && !p.hidden);
+          const text = String(rest.text ?? "").trim().slice(0, LIMITS.text);
+          if (!post || !text) throw new RuleBlock(L("NEONHOME.Social.Error.NoText"));
+          if (post.kind === "news" && !gm && !reads(state, account.actor, post.feed)) throw denied();
+          post.replies.push({ id: newId(), account: account.id, text, at: now() });
+          // the first answer from someone else tells the poster
+          const author = state.accounts[post.account];
+          if (author && author.actor && author.actor !== account.actor && post.replies.length === 1) {
+            await this._notify(state, rules, author, post.id, L("NEONHOME.Social.Mail.ReplySubject", { handle: account.handle }), text);
+          }
+          return { ok: true };
+        }
+        case "like": {
+          const account = await acct(rest.account);
+          const post = state.posts.find((p) => p.id === rest.post && (gm || !p.hidden));
+          if (!post) return false;
+          if (post.kind === "news" && !gm && !reads(state, account.actor, post.feed)) throw denied();
+          post.likes = post.likes.includes(account.id) ? post.likes.filter((id) => id !== account.id) : [...post.likes, account.id];
+          return { ok: true, liked: post.likes.includes(account.id) };
+        }
+        case "remove": {
+          const post = state.posts.find((p) => p.id === rest.post);
+          if (!post) return false;
+          if (rest.reply) {
+            const reply = post.replies.find((x) => x.id === rest.reply);
+            if (!reply || !(await this._owns(user, state.accounts[reply.account]))) throw denied();
+            post.replies = post.replies.filter((x) => x.id !== reply.id);
+            return { ok: true };
+          }
+          if (post.kind === "news" ? !gm : !(await this._owns(user, state.accounts[post.account]))) throw denied();
+          state.posts = state.posts.filter((p) => p.id !== post.id);
+          return { ok: true };
+        }
+        case "push":
+          return this._push(state, rules, rest, user);
+        case "subscribe":
+          return this._subscribe(state, rules, rest, user);
+        case "unsubscribe": {
+          const actor = await Promise.resolve(fromUuid(rest.actor)).catch(() => null);
+          if (!actor || (!gm && !actor.testUserPermission?.(user, "OWNER"))) throw denied();
+          if (!state.subs[actor.uuid]?.[rest.feed]) return false;
+          delete state.subs[actor.uuid][rest.feed];
+          return { ok: true };
+        }
+        case "friend":
+          return this._friend(state, rules, rest, user);
+        case "unfriend": {
+          await acct(rest.from);
+          const f = friendship(state, rest.from, rest.to);
+          if (!f) return false;
+          state.friends = state.friends.filter((x) => x !== f);
+          return { ok: true };
+        }
+        case "feed": {
+          gmOnly();
+          const data = rest.feed ?? {};
+          if (data.img !== undefined) data.img = picture(data.img);
+          const id = data.id && state.feeds[data.id] ? data.id : newId();
+          const before = state.feeds[id] ?? {};
+          state.feeds[id] = { ...before, ...data, id, price: id === WIRE ? 0 : data.price ?? before.price ?? rules.feedPrice };
+          return { ok: true, id };
+        }
+        case "feedDelete": {
+          gmOnly();
+          if (rest.feed === WIRE || !state.feeds[rest.feed]) return false;
+          delete state.feeds[rest.feed];
+          state.posts = state.posts.filter((p) => p.feed !== rest.feed);
+          state.drafts = state.drafts.filter((p) => p.feed !== rest.feed);
+          return { ok: true };
+        }
+        case "news": {
+          gmOnly();
+          const post = await this._publish(state, rules, { ...rest.story, source: "gm" });
+          if (!post) throw new RuleBlock(L("NEONHOME.Social.Error.NoText"));
+          return { ok: true, id: post.id };
+        }
+        case "draft": {
+          gmOnly();
+          const draft = state.drafts.find((p) => p.id === rest.post);
+          if (!draft) return false;
+          state.drafts = state.drafts.filter((p) => p !== draft);
+          if (rest.how !== "publish") return { ok: true };
+          const post = await this._publish(state, rules, { ...draft, ...(rest.changes ?? {}), id: draft.id });
+          return { ok: true, id: post?.id ?? null };
+        }
+        case "moderate": {
+          gmOnly();
+          const post = state.posts.find((p) => p.id === rest.post);
+          if (!post) return false;
+          if (rest.how === "delete") state.posts = state.posts.filter((p) => p !== post);
+          else if (rest.how === "pin") post.pinned = !post.pinned;
+          else if (rest.how === "hide") post.hidden = !post.hidden;
+          else return false;
+          return { ok: true };
+        }
+        case "topic": {
+          gmOnly();
+          if (rest.remove) {
+            state.topics = state.topics.filter((t) => t.id !== rest.remove);
+            return { ok: true };
+          }
+          const name = String(rest.name ?? "").trim();
+          if (!name) return false;
+          const id = newId();
+          state.topics.push({ id, name });
+          return { ok: true, id };
+        }
+        default:
+          throw new Error(`Unknown Patchwork operation: ${op}`);
+      }
+    });
+  },
+
+  /* ---------------------------------------- */
+  /*  Traction                                 */
+  /* ---------------------------------------- */
+
+  async _push(state, rules, { post: postId, actor: actorUuid, total, critFail }, user) {
+    const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = state.accounts[post?.account];
+    const actor = await Promise.resolve(fromUuid(actorUuid)).catch(() => null);
+    if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if (!user?.isGM && !actor.testUserPermission?.(user, "OWNER")) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    if (post.pushed) throw new RuleBlock(L("NEONHOME.Social.Error.Pushed"));
+    const today = this.clock().day;
+    const used = account.pushDay === today ? account.pushes : 0;
+    if (used >= rules.pushPerDay) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: rules.pushPerDay }));
+
+    const sum = Math.floor(Number(total) || 0);
+    const tier = tierFor(sum, rules);
+    const need = pushDice(tier, { critFail: !!critFail }, rules);
+    const rolls = [];
+    const dice = { d10: 0, d6: 0, critFail: !!critFail, rocker: (CPR.roles(actor).rockerboy ?? -1) >= 0 };
+    for (const die of ["d10", "d6"]) {
+      if (!need[die]) continue;
+      const roll = await new Roll(`1${die}`).evaluate();
+      rolls.push(roll);
+      dice[die] = Number(roll.total) || 0;
+    }
+    const reward = pushReward(tier, dice, rules);
+    account.followers = Math.max(0, account.followers + reward.followers);
+    account.fans += reward.fans;
+    account.pushDay = today;
+    account.pushes = used + 1;
+    post.pushed = { total: sum, tier, followers: reward.followers, eb: reward.eb };
+
+    const lines = [L(`NEONHOME.Social.Push.${tier || (reward.followers < 0 ? "ratio" : "sink")}`, { handle: esc(account.handle), total: sum })];
+    if (reward.followers) lines.push(L(reward.followers > 0 ? "NEONHOME.Social.Push.Gain" : "NEONHOME.Social.Push.Loss", { n: Math.abs(reward.followers).toLocaleString("en-US"), total: account.followers.toLocaleString("en-US") }));
+    if (reward.eb) lines.push(L("NEONHOME.Social.Push.Eb", { eb: reward.eb }));
+    if (reward.fans) lines.push(L("NEONHOME.Social.Push.Fans"));
+    const button = reward.reputation ? `<button type="button" data-nah-social="rep"><i class="fa-solid fa-star"></i> ${esc(L("NEONHOME.Social.Push.Rep"))}</button>` : "";
+    // an alt's card is signed with the handle, never the character behind it
+    const data = {
+      content: this._card(lines.join("<br>") + (button ? `</p><p class="nah-social-gm">${button}` : "")),
+      speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
+      rolls,
+      flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor.uuid, post: post.id, tier, rep: reward.reputation, given: false } } }
+    };
+    await ChatMessage.create(data);
+
+    if (post.faction) {
+      const standing = this._standing(actor, post.faction);
+      if (standing !== null && standing <= -rules.factionAt && tier) {
+        await ChatMessage.create({ content: this._card(L("NEONHOME.Social.Push.Hostile", { handle: esc(account.handle), faction: esc(this._factionName(post.faction)) }), "fa-solid fa-triangle-exclamation"), whisper: game.users.filter((u) => u.isGM).map((u) => u.id) });
+      }
+    }
+    // paid last: nothing after this can fail and leave the Patch unpushed with the tips kept
+    if (reward.news) {
+      await this._story(state, rules, "viral", {
+        headline: L("NEONHOME.Social.News.viral.Headline", { handle: account.handle }),
+        text: L("NEONHOME.Social.News.viral.Text", { handle: account.handle, text: post.text.slice(0, 200) }),
+        image: post.image
+      });
+    }
+    if (reward.eb) await CPR.changeWealth(actor, reward.eb, L("NEONHOME.Social.Tips"));
+    return { ok: true, tier, followers: reward.followers, eb: reward.eb };
+  },
+
+  _factionName(id) {
+    try {
+      return CPR.credApi()?.factions?.().find((f) => f.id === id)?.name ?? id;
+    } catch {
+      return id;
+    }
+  },
+
+  /** +1 Reputation for a Patch that went viral (GM, from the card's button). Once per card. */
+  async grantReputation(message) {
+    const flag = message?.getFlag?.(MODULE_ID, SOCIAL_PUSH);
+    // only a card the GM's client made: a player's own message can carry the same flag
+    if (!game.user.isGM || !flag?.rep || flag.given || !(message.author ?? message.user)?.isGM) return null;
+    const actor = await Promise.resolve(fromUuid(flag.actor)).catch(() => null);
+    if (!actor) return null;
+    const reason = L("NEONHOME.Social.Push.RepReason");
+    const hub = CPR.credApi();
+    if (typeof hub?.adjustReputation === "function") await hub.adjustReputation(actor, 1, reason);
+    else {
+      const value = Number(foundry.utils.getProperty(actor, "system.reputation.value")) || 0;
+      await actor.update({ "system.reputation.value": Math.min(10, value + 1) });
+    }
+    await message.setFlag(MODULE_ID, SOCIAL_PUSH, { ...flag, given: true });
+    await ChatMessage.create({ content: this._card(L("NEONHOME.Social.Push.RepGiven", { name: esc(actor.name) }), "fa-solid fa-star"), speaker: ChatMessage.getSpeaker({ actor }) });
+    return true;
+  },
+
+  /* ---------------------------------------- */
+  /*  Feeds                                    */
+  /* ---------------------------------------- */
+
+  async _subscribe(state, rules, { actor: actorUuid, feed: feedId, total }, user) {
+    const actor = await Promise.resolve(fromUuid(actorUuid)).catch(() => null);
+    const feed = state.feeds[feedId];
+    if (!actor || (!user?.isGM && !actor.testUserPermission?.(user, "OWNER"))) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    if (!feed || feedId === WIRE) throw new RuleBlock(L("NEONHOME.Social.Error.NoFeed"));
+    if (state.subs[actor.uuid]?.[feedId]) return { ok: true, already: true };
+    if (feed.dv > 0 && !user?.isGM) {
+      const ok = Number(total) >= feed.dv;
+      await ChatMessage.create({
+        content: `${this._card(`${esc(L("NEONHOME.Maint.VsDV", { total: Number(total) || 0, dv: feed.dv }))}<br>${L(ok ? "NEONHOME.Social.Feed.Found" : "NEONHOME.Social.Feed.NotFound", { name: esc(actor.name), feed: esc(feed.name) })}`, "fa-solid fa-newspaper")}`,
+        speaker: ChatMessage.getSpeaker({ actor })
+      });
+      if (!ok) return { ok: false, found: false };
+    }
+    if (feed.price > 0) {
+      if (CPR.wealth(actor) < feed.price) throw new RuleBlock(L("NEONHOME.Social.Error.NoEb", { eb: feed.price, feed: feed.name }));
+      await CPR.changeWealth(actor, -feed.price, L("NEONHOME.Social.Feed.Reason", { feed: feed.name }));
+    }
+    (state.subs[actor.uuid] ??= {})[feedId] = { paid: this.clock().month };
+    return { ok: true, paid: feed.price };
+  },
+
+  /**
+   * A new month: every paid subscription is charged again, and one a character can't pay lapses
+   * (they're told). Only the lead GM's client does this.
+   */
+  renew() {
+    const month = this.clock().month;
+    if (this._month === month) return Promise.resolve(false);
+    this._month = month;
+    if (!this.on || !Object.keys(this.state.subs).length) return Promise.resolve(false);
+    return this._edit(async (state) => {
+      let changed = false;
+      for (const [actorUuid, list] of Object.entries(state.subs)) {
+        const actor = await Promise.resolve(fromUuid(actorUuid)).catch(() => null);
+        for (const [feedId, sub] of Object.entries(list)) {
+          if (sub.paid >= month) continue;
+          const feed = state.feeds[feedId];
+          changed = true;
+          if (!actor || !feed) {
+            delete list[feedId];
+            continue;
+          }
+          if (feed.price > CPR.wealth(actor)) {
+            delete list[feedId];
+            await ChatMessage.create({ content: this._card(L("NEONHOME.Social.Feed.Lapsed", { name: esc(actor.name), feed: esc(feed.name), eb: feed.price }), "fa-solid fa-newspaper"), whisper: this._whisperTo(actor) });
+            continue;
+          }
+          if (feed.price) await CPR.changeWealth(actor, -feed.price, L("NEONHOME.Social.Feed.Reason", { feed: feed.name }));
+          sub.paid = month;
+        }
+      }
+      return changed ? { ok: true } : false;
+    });
+  },
+
+  /* ---------------------------------------- */
+  /*  News                                     */
+  /* ---------------------------------------- */
+
+  /** Put a story on a feed and tell who reads it. Returns the post, or null when there was nothing to say. */
+  async _publish(state, rules, story) {
+    const feed = state.feeds[story.feed] ?? state.feeds[WIRE];
+    const post = normalizePost({ ...story, id: story.id ?? newId(), kind: "news", feed: feed.id, at: now(), date: this.today(), replies: [], likes: [], pushed: null, hidden: false });
+    if (!post || !(post.headline || post.text)) return null;
+    state.posts.push(post);
+    if (post.breaking) {
+      await ChatMessage.create({ content: this._card(`<span class="nah-social-breaking">${esc(L("NEONHOME.Social.Breaking"))}</span> <b>${esc(post.headline || post.text.slice(0, 80))}</b><br><span class="nah-social-from">${esc(feed.name)}</span>`, "fa-solid fa-tower-broadcast") });
+    }
+    if (story.mail !== false) await this._deliver(state, rules, feed, post);
+    return post;
+  },
+
+  /** A story the module wrote: straight onto the City Wire, or onto the GM's news desk first. */
+  async _story(state, rules, source, story) {
+    if (!rules.news[source]) return null;
+    const data = { ...story, id: newId(), kind: "news", feed: WIRE, source, at: now(), date: this.today() };
+    if (rules.autoPublish) return this._publish(state, rules, data);
+    const draft = normalizePost(data);
+    if (draft) state.drafts.push(draft);
+    return draft;
+  },
+
+  /**
+   * Report something that happened in the city (the lead GM's client): a story for the City Wire,
+   * held on the news desk unless the GM publishes these straight away.
+   * @param {string} source - a NEWS_SOURCES key (its switch decides whether anything is written)
+   * @param {object} story - { headline, text, image? }
+   */
+  report(source, story) {
+    if (!this.on || !game.user.isGM || !this.rules.news[source]) return Promise.resolve(null);
+    return this._edit(async (state) => {
+      const post = await this._story(state, this.rules, source, story);
+      if (!post) return false;
+      if (!this.rules.autoPublish) ui.notifications?.info(L("NEONHOME.Social.Desk.Waiting", { headline: esc(post.headline) }));
+      return { ok: true, id: post.id };
+    });
+  },
+
+  /** A published Neon Hub screamsheet, carried on a feed of its masthead's name (free: the Hub already delivers it). */
+  importSheet(pageId, { masthead, stories = [] } = {}) {
+    if (!this.on || !game.user.isGM || !this.rules.news.hubSheets || !pageId) return Promise.resolve(null);
+    return this._edit(async (state) => {
+      if (state.imported.includes(pageId)) return false;
+      state.imported.push(pageId);
+      const name = String(masthead ?? "").trim() || L("NEONHOME.Social.Wire");
+      let feed = Object.values(state.feeds).find((f) => f.name.toLowerCase() === name.toLowerCase());
+      if (!feed) {
+        feed = { id: newId(), name, price: 0, dv: 0, hub: true };
+        state.feeds[feed.id] = feed;
+      }
+      for (const s of stories) {
+        await this._publish(state, this.rules, { feed: feed.id, headline: s.headline, text: s.text, image: s.image, breaking: false, source: "hub", mail: false });
+      }
+      return { ok: true, feed: feed.id };
+    });
+  },
+
+  /** Mail a story to the characters who read its feed (a breaking story: to every player character). */
+  async _deliver(state, rules, feed, post) {
+    if (!rules.mail || !SocialMsg.active) return 0;
+    const everyone = post.breaking;
+    if (!everyone && feed.id === WIRE) return 0;
+    const readers = game.actors.filter((a) => a.type === "character" && a.hasPlayerOwner && (everyone || state.subs[a.uuid]?.[feed.id]));
+    if (!readers.length) return 0;
+    feed.contact = await SocialMsg.contact(feed.contact, { name: feed.name, email: `${feed.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "wire"}@screamsheet.net`, portrait: feed.img || undefined });
+    if (!feed.contact) return 0;
+    let n = 0;
+    const body = `${post.image ? `<p><img src="${esc(post.image)}" style="max-width:100%"></p>` : ""}<p>${esc(post.text).replace(/\n/g, "<br>")}</p>`;
+    for (const actor of readers) {
+      const id = await SocialMsg.mail({ contactId: feed.contact, toActorId: actor.id, subject: post.headline || post.text.slice(0, 60), body, urgent: post.breaking });
+      if (!id) continue;
+      state.mail[id] = post.id;
+      n++;
+    }
+    return n;
+  },
+
+  /** A note from Patchwork itself to an account's character. */
+  async _notify(state, rules, account, postId, subject, text) {
+    if (!rules.mail || !SocialMsg.active) return false;
+    const actor = await this._actorOf(account);
+    if (!actor?.hasPlayerOwner) return false;
+    state.contact = await SocialMsg.contact(state.contact, { name: L("NEONHOME.Social.Title"), email: "noreply@patchwork.nc" });
+    const id = await SocialMsg.mail({ contactId: state.contact, toActorId: actor.id, subject, body: `<p>${esc(text).replace(/\n/g, "<br>")}</p>` });
+    if (id && postId) state.mail[id] = postId;
+    return !!id;
+  },
+
+  /* ---------------------------------------- */
+  /*  Friends                                  */
+  /* ---------------------------------------- */
+
+  async _friend(state, rules, { from: fromId, to: toId }, user) {
+    const from = state.accounts[fromId];
+    const to = state.accounts[toId];
+    if (!from || !to || from.id === to.id || !(await this._owns(user, from))) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    if (from.actor && from.actor === to.actor) throw new RuleBlock(L("NEONHOME.Social.Error.Self"));
+    const f = friendship(state, from.id, to.id);
+    if (f?.status === "friends") return { ok: true, friends: true };
+    // answering their request, or the GM's NPC saying yes at once
+    const answers = f && f.a === to.id;
+    if (!f && !(to.npc && user?.isGM)) {
+      state.friends.push({ a: from.id, b: to.id, status: "asked", at: now() });
+      await this._notify(state, rules, to, "", L("NEONHOME.Social.Mail.FriendSubject", { handle: from.handle }), L("NEONHOME.Social.Mail.FriendText", { handle: from.handle }));
+      return { ok: true, friends: false };
+    }
+    if (f && !answers) return { ok: true, friends: false };
+    if (f) f.status = "friends";
+    else state.friends.push({ a: from.id, b: to.id, status: "friends", at: now() });
+    const shared = await this._swap(rules, from, to);
+    const whisper = new Set(game.users.filter((u) => u.isGM).map((u) => u.id));
+    for (const account of [from, to]) {
+      const actor = account.npc ? null : await this._actorOf(account);
+      for (const id of actor ? this._whisperTo(actor) : []) whisper.add(id);
+    }
+    await ChatMessage.create({
+      content: this._card(`${L("NEONHOME.Social.Friend.Made", { a: esc(from.handle), b: esc(to.handle) })}${shared ? `<br>${L("NEONHOME.Social.Friend.Numbers")}` : ""}`, "fa-solid fa-user-group"),
+      whisper: [...whisper]
+    });
+    return { ok: true, friends: true, shared };
+  },
+
+  /**
+   * Two friends swap numbers: each one's Messenger contact card goes into the other's contact
+   * list. Not for an anonymous alt (the card would say who is behind it), and only a player's
+   * character receives a card.
+   */
+  async _swap(rules, a, b) {
+    if (!rules.shareNumbers || !SocialMsg.active || a.alt || b.alt) return 0;
+    let n = 0;
+    for (const [giver, taker] of [[a, b], [b, a]]) {
+      const to = taker.npc ? null : await this._actorOf(taker);
+      if (!to?.hasPlayerOwner) continue;
+      const from = await this._actorOf(giver);
+      const contact = giver.contact || (from ? await SocialMsg.contact("", { name: from.name, actorId: from.id, portrait: from.img || undefined }) : "");
+      if (contact && await SocialMsg.give(contact, to)) n++;
+    }
+    return n;
+  }
+};
