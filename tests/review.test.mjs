@@ -202,6 +202,10 @@ test("Maximum Humanity (2070): the free Neuroport, an FBC's free chrome, Linear 
   assert.equal(m.adjust, 6);
   const fbc = living.maxHumanity([c("Full Body Conversion Biosystem", 0, true), c("Cyberarm"), c("Cyberleg"), c("Mantis Blades")], { emp: 6 });
   assert.equal(fbc.max, 60 - 4 - 2, "the Biosystem and the Mantis Blades; the limbs are free");
+  // A Corpochrome Cyberarm (Neon Hub's countsAs) is one of an FBC's free limbs too.
+  const corpo = living.maxHumanity([c("Full Body Conversion Biosystem", 0, true), c("Arasaka Kohama MZ", 3, false, { as: "Cyberarm" })], { emp: 6 });
+  assert.equal(corpo.max, 60 - 4);
+  assert.equal(living.maxHumanity([c("Full Body Conversion Biosystem", 0, true), c("Arasaka Kohama MZ", 3)], { emp: 6 }).max, 60 - 4 - 2, "by its own name it isn't");
 });
 
 test("an Operating System or Enhancement that says so makes its piece count as Borgware: −4 in place of −2", async () => {

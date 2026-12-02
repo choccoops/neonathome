@@ -6,6 +6,7 @@ import { DowntimeOps } from "./downtime-ops.js";
 import { PerkOps } from "./perk-ops.js";
 import { MaintOps } from "./maint-ops.js";
 import { MIN } from "../data/downtime.js";
+import { countsAs } from "../data/util.js";
 import { PRICE_CATEGORIES, priceCategory } from "../data/maintenance.js";
 import {
   TEACHERS, crewTeacher, trainingWeek, applyProgress, levelCost, PHYSICAL, ACADEMIC, NCU, PUSH_DV,
@@ -357,6 +358,7 @@ export const LifeOps = {
       const by = borgwareBy({ ...read(i), flag: !!i.getFlag?.(MODULE_ID, "countsAsBorgware") }, upgrades);
       return {
         name: i.name,
+        as: countsAs(i),
         borgware: i.system?.type === "borgware",
         hl: Number.parseInt(i.system?.humanityLoss?.static, 10) || 0,
         countsAsBorgware: !!by,
