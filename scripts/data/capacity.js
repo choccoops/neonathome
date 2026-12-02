@@ -169,6 +169,7 @@ export function itemTags(item, category) {
   if (item.type === "weapon") {
     tags.add("weapon");
     if (PISTOLS.includes(s.weaponType)) tags.add("pistol");
+    if (int(s.handsReq, 0, 9) >= 2) tags.add("twoHands");
   }
   if (item.type === "ammo" && PISTOL_AMMO.includes(s.variety)) tags.add("pistolAmmo");
   return tags;
@@ -309,7 +310,7 @@ export function computeLoadout(items, rules, moduleId, { actorInstalled = [] } =
 
   function addPool(p, source, id) {
     if (p.accepts === "any") bonuses.push({ name: source.name, slots: p.slots, id: source.id });
-    else pools.push({ id, name: p.label || source.name, source: source.id, accepts: p.accepts, slots: p.slots, used: 0, items: [] });
+    else pools.push({ id, name: p.label || source.name, source: source.id, accepts: p.accepts, slots: p.slots, used: 0, items: [], one: !!p.one });
   }
 
   const capacity = base + bonuses.reduce((n, b) => n + b.slots, 0);
@@ -319,10 +320,10 @@ export function computeLoadout(items, rules, moduleId, { actorInstalled = [] } =
   const counted = described.filter((d) => d.counts).sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name));
   for (const d of counted) {
     const pool = pools
-      .filter((p) => poolAccepts(p, d.tags) && p.slots - p.used >= d.cost)
-      .sort((a, b) => (a.slots - a.used) - (b.slots - b.used))[0];
+      .filter((p) => poolAccepts(p, d.tags) && (p.one ? p.used < p.slots : p.slots - p.used >= d.cost))
+      .sort((a, b) => Number(b.one) - Number(a.one) || (a.slots - a.used) - (b.slots - b.used))[0];
     if (pool) {
-      pool.used += d.cost;
+      pool.used += pool.one ? 1 : d.cost;   // a holster holds the weapon, whatever it would have cost
       pool.items.push(d.id);
       d.pool = pool.id;
     } else {

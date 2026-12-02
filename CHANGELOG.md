@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.3
+
+- **A Magnetic Back Holster carries a long gun for nothing.** Worn, it holds one two-handed weapon (heavy weapons
+  included) at no carry-slot cost on the Loadout; a second one is carried as usual (Item Compendium, Chapter 07).
+  The holster is Neon Hub's item, recognised by name.
+
 ## 1.24.2
 
 Rulings from the Item Compendium's full-entry pass. With Neon Hub 1.41.1 and Neon Combat Manager 1.84.1.

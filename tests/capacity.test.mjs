@@ -260,3 +260,21 @@ test("armor effects aren't added twice when Neon Hub applies them", () => {
   pad.effects[0].name = "Plate Padding (situational)";
   assert.ok(armorEffects(computeLoadout([bodyA, flex, pad], rules, M).armors, { relief: false }).changes.some((c) => c.key === "bonuses.stealth"), "a tick-box isn't always on");
 });
+
+test("a Magnetic Back Holster holds one two-handed weapon at no carry cost", () => {
+  const holster = { _id: "holster", name: "Magnetic Back Holster", type: "gear", system: { equipped: "equipped" }, flags: {} };
+  const rifle = weapon("Rifle", { weaponType: "assaultRifle", handsReq: 2 });
+  const lmg = weapon("HMG", { weaponType: "hmg", handsReq: 2, weaponSkill: "Heavy Weapons" });
+  const pistol = weapon("Pistol");
+  const bare = computeLoadout([rifle, pistol], rules, M);
+  assert.equal(bare.used, 5, "3 for the rifle, 2 for the pistol");
+  const one = computeLoadout([holster, rifle, pistol], rules, M);
+  assert.equal(one.used, 2, "the rifle rides the holster for nothing");
+  assert.deepEqual(one.pools.map((p) => [p.accepts, p.used, p.slots]), [["twoHands", 1, 1]]);
+  const two = computeLoadout([holster, rifle, lmg, pistol], rules, M);
+  assert.equal(two.used, 5, "it holds one: the dearer gun goes on it, the other is carried");
+  const stowed = computeLoadout([{ ...holster, system: { equipped: "carried" } }, rifle], rules, M);
+  assert.equal(stowed.pools.length, 0, "only when it's worn");
+  const hub = { ...holster, _id: "h2", name: "Kendachi Maglock", flags: { "cpr-neon-hub": { countsAs: "Magnetic Back Holster" } } };
+  assert.equal(computeLoadout([hub, rifle], rules, M).used, 0, "a variant counts as one");
+});
