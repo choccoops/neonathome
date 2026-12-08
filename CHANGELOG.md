@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.26.0
+
+The GM's tools for building a Data Fortress (Core Rules, Chapter 10; Item Compendium, Chapter 06).
+
+- **The fortress view.** A **Data Fortress** view in the Architect draws the whole fortress as a tree: each
+  architecture with its floors, difficulty and Demon, joined by its links, branches side by side, and a branch that
+  joins again drawn under both. It shows architectures used of 6, floors deep of 60 (the longest way from the top's
+  first floor to the deepest bottom floor), and the root, the deepest architecture's bottom floor. A name opens that
+  architecture's floors. Attach an architecture under another's bottom floor or unlink it from there; a link that
+  would break the fortress (itself, a Bulletin Board, a loop, a seventh architecture, past 60 floors) is refused
+  with the reason, by the same checks a save makes. Taking a fortress apart unlinks it and deletes nothing.
+- **What an architecture costs.** Worked out from its parts at the Item Compendium's building prices (size by floors
+  deep; Passwords, Files and Control Nodes by DV; Demons; Black ICE each) and shown in the Architect, line by line.
+  In a fortress every architecture costs ten times that, the whole price, and the view shows the total. A part the
+  book doesn't price (a Data Cache, a DV off the table, fewer than 3 floors deep or more than 18) is named and left out
+  of the sum.
+- **Build a fortress.** Two to six architectures of one difficulty, as a chain or a branch that joins again, each
+  rolled with the architecture generator, named by layer, saved and linked, the lower ones private. The tallest are
+  cut down to one height where the fortress would pass 60 floors. It opens in the fortress view.
+- The Architect's HUD puts its buttons on a row of their own, under the architecture, its floors and its cost.
+
 ## 1.25.0
 
 The Deep Dive held to what Chapter 10 and the Item Compendium's Chapter 06 already say.

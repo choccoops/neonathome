@@ -8,8 +8,9 @@ import { BoardOps } from "../home/board-ops.js";
 import { CacheOps } from "../home/cache-ops.js";
 import {
   BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate,
-  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey
+  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree
 } from "../data/netarch.js";
+import { archCost, fortressCost, FORTRESS_TIMES } from "../data/netcost.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 
@@ -192,6 +193,81 @@ function mapOf(arch, dive, gm, runnersAt = {}, actor = null) {
   };
 }
 
+/** eb, as the book writes it: "10,000eb". */
+const eb = (n) => `${Number(n || 0).toLocaleString("en-US")}eb`;
+
+/** What an architecture costs, said line by line for the GM (unpriced parts named, not summed). */
+function costView(arch) {
+  const c = archCost(arch);
+  const what = (l) => {
+    switch (l.part) {
+      case "size": return L("NEONHOME.Dive.Cost.size", { floors: l.key });
+      case "ice": return BLACK_ICE[l.key]?.name ?? l.key;
+      case "demon": return DEMONS[l.key]?.name ?? l.key;
+      case "cache": return L("NEONHOME.Dive.Kind.cache");
+      default: return l.key === "" ? L(`NEONHOME.Dive.Kind.${l.part}`) : `${L(`NEONHOME.Dive.Kind.${l.part}`)} DV${l.key}`;
+    }
+  };
+  return {
+    total: eb(c.total),
+    times: eb(c.total * FORTRESS_TIMES),
+    unpriced: c.unpriced,
+    lines: c.lines.map((l) => ({ what: what(l), count: l.count, unit: l.each === null ? "" : eb(l.each), sum: l.eb === null ? "" : eb(l.eb), priced: l.eb !== null }))
+  };
+}
+
+/**
+ * The Data Fortresses an architecture is part of, as the GM's fortress view draws them: a tree
+ * from each top, rows of architectures joined by their links, the totals against the limits, the
+ * root, and the cost (each architecture ten times its price alone). One that's in none is shown
+ * on its own, as the top of a fortress still to build.
+ */
+function fortressViews(arch, items, archOf) {
+  const all = Object.values(archOf).filter(Boolean);
+  const get = (u) => archOf[u] ?? DiveOps.arch(itemAt(u));
+  const tops = fortressRoots(arch.uuid, all);
+  const choices = items.filter((i) => archOf[i.uuid] && archOf[i.uuid].kind !== "board");
+  return (tops.length ? tops : [arch]).map((top) => {
+    const tree = fortressTree(top, get);
+    const cost = fortressCost(tree.nodes.map((n) => n.arch));
+    const name = (u) => get(u)?.name ?? "?";
+    const nodes = tree.nodes.map((n) => {
+      const c = cost.members.find((m) => m.uuid === n.uuid);
+      return {
+        uuid: n.uuid,
+        title: n.arch.name,
+        span: L("NEONHOME.Dive.Fortress.Span", { from: n.start + 1, to: n.end }),
+        own: L("NEONHOME.Dive.Fortress.Own", { n: n.own }),
+        difficulty: L(`NEONHOME.Dive.Difficulty.${n.arch.difficulty}`),
+        dv: DIFFICULTIES[n.arch.difficulty].dv,
+        demon: n.arch.demon ? DEMONS[n.arch.demon.type].name : "",
+        isRoot: n.root,
+        isTop: n.uuid === tree.top,
+        current: n.uuid === arch.uuid,
+        alone: eb(c.alone),
+        times: eb(c.eb),
+        unpriced: c.unpriced,
+        from: n.parents.join(" "),
+        parents: n.parents.map((u) => ({ uuid: u, label: L("NEONHOME.Dive.Fortress.UnlinkFrom", { arch: name(u) }) })),
+        missing: n.missing.map((u) => ({ uuid: u })),
+        attach: choices.filter((i) => i.uuid !== n.uuid && !n.below.includes(i.uuid)).map((i) => ({ uuid: i.uuid, label: i.name }))
+      };
+    });
+    const at = (u) => nodes.find((x) => x.uuid === u);
+    return {
+      top: tree.top,
+      lone: tree.nodes.length < 2,
+      rows: tree.rows.map((r) => ({ cols: r.length, nodes: r.map((n) => at(n.uuid)) })),
+      archs: tree.archs, maxArchs: FORTRESS.max, floors: tree.floors, maxFloors: FORTRESS.floors,
+      overArchs: tree.archs > FORTRESS.max, overFloors: tree.floors > FORTRESS.floors,
+      problem: tree.error ? L(`NEONHOME.Dive.Fortress.${tree.error}`, { n: tree.archs, floors: tree.floors }) : "",
+      rootNames: tree.root.map(name).join(", "),
+      total: eb(cost.total),
+      unpriced: cost.unpriced
+    };
+  });
+}
+
 export const Dive = {
   id: "dive",
   // its own window (DiveApp), not a tab of the home
@@ -269,6 +345,12 @@ export const Dive = {
           knowers: arch ? game.actors.filter((x) => x.type === "character" && x.hasPlayerOwner !== false).map((x) => ({ id: x.id, name: x.name, has: DiveOps.addresses(x).some((k) => k.arch === arch.uuid) })) : [],
           // the Data Caches emptied so far
           opened: arch ? Object.entries(arch.opened).map(([key, o]) => ({ key, floor: `${floorOf(arch, key)?.depth ?? "?"}${(floorOf(arch, key)?.branch ?? "").toUpperCase()}`, by: o.by, what: o.what })) : [],
+          // the Data Fortress view, the cost, and the fortress generator's picks
+          fortView: !!arch && arch.kind !== "board" && ui.view === "fortress",
+          fortresses: arch && arch.kind !== "board" && ui.view === "fortress" ? fortressViews(arch, items, archOf) : [],
+          cost: arch && arch.kind !== "board" ? costView(arch) : null,
+          fortCounts: [2, 3, 4, 5, 6].map((n) => ({ value: n, selected: n === (Number(ui.fortCount) || 3) })),
+          fortShapes: FORTRESS_SHAPES.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Fortress.Shapes.${k}`), selected: k === (ui.fortShape ?? "chain") })),
           belows: arch ? items.filter((i) => i.uuid !== arch.uuid && archOf[i.uuid]?.kind !== "board").map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
           map: arch && arch.kind !== "board" ? mapOf(arch, null, true, runnersAt) : null,
           rows: arch ? arch.floors.map((f) => ({
@@ -491,6 +573,57 @@ export const Dive = {
         if (item) ui.arch = item.uuid;
       });
     },
+    // the GM's Data Fortress tools: the view, links, taking one apart, and rolling one
+    diveFortView(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      ui.view = target.dataset.view ?? (ui.view === "fortress" ? "floors" : "fortress");
+      this.render();
+    },
+    diveFortOpen(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      ui.arch = target.closest("[data-arch]")?.dataset.arch ?? ui.arch;
+      ui.view = "floors";
+      this.render();
+    },
+    diveFortLink(event, target) {
+      const node = target.closest("[data-arch]");
+      const child = node?.querySelector("[name=fortAttach]")?.value;
+      return this.act(async () => {
+        if (!child) return;
+        await DiveOps.link(node.dataset.arch, child);
+      });
+    },
+    diveFortUnlink(event, target) {
+      return this.act(() => DiveOps.unlink(target.dataset.parent, target.dataset.child));
+    },
+    diveFortDissolve(event, target) {
+      const top = target.dataset.top;
+      return this.act(async () => {
+        const ok = await Compat.DialogV2.confirm({
+          window: { title: L("NEONHOME.Dive.Fortress.Dissolve"), icon: "fa-solid fa-link-slash" },
+          content: `<p>${L("NEONHOME.Dive.Fortress.DissolveAsk")}</p>`,
+          classes: ["neon-home-dialog"],
+          rejectClose: false
+        });
+        if (ok) await DiveOps.dissolve(top);
+      });
+    },
+    diveFortBuild(event, target) {
+      const root = target.closest(".nah-dive");
+      const ui = (this.uiState.dive ??= {});
+      const val = (n) => root?.querySelector(`[name=${n}]`)?.value ?? "";
+      ui.fortCount = Number(val("fortCount")) || 3;
+      ui.fortShape = val("fortShape") || "chain";
+      ui.fortDifficulty = val("fortDifficulty") || "standard";
+      ui.fortDemon = val("fortDemon");
+      return this.act(async () => {
+        const item = await DiveOps.buildFortress({ count: ui.fortCount, shape: ui.fortShape, difficulty: ui.fortDifficulty, demon: ui.fortDemon, name: val("fortName") });
+        if (item) {
+          ui.arch = item.uuid;
+          ui.view = "fortress";
+        }
+      });
+    },
     diveRegen() {
       const ui = (this.uiState.dive ??= {});
       return this.act(async () => {
@@ -680,15 +813,17 @@ export const Dive = {
       });
     }
     // the links between floors: down the branch, and out to each branch from the floor it hangs from
-    const grid = root.querySelector(".nah-dive-map");
-    const svg = grid?.querySelector("svg.nah-dive-links");
-    if (grid && svg) {
+    for (const grid of root.querySelectorAll(".nah-dive-map")) {
+      const svg = grid.querySelector("svg.nah-dive-links");
+      if (!svg) continue;
       const box = grid.getBoundingClientRect();
       // screen pixels to the map's own (an interface scale or zoom shrinks the one, not the other)
       const k = grid.offsetWidth ? box.width / grid.offsetWidth : 1;
       const out = [];
-      for (const cell of grid.querySelectorAll("[data-from]")) {
-        const from = grid.querySelector(`[data-floor="${cell.dataset.from}"]`);
+      // a floor hangs from one; an architecture of a fortress from every one it's under
+      const links = [...grid.querySelectorAll("[data-from]")].flatMap((cell) => cell.dataset.from.split(" ").filter(Boolean).map((key) => [cell, key]));
+      for (const [cell, key] of links) {
+        const from = grid.querySelector(`[data-floor="${key}"]`);
         if (!from) continue;
         const a = from.getBoundingClientRect();
         const b = cell.getBoundingClientRect();

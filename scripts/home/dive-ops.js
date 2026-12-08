@@ -6,7 +6,7 @@ import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
-  fortressRoots, fortressMembers, floorFor
+  fortressRoots, fortressMembers, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 
@@ -175,18 +175,17 @@ export const DiveOps = {
   },
 
   /** GM: save an edited layout back to its item (and its Cyberpunk RED floors). */
-  async save(item, layout) {
+  async save(item, layout, { check = true } = {}) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const arch = normalizeArch(layout);
     // a Data Fortress: two to six architectures, 60 floors top to bottom, and no going round in
     // circles; checked from the top of every fortress this one is part of, whichever member changed
-    const edited = { ...arch, uuid: item.uuid };
-    const all = [...this._allArchs().filter((a) => a.uuid !== item.uuid), edited];
-    const get = (u) => all.find((a) => a.uuid === u) ?? this.arch(fromUuidSync(u));
-    for (const top of [edited, ...fortressRoots(item.uuid, all)]) {
-      if (!top.below.length) continue;
-      const f = fortress(top, get);
-      if (f.error) throw new RuleBlock(L(`NEONHOME.Dive.Fortress.${f.error}`, { n: f.archs.length, floors: f.floors }));
+    // (not when a link is only taken away: that can't break one)
+    if (check) {
+      const edited = { ...arch, uuid: item.uuid };
+      const all = [...this._allArchs().filter((a) => a.uuid !== item.uuid), edited];
+      const f = fortressProblem(edited, all, (u) => this.arch(fromUuidSync(u)));
+      if (f) throw new RuleBlock(this._fortressError(f));
     }
     await item.update({ "system.floors": cprFloors(arch), [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
     await this._relayout(item.uuid, arch);
@@ -1404,6 +1403,82 @@ export const DiveOps = {
     if (!all.some((a) => a.uuid === arch.uuid)) all.push(arch);
     const members = fortressMembers(arch.uuid, all);
     return members.length > 1 ? members.map((u) => all.find((a) => a.uuid === u)?.name ?? "?") : null;
+  },
+
+  /** What's wrong with a fortress (or a link), said for the GM. */
+  _fortressError(f) {
+    return L(`NEONHOME.Dive.Fortress.${f.error}`, { n: f.archs?.length ?? 0, floors: f.floors ?? 0 });
+  },
+
+  /**
+   * GM: put one architecture under another's bottom floor, making or growing a Data Fortress.
+   * Refused, with why, when it would break one (save's own checks): itself, a Bulletin Board, a
+   * loop, a seventh architecture, more than 60 floors.
+   */
+  async link(parentUuid, childUuid) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const all = this._allArchs();
+    const f = linkProblem(parentUuid, childUuid, all);
+    if (f) throw new RuleBlock(this._fortressError(f));
+    const item = await fromUuid(parentUuid);
+    const arch = this.arch(item);
+    await this.save(item, { ...arch, below: [...arch.below, childUuid] });
+  },
+
+  /** GM: take one architecture out from under another (both items stay as they are otherwise). */
+  async unlink(parentUuid, childUuid) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const item = await fromUuid(parentUuid);
+    const arch = this.arch(item);
+    if (!arch?.below.includes(childUuid)) return;
+    await this.save(item, { ...arch, below: arch.below.filter((u) => u !== childUuid) }, { check: false });
+  },
+
+  /**
+   * GM: take a Data Fortress apart: every architecture in it unlinked from the ones under it. The
+   * items stay, each an architecture on its own; nothing is deleted.
+   * @returns {string[]} the uuids unlinked
+   */
+  async dissolve(topUuid) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const top = this.arch(await fromUuid(topUuid));
+    if (!top) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
+    const members = fortress(top, (u) => this.arch(fromUuidSync(u))).archs;
+    for (const u of members) {
+      const item = await fromUuid(u);
+      const arch = this.arch(item);
+      if (arch?.below.length) await this.save(item, { ...arch, below: [] }, { check: false });
+    }
+    return members;
+  },
+
+  /**
+   * GM: roll a Data Fortress (2 to 6 architectures, one difficulty, a chain or a branch that joins
+   * again) with the architecture generator, save each as a NET Architecture item named for the
+   * fortress and its row, and link them. Within 60 floors. The architectures under the top are
+   * private: they have no address of their own on the open NET.
+   * @param {object} opts - { count, shape, difficulty, demon, name }
+   * @param {(sides: number) => number} [roll] - the generator's die (tests)
+   * @returns {Promise<object>} the top's item
+   */
+  async buildFortress({ count = 3, shape = "chain", difficulty = "standard", demon = "", name = "" } = {}, roll = undefined) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const n = Math.floor(Number(count));
+    if (!(n >= 2 && n <= FORTRESS.max)) throw new RuleBlock(L("NEONHOME.Dive.Fortress.count"));
+    if (shape === "rejoin" && n < 4) throw new RuleBlock(L("NEONHOME.Dive.Fortress.rejoinFew"));
+    const diff = DIFFICULTIES[difficulty] ? difficulty : "standard";
+    const title = String(name ?? "").trim() || L("NEONHOME.Dive.Fortress.NewName", { difficulty: L(`NEONHOME.Dive.Difficulty.${diff}`) });
+    const plan = buildFortress({ count: n, shape, difficulty: diff, demon }, roll);
+    const items = [];
+    for (const [i, p] of plan.entries()) {
+      const member = L("NEONHOME.Dive.Fortress.MemberName", { name: title, level: p.level, side: p.side });
+      items.push(await this.create({ name: member }, { ...p.arch, name: member, private: i > 0 }));
+    }
+    for (const [i, p] of plan.entries()) {
+      if (!p.below.length) continue;
+      await this.save(items[i], { ...this.arch(items[i]), below: p.below.map((c) => items[c].uuid) });
+    }
+    return items[0];
   },
 
   /** The architectures under the one the runner's in, once they stand on its bottom floor with nothing in the way. */

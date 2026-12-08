@@ -38,7 +38,7 @@ const page = (title, body, { width = 1220, height = 840, cls = "" } = {}) => `<!
   .window-content > * { flex: 1; min-height: 0; }
   nav.preview { margin-bottom: 12px; font: 13px Signika, sans-serif; } nav.preview a { color: #05d9e8; margin-right: 12px; }
 </style></head><body>
-<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a></nav>
+<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-fortress.html">Dive: Fortress (GM)</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a></nav>
 <div class="application neon-home ${cls}"><header class="window-header"><i class="window-icon fa-solid fa-house-chimney-window"></i><h1>${title}</h1><i class="fa-solid fa-xmark"></i></header>
 <section class="window-content">${art(body)}</section></div>
 <script>
@@ -201,10 +201,10 @@ game.modules.delete("cpr-neon-hub");
   const links = `<script>
     const draw = () => document.querySelectorAll(".nah-dive-map").forEach((g) => {
       const svg = g.querySelector("svg"); const box = g.getBoundingClientRect(); const z = g.offsetWidth ? box.width / g.offsetWidth : 1; let out = "";
-      g.querySelectorAll("[data-from]").forEach((c) => { const f = g.querySelector('[data-floor="' + c.dataset.from + '"]'); if (!f) return;
+      g.querySelectorAll("[data-from]").forEach((c) => c.dataset.from.split(" ").forEach((key) => { const f = g.querySelector('[data-floor="' + key + '"]'); if (!f) return;
         const a = f.getBoundingClientRect(), b = c.getBoundingClientRect();
         const x1 = (a.left + a.width / 2 - box.left) / z, y1 = (a.bottom - box.top) / z, x2 = (b.left + b.width / 2 - box.left) / z, y2 = (b.top - box.top) / z, m = (y1 + y2) / 2;
-        out += '<path class="' + (f.classList.contains("is-done") || f.classList.contains("is-here") ? "lit" : "") + '" d="M' + x1 + "," + y1 + " C" + x1 + "," + m + " " + x2 + "," + m + " " + x2 + "," + y2 + '"/>'; });
+        out += '<path class="' + (f.classList.contains("is-done") || f.classList.contains("is-here") ? "lit" : "") + '" d="M' + x1 + "," + y1 + " C" + x1 + "," + m + " " + x2 + "," + m + " " + x2 + "," + y2 + '"/>'; }));
       svg.setAttribute("viewBox", "0 0 " + g.offsetWidth + " " + g.offsetHeight); svg.innerHTML = out; });
     addEventListener("load", draw);
   </script>`;
@@ -216,6 +216,17 @@ game.modules.delete("cpr-neon-hub");
   dive.uiState.dive = { mode: "architect", arch: item.uuid };
   await writeFile(path.join(out, "dive-architect.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
   await DiveOps.jackOut(actor);
+  // a Data Fortress rolled by the GM's "Build a fortress" (a branch that joins again), in its view
+  {
+    let t = 2045;
+    const die = (sides) => {
+      t = (t * 1103515245 + 12345) % 2147483648;
+      return 1 + (t % sides);
+    };
+    const top = await DiveOps.buildFortress({ count: 5, shape: "rejoin", difficulty: "uncommon", demon: "efreet", name: "Arasaka Vault" }, die);
+    dive.uiState.dive = { mode: "architect", arch: top.uuid, view: "fortress" };
+    await writeFile(path.join(out, "dive-fortress.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 1000 }).replace("</body>", `${links}</body>`));
+  }
   // a Bulletin Board: the GM's Architect over it, and Vex jacked into it
   const { BoardOps } = await import("../scripts/home/board-ops.js");
   const board = await DiveOps.create({ name: "The Afterlife BBS" }, BoardOps.blank("The Afterlife BBS"));

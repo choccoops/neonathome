@@ -1594,6 +1594,32 @@
 .neon-home .nah-dive-empty { display: grid; justify-items: center; gap: 6px; padding: 60px 10px; color: var(--nah-dim); text-align: center; }
 .neon-home .nah-dive-empty > i { font-size: 46px; color: var(--nah-line-2); }
 
+/* the GM's Data Fortress view: architectures as nodes, joined by their links */
+.neon-home .nah-dive-views { padding: 0; }
+.neon-home .nah-dive-hud.is-arch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.neon-home .nah-dive-hud.is-arch .nah-dive-hud-act { grid-column: 1 / -1; justify-content: end; border-right: none; border-top: 1px solid var(--nah-line); }
+.neon-home .nah-dive-fortress { display: flex; flex-direction: column; gap: 10px; }
+.neon-home .nah-dive-fortress .nah-dive-hud { margin: 0; }
+.neon-home .nah-dive-hud b.is-over { color: var(--nah-red); text-shadow: 0 0 8px var(--nah-red); }
+.neon-home .nah-dive-hud > div > b > .fa-virus { font-size: 14px; color: var(--nah-green); }
+.neon-home .nah-dive-fort-map { gap: 30px; }
+.neon-home .nah-dive-fort-map .nah-dive-row { grid-template-columns: repeat(var(--cols, 1), minmax(190px, 250px)); gap: 26px; }
+.neon-home .nah-dive-fort-node { --k: var(--nah-cyan); gap: 3px; padding: 14px 8px 8px; }
+.neon-home .nah-dive-fort-node > i { font-size: 20px; }
+.neon-home .nah-dive-fort-node.is-root { --k: var(--nah-green); box-shadow: 0 0 16px rgba(57, 255, 136, 0.25), inset 0 0 14px rgba(57, 255, 136, 0.12); }
+.neon-home .nah-dive-fort-node.is-current { outline: 1px solid var(--nah-pink); box-shadow: 0 0 16px rgba(255, 42, 109, 0.35); }
+.neon-home button.nah-dive-fort-open { width: auto; max-width: 100%; height: auto; padding: 0 4px; border: none; background: none; clip-path: none; color: #fff; font-family: var(--nah-display); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.neon-home button.nah-dive-fort-open:hover { color: var(--nah-cyan); text-shadow: 0 0 8px var(--nah-cyan); }
+.neon-home .nah-dive-fort-cost em { font-style: normal; color: var(--nah-yellow); }
+.neon-home .nah-dive-fort-cost .fa-asterisk { color: var(--nah-orange); font-size: 8px; vertical-align: super; }
+.neon-home button.nah-dive-fort-unlink { display: inline-flex; align-items: center; gap: 5px; width: auto; max-width: 100%; height: auto; min-height: 18px; padding: 0 6px; border: none; background: none; clip-path: none; color: var(--nah-dim); font-family: inherit; font-size: 10px; letter-spacing: normal; text-transform: none; text-align: left; }
+.neon-home button.nah-dive-fort-unlink:hover { color: var(--nah-pink); }
+.neon-home .nah-dive-fort-attach { display: flex; gap: 4px; width: 100%; margin-top: 2px; }
+.neon-home .nah-dive-fort-attach select { flex: 1; min-width: 0; height: 24px; font-size: 10px; color: #fff; }
+.neon-home .nah-dive-fort-attach button { flex: 0 0 28px; width: 28px; height: 24px; padding: 0; font-size: 11px; }
+.neon-home .nah-dive-cost tr.is-unpriced td { color: var(--nah-orange); }
+.neon-home .nah-dive-cost tfoot th { color: #fff; text-align: left; border-top: 1px solid var(--nah-line); padding-top: 3px; }
+
 @media (max-width: 900px) {
   .neon-home .nah-dive-body, .neon-home .nah-dive-arch { grid-template-columns: 1fr; }
   .neon-home .nah-dive-side { border-left: none; border-top: 1px solid var(--nah-line); }
