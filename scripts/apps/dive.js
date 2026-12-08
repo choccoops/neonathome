@@ -196,7 +196,7 @@ function mapOf(arch, dive, gm, runnersAt = {}, actor = null) {
 /** eb, as the book writes it: "10,000eb". */
 const eb = (n) => `${Number(n || 0).toLocaleString("en-US")}eb`;
 
-/** What an architecture costs, said line by line for the GM (unpriced parts named, not summed). */
+/** What an architecture costs, said line by line for the GM (a part nobody can price is named, not summed). */
 function costView(arch) {
   const c = archCost(arch);
   const what = (l) => {
@@ -204,7 +204,6 @@ function costView(arch) {
       case "size": return L("NEONHOME.Dive.Cost.size", { floors: l.key });
       case "ice": return BLACK_ICE[l.key]?.name ?? l.key;
       case "demon": return DEMONS[l.key]?.name ?? l.key;
-      case "cache": return L("NEONHOME.Dive.Kind.cache");
       default: return l.key === "" ? L(`NEONHOME.Dive.Kind.${l.part}`) : `${L(`NEONHOME.Dive.Kind.${l.part}`)} DV${l.key}`;
     }
   };

@@ -688,6 +688,25 @@ test("Track: Pathfinder against their Cloak; a week on their deck; 24 hours afte
 /*  Data Fortresses                           */
 /* ------------------------------------------ */
 
+test("a Data Fortress's root is its deepest bottom floor: a shallower dead end isn't one", async () => {
+  asUser(true);
+  const rows = (name, n) => ({ name, difficulty: "basic", demon: null, virus: `a${n}`, floors: Array.from({ length: n }, (_, i) => ({ key: `a${i + 1}`, branch: "a", depth: i + 1, from: i ? `a${i}` : null, kind: "empty", dv: null, ice: [] })) });
+  const shallow = await DiveOps.create({}, rows("Annex", 3));
+  const deep = await DiveOps.create({}, rows("Vault", 5));
+  const top = await DiveOps.create({}, rows("Lobby", 3));
+  await DiveOps.save(top, { ...DiveOps.arch(top), below: [shallow.uuid, deep.uuid] });
+  const none = { above: [], visited: [] };
+  const of = (item) => ({ ...DiveOps.arch(item), uuid: item.uuid });
+  assert.equal(DiveOps._isFortressRoot(none, of(deep)), true);
+  assert.equal(DiveOps._isFortressRoot(none, of(shallow)), false, "a dead end, but not the deepest");
+  assert.equal(DiveOps._isFortressRoot(none, of(top)), false);
+  // as deep as each other: both
+  const twin = await DiveOps.create({}, rows("Twin", 5));
+  await DiveOps.save(top, { ...DiveOps.arch(top), below: [twin.uuid, deep.uuid] });
+  assert.equal(DiveOps._isFortressRoot(none, of(twin)), true);
+  assert.equal(DiveOps._isFortressRoot(none, of(deep)), true);
+});
+
 test("a Data Fortress: architectures chained under the bottom floor; a new Quiet Jack In at each; a Virus at the deepest reaches all", async () => {
   asUser(true);
   const small = (name, demon = null) => ({ name, difficulty: "basic", demon, virus: "a2", floors: [

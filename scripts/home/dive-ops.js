@@ -6,7 +6,7 @@ import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
-  fortressRoots, fortressMembers, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS
+  fortressRoots, fortressMembers, fortressTree, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 
@@ -897,9 +897,9 @@ export const DiveOps = {
         const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
         ok = me.total > target;
         against = `DV${target}`;
-        // at the deepest floor of a Data Fortress, a Virus reaches every architecture in it: every
-        // branch, however the runner got here (down the chain, or through a portal)
-        const all = arch.below.length ? null : this._fortressNames(dive, arch);
+        // at the root of a Data Fortress (the bottom floor of its deepest architecture; a shallower
+        // dead end isn't one) a Virus reaches every architecture in it, however the runner got here
+        const all = this._isFortressRoot(dive, arch) ? this._fortressNames(dive, arch) : null;
         if (ok) dive.virus = { text: String(text ?? ""), total: me.total, reach: all };
         verdict = L(`NEONHOME.Dive.Result.virus.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, text: esc(text) });
         if (ok && all) verdict += ` ${L("NEONHOME.Dive.Fortress.virus", { archs: all.map(esc).join(", ") })}`;
@@ -1398,11 +1398,25 @@ export const DiveOps = {
    * it's in none). Read from the world's items; a player's client also has the dive's own copies.
    */
   _fortressNames(dive, arch) {
+    const all = this._fortressArchs(dive, arch);
+    const members = fortressMembers(arch.uuid, all);
+    return members.length > 1 ? members.map((u) => all.find((a) => a.uuid === u)?.name ?? "?") : null;
+  },
+
+  /** Every architecture this client knows: the world's, and the dive's own copies of the ones it has been through. */
+  _fortressArchs(dive, arch) {
     const all = this._allArchs();
     for (const l of [...dive.above, ...dive.visited]) if (l.layout && !all.some((a) => a.uuid === l.arch)) all.push({ ...l.layout, name: l.layout.name || l.name, uuid: l.arch });
     if (!all.some((a) => a.uuid === arch.uuid)) all.push(arch);
-    const members = fortressMembers(arch.uuid, all);
-    return members.length > 1 ? members.map((u) => all.find((a) => a.uuid === u)?.name ?? "?") : null;
+    return all;
+  },
+
+  /** Is this architecture's bottom floor the root of a Data Fortress it's in: the deepest bottom floor (each one, when two are as deep)? */
+  _isFortressRoot(dive, arch) {
+    if (arch.below.length) return false;
+    const all = this._fortressArchs(dive, arch);
+    const get = (u) => all.find((a) => a.uuid === u) ?? null;
+    return fortressRoots(arch.uuid, all).some((top) => fortressTree(top, get).root.includes(arch.uuid));
   },
 
   /** What's wrong with a fortress (or a link), said for the GM. */

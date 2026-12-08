@@ -667,9 +667,11 @@ GM's in the Actors sidebar.
   13–18; Passwords, Files and Control Nodes at DV6 / 8 / 10 / 12, 500 / 1,000 / 5,000 / 10,000eb;
   Demons 1,000 / 5,000 / 10,000eb; each Black ICE at its own price), in the Architect's HUD and
   line by line under the map (**What it costs**). In a Data Fortress every architecture costs ten
-  times that, the whole price; the fortress view shows each and the total. A part the book has no
-  price for (a Data Cache, a DV off the table, an architecture under 3 floors deep or over 18) is
-  named as unpriced and left out of the sum.
+  times that, the whole price; the fortress view shows each and the total. What the tables
+  don't list is priced the way they price the rest: a Data Cache as a File of its DV, a DV between
+  two rows as the row above it, fewer than 3 floors as the smallest size, more than 18 as sizes
+  stacked (18 floors, then the size of what's left). The root of a fortress is its deepest bottom
+  floor; a shallower dead end is not one.
 - **Build a fortress (GM).** In the Architect's left panel: a name, how many architectures (2 to
   6), a shape (a chain, one under another, or a branch of two that joins again, which needs four),
   a difficulty and a Demon. Each architecture is rolled with the architecture generator, named for

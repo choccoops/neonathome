@@ -4,12 +4,14 @@
  * (Core Rules, Chapter 10, "Data Fortresses": every architecture in one costs ten times what it
  * would alone, the whole price). Pure: no Foundry calls.
  *
- * Only the book's prices are here. A part the book gives no price for (a Data Cache, a Password or
- * File at a DV off the table, an architecture under 3 floors or over 18) is reported as unpriced
- * and left out of the sum, never guessed at.
+ * What the book's tables don't list is priced the way they price the rest (the user's ruling,
+ * 2026-12-07): a Data Cache as a File of its DV; a DV between two rows as the row above it, under
+ * DV6 as DV6, over DV12 as DV12; a floor with no DV at the architecture's own; under 3 floors as
+ * the smallest size; over 18 as sizes stacked (18 floors, then the size of what's left). Only a
+ * part nobody knows (a Black ICE or Demon that isn't in the book) is unpriced and left out.
  */
 import { int } from "./util.js";
-import { floorOf, deepest } from "./netarch.js";
+import { floorOf, deepest, cacheDv } from "./netarch.js";
 
 /** Architecture Size: by floors, the most Demons it runs, and what it costs. Under 3 or over 18: no price. */
 export const SIZE_COST = [
@@ -36,14 +38,29 @@ export const FORTRESS_TIMES = 10;
 /** The floors an architecture is sized by: how deep it goes (the book rolls 3d6 of them; a branch makes it no deeper). */
 export const sizeFloors = (arch) => floorOf(arch, arch.virus)?.depth ?? deepest(arch);
 
-/** The Architecture Size row for so many floors (null: the book has none). */
-export const sizeRow = (floors) => SIZE_COST.find((r) => floors >= r.min && floors <= r.max) ?? null;
+/** The Architecture Size row for so many floors (under 3: the smallest; null over 18, where sizes stack). */
+export const sizeRow = (floors) => SIZE_COST.find((r) => floors <= r.max) ?? null;
+
+/** What so many floors cost: the size's price, and past 18 floors a size of 18 for each 18 and the size of what's left. */
+export function sizeCost(floors) {
+  const top = SIZE_COST.at(-1);
+  const n = Math.max(1, int(floors));
+  const whole = Math.floor(n / top.max);
+  const rest = n % top.max;
+  return whole * top.eb + (rest ? sizeRow(rest).eb : 0);
+}
+
+/** What a Password, File, Control Node or Data Cache of this DV costs: its row, or the next row up (DV12's past the table). */
+export function dvCost(dv) {
+  const rows = Object.keys(DV_COST).map(Number).sort((a, b) => a - b);
+  return DV_COST[rows.find((r) => Number(dv) <= r) ?? rows.at(-1)];
+}
 
 /**
  * What an architecture costs, part by part.
  * @param {object} arch - a normalized architecture
  * @returns {{lines: {part: string, key: string|number, count: number, each: number|null, eb: number|null}[], total: number, unpriced: number}}
- *   part: size (key: its floors), password, file, node (key: the DV, "" when none), cache, ice (key: its id), demon (key: its type).
+ *   part: size (key: its floors), password, file, node, cache (key: the DV, the architecture's own when the floor has none), ice (key: its id), demon (key: its type).
  *   each/eb null: no price in the book, left out of the total; unpriced: how many such parts.
  */
 export function archCost(arch) {
@@ -54,10 +71,12 @@ export function archCost(arch) {
     else lines.push({ part, key, count: 1, each });
   };
   const floors = sizeFloors(arch);
-  add("size", floors, sizeRow(floors)?.eb ?? null);
+  add("size", floors, sizeCost(floors));
   for (const f of arch.floors ?? []) {
-    if (f.kind === "password" || f.kind === "file" || f.kind === "node") add(f.kind, f.dv ?? "", DV_COST[f.dv] ?? null);
-    else if (f.kind === "cache") add("cache", "", null);
+    if (f.kind === "password" || f.kind === "file" || f.kind === "node" || f.kind === "cache") {
+      const dv = cacheDv(arch, f);
+      add(f.kind, dv, dvCost(dv));
+    }
     else if (f.kind === "ice") for (const id of f.ice ?? []) add("ice", id, ICE_COST[id] ?? null);
   }
   if (arch.demon?.type) add("demon", arch.demon.type, DEMON_COST[arch.demon.type] ?? null);

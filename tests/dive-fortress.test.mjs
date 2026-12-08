@@ -175,7 +175,7 @@ test("an architecture's cost from its parts at the book's prices; a fortress's i
   assert.equal(f.total, (c.total + 1000) * 10);
 });
 
-test("a part the book has no price for is shown unpriced and left out of the sum", () => {
+test("what the tables don't list is priced the way they price the rest; only a part nobody knows is left out", () => {
   const a = N.normalizeArch({
     ...tall("Odd", 2), floors: [
       { key: "a1", branch: "a", depth: 1, from: null, kind: "cache" },
@@ -183,14 +183,20 @@ test("a part the book has no price for is shown unpriced and left out of the sum
     ]
   });
   const c = C.archCost(a);
-  assert.equal(c.total, 0);
-  assert.equal(c.unpriced, 3, "under 3 floors, a Data Cache, a DV7 Password");
-  assert.ok(c.lines.every((l) => l.each === null && l.eb === null));
-  assert.equal(C.archCost(N.normalizeArch(tall("Huge", 19))).lines[0].eb, null, "over 18 floors: no size price");
-  assert.equal(C.archCost(N.normalizeArch(tall("Huge", 18))).lines[0].eb, 10000);
+  // under 3 floors: the smallest size (1,000); a Data Cache with no DV: a File at the architecture's (Basic, DV6: 500); DV7: as DV8 (1,000)
+  assert.equal(c.total, 2500);
+  assert.equal(c.unpriced, 0);
+  assert.deepEqual([C.dvCost(4), C.dvCost(6), C.dvCost(9), C.dvCost(12), C.dvCost(15)], [500, 500, 5000, 10000, 10000]);
+  // sizes stack past 18 floors: 19 = 18 + 1, 30 = 18 + 12, 36 = 18 + 18
+  assert.deepEqual([1, 3, 6, 7, 18, 19, 30, 36].map(C.sizeCost), [1000, 1000, 1000, 5000, 10000, 11000, 15000, 20000]);
+  assert.equal(C.archCost(N.normalizeArch(tall("Huge", 19))).lines[0].eb, 11000);
+  const base = N.normalizeArch(tall("ICE", 3));
+  const odd = C.archCost({ ...base, floors: base.floors.map((f) => (f.key === "a3" ? { ...f, kind: "ice", ice: ["nosuchice"] } : f)) });
+  assert.equal(odd.unpriced, 1);
+  assert.equal(odd.total, 1000);
   const f = C.fortressCost([{ ...a, uuid: "A" }, { ...N.normalizeArch(tall("B", 6)), uuid: "B" }]);
-  assert.equal(f.total, 10000);
-  assert.equal(f.unpriced, 3);
+  assert.equal(f.total, 35000);
+  assert.equal(f.unpriced, 0);
 });
 
 test("the prices are the Item Compendium's", () => {
