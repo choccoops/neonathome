@@ -2381,14 +2381,14 @@
       "Cost": {
         "Title": "Cost to build",
         "Times": "{times} in a Data Fortress",
-        "unpriced": "{n} part(s) with no price in the book, left out",
+        "unpriced": "{n} part(s) that aren't in the book, left out",
         "Breakdown": "What it costs",
         "Part": "Part",
         "Each": "Each",
-        "NoPrice": "No price in the book",
+        "NoPrice": "Not in the book",
         "Total": "Total",
         "size": "{floors} floors deep",
-        "Hint": "At the Item Compendium's prices (Building an Architecture, Black ICE). A part with no price there (a Data Cache, a DV off the table, fewer than 3 floors or more than 18) is left out of the total. In a Data Fortress the whole price is ten times this."
+        "Hint": "At the Item Compendium's prices (Building an Architecture, Black ICE). What its tables don't list is priced the way they price the rest: a Data Cache as a File of its DV, a DV between two rows as the row above, fewer than 3 floors as the smallest size, more than 18 as sizes stacked. In a Data Fortress the whole price is ten times this."
       },
       "Wound": {
         "serious": "Seriously Wounded",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.26.1
+
+- **A Data Fortress's root is its deepest bottom floor.** A Virus reaches the whole fortress only from there (from
+  each, where two are as deep). The bottom floor of a shallower dead end is no longer a root: a Virus there
+  touches only its own architecture. The dive now agrees with the GM's fortress view.
+- **Every part of an architecture has a price.** What the Item Compendium's tables don't list is priced the way they
+  price the rest: a Data Cache as a File of its DV; a DV between two rows as the row above it (under DV6 as DV6,
+  over DV12 as DV12); a floor with no DV at the architecture's own; fewer than 3 floors as the smallest size; more
+  than 18 as sizes stacked (18 floors, then the size of what's left). Only Black ICE or a Demon that isn't in the
+  book is left out of the total.
+
 ## 1.26.0
 
 The GM's tools for building a Data Fortress (Core Rules, Chapter 10; Item Compendium, Chapter 06).
