@@ -6,10 +6,12 @@ import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
-  fortressRoots, fortressMembers, fortressTree, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS,
+  fortressRoots, fortressMembers, fortressTree, floorFor, rootNode, fortressProblem, linkProblem, buildFortress, FORTRESS,
   archDoor, fortressPlace, newPasskey, watchersOf, slipsPast, normalizeWatchers, normalizeOverseer
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
+import { HeldOps } from "./held-ops.js";
+import { normalizeVirusHolds, virusReach, takeOverDv } from "../data/held.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -121,6 +123,8 @@ export function normalizeDive(raw) {
     },
     cloak: raw.cloak === null || raw.cloak === undefined ? null : Number(raw.cloak),
     virus: raw.virus ?? null,
+    // each Virus that landed this dive: the Control Nodes held where it reaches are kept at Jack Out
+    virusHolds: normalizeVirusHolds(raw.virusHolds),
     // a Digital Ghost's free Jack Out, once a Watcher has found them
     ghost: !!raw.ghost,
     // what's fired once this dive: a Safety Seat's Speedheal, a Biomon Support's dose at each wound
@@ -614,6 +618,8 @@ export const DiveOps = {
     dive.pull = far.pull;
     dive.turn.total = this.actions(actor, dive);
     dive.demon = arch.demon ? { rez: DEMONS[arch.demon.type].rez, derezzed: false } : null;
+    // Control Nodes still theirs from a dive before (kept by a Virus in a root node): taken from the start
+    const holding = isBoard ? [] : HeldOps.restore(actor, dive, arch);
     this._spend(dive, quiet ? 2 : 1);
     let verdict = L("NEONHOME.Dive.In", { name: esc(actor.name), arch: esc(arch.name) });
     let html = "";
@@ -631,6 +637,7 @@ export const DiveOps = {
       dive.came = { arch: arch.uuid, floor: portal.floor, passkey: portal.passkey, source: portal.gm ? "gm" : portal.owner ? "runner" : "board", closed: false };
       verdict += ` ${L("NEONHOME.Dive.ThroughPortal", { floor: floorOf(arch, portal.floor).depth })}`;
     } else if (stale) verdict += ` ${L("NEONHOME.Dive.Portal.staleNote")}`;
+    if (holding.length) verdict += ` ${L("NEONHOME.Dive.Held.restored", { floors: holding.join(", ") })}`;
     // a Paladin: one Armor Program Rezzed for no NET Action
     const special = RIGS[dive.rig.kind] ?? {};
     if (special.paladin) {
@@ -914,7 +921,11 @@ export const DiveOps = {
       case "control": need(here?.kind === "node" && !st.controlled, "node"); break;
       case "operate": need(here?.kind === "node" && st.controlled, "controlled"); break;
       case "slide": need(here?.kind === "ice" && (st.ice ?? []).some((i) => i.active && !i.derezzed) && !dive.turn.slid, "slide"); break;
-      case "virus": need(here?.key === arch.virus, "bottom"); break;
+      case "virus":
+        // the bottom floor, as ever; or the architecture's root node (its bottom-most Control Node), held
+        need(!!here && (here.key === arch.virus || here.key === rootNode(arch)?.key), "bottom");
+        need(here.key === arch.virus || !!st.controlled, "rootHeld");
+        break;
       case "zap": need(target === "demon" ? dive.demon && !dive.demon.derezzed : (st.ice ?? [])[target] && !st.ice[target].derezzed, "target"); break;
       case "pathfinder": case "cloak": break;
       default: throw new Error(`Unknown NET Action: ${action}`);
@@ -941,7 +952,10 @@ export const DiveOps = {
     let verdict = "";
     // a Data Cache's DV: its own, or the architecture's difficulty
     const cache = action === "eyedee" && here?.kind === "cache";
-    let against = cache ? `DV${cacheDv(arch, here)}` : here?.dv !== null && here?.dv !== undefined ? `DV${here.dv}` : null;
+    // a Control Node another runner holds through a Virus: its total is to beat, if it's higher than the node's DV
+    const held = action === "control" ? HeldOps.heldByOther(actor, arch.uuid, here.key) : null;
+    const nodeDv = held ? takeOverDv(here.dv, held) : here?.dv;
+    let against = cache ? `DV${cacheDv(arch, here)}` : nodeDv !== null && nodeDv !== undefined ? `DV${nodeDv}` : null;
     const rolls = [];
     switch (action) {
       case "breach":
@@ -962,11 +976,12 @@ export const DiveOps = {
         verdict = L(`NEONHOME.Dive.Result.eyedee.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: here.dv, file: esc(here.label || L("NEONHOME.Dive.Kind.file")) });
         break;
       case "control":
-        ok = me.total > (here.dv ?? 0);
+        ok = me.total > (nodeDv ?? 0);
         if (ok) st.controlled = true;
         // taking a Control Node always breaks stealth (the alarm, not a Watcher's eye: no Ghost's warning)
         dive.stealth = "seen";
-        verdict = L(`NEONHOME.Dive.Result.control.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: here.dv, node: esc(here.label || L("NEONHOME.Dive.Kind.node")) });
+        verdict = L(`NEONHOME.Dive.Result.control.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: nodeDv, node: esc(here.label || L("NEONHOME.Dive.Kind.node")) });
+        if (held) verdict += ` ${L("NEONHOME.Dive.Held.heldNote", { name: esc(game.actors?.get?.(held.actor)?.name ?? held.name), dv: held.dv })}`;
         break;
       case "pathfinder": {
         // map floors down to the roll, or to the first obstruction whose DV beats it
@@ -1064,15 +1079,31 @@ export const DiveOps = {
         against = `DV${target}`;
         // at the root of a Data Fortress (the bottom floor of its deepest architecture; a shallower
         // dead end isn't one) a Virus reaches every architecture in it, however the runner got here
-        const all = this._isFortressRoot(dive, arch) ? this._fortressNames(dive, arch) : null;
-        if (ok) dive.virus = { text: String(text ?? ""), total: me.total, reach: all };
+        const all = here.key === arch.virus && this._isFortressRoot(dive, arch) ? this._fortressNames(dive, arch) : null;
+        // left in the architecture's root node, held: it keeps the Control Nodes they hold where it reaches,
+        // past Jacking Out (this architecture; the fortress's root architecture's: all of the fortress)
+        const keeps = here.key === rootNode(arch)?.key && !!st.controlled;
+        const r = keeps ? virusReach(arch, this._fortressArchs(dive, arch)) : null;
+        if (ok) {
+          dive.virus = { text: String(text ?? ""), total: me.total, reach: all };
+          if (keeps) dive.virusHolds = normalizeVirusHolds([...dive.virusHolds.filter((v) => v.arch !== arch.uuid), { arch: arch.uuid, reach: r.reach, total: me.total, scope: r.scope }]);
+        }
         verdict = L(`NEONHOME.Dive.Result.virus.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, text: esc(text) });
         if (ok && all) verdict += ` ${L("NEONHOME.Dive.Fortress.virus", { archs: all.map(esc).join(", ") })}`;
+        if (ok && keeps) verdict += ` ${L(`NEONHOME.Dive.Held.virusKeeps${r.scope === "fortress" ? "Fortress" : ""}`, { total: me.total })}`;
         break;
       }
     }
     this._log(dive, verdict.replace(/<[^>]+>/g, ""));
     await this._save(actor, dive);
+    // a Control Node another runner still held after Jacking Out: theirs no longer
+    if (action === "control" && ok) {
+      const over = await HeldOps.takeOver(actor, dive.arch, here.key).catch((err) => {
+        console.warn(`${MODULE_ID} | a held Control Node couldn't be taken over in the record`, err);
+        return null;
+      });
+      if (over?.from) verdict += ` ${L("NEONHOME.Dive.Held.tookOver", { from: esc(over.from) })}`;
+    }
     const check = this._check(this._ability(ability), me.total, against, against === null ? null : ok);
     await ChatMessage.create({ content: `${me.html}${HomeOps._card("fa-solid fa-network-wired", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     // a cracked Data Cache gives up what it holds (if that can't be done now, it waits: Take what's inside)
@@ -1579,9 +1610,14 @@ export const DiveOps = {
     }
     const left = this.dive(actor) ?? dive;
     const mended = unsafe ? "" : await this._phoenix(actor, left);
+    // a Virus of theirs in a root node they held: the nodes they hold where it reaches stay theirs (recorded before the dive is gone)
+    const kept = await HeldOps.keep(actor, left).catch((err) => {
+      console.warn(`${MODULE_ID} | the Control Nodes held at Jack Out couldn't be recorded`, err);
+      return null;
+    });
     await actor.unsetFlag(MODULE_ID, DIVE_FLAG);
     await this._rest(actor, left);
-    await this._card(actor, L(`NEONHOME.Dive.Out.${cushioned ? "cushioned" : unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name), deck: esc(deck?.name ?? "") }) + mended, "fa-solid fa-plug-circle-xmark");
+    await this._card(actor, L(`NEONHOME.Dive.Out.${cushioned ? "cushioned" : unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name), deck: esc(deck?.name ?? "") }) + mended + HeldOps.keptText(actor, kept), "fa-solid fa-plug-circle-xmark");
   },
 
   /* ---------------------------------------- */
@@ -1742,9 +1778,11 @@ export const DiveOps = {
     // they come in at the top, seen until a Quiet Jack In says otherwise
     Object.assign(dive, normalizeLevel({ ...(kept ?? {}), arch: next.uuid, name: next.name, at: null, stealth: "seen", layout: next }));
     dive.demon = kept?.demon ?? (next.demon ? { rez: DEMONS[next.demon.type].rez, derezzed: false } : null);
+    const holding = HeldOps.restore(actor, dive, next);
     let html = "";
     let check = "";
     let verdict = L("NEONHOME.Dive.Fortress.down", { name: esc(actor.name), arch: esc(next.name), from: esc(from.name) });
+    if (holding.length) verdict += ` ${L("NEONHOME.Dive.Held.restored", { floors: holding.join(", ") })}`;
     let rolls = [];
     if (quiet) {
       this._spend(dive, 1);

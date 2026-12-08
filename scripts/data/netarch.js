@@ -808,6 +808,16 @@ export function pathTo(arch, key) {
 /** The deepest floor of an architecture. */
 export const deepest = (arch) => Math.max(0, ...arch.floors.map((f) => f.depth));
 
+/**
+ * An architecture's root node: its bottom-most Control Node, the Control Node floor deepest down
+ * (not necessarily its bottom floor). When two are as deep, the main branch's, then the first
+ * branch's by letter. Null: it has no Control Node (nothing in it can be held past Jacking Out).
+ */
+export function rootNode(arch) {
+  const nodes = (arch?.kind === "board" ? [] : arch?.floors ?? []).filter((f) => f.kind === "node");
+  return nodes.sort((a, b) => b.depth - a.depth || a.branch.localeCompare(b.branch))[0] ?? null;
+}
+
 /* ------------------------------------------ */
 /*  Cyberpunk RED's NET Architecture item     */
 /* ------------------------------------------ */

@@ -17,6 +17,8 @@ import { Deck } from "./apps/deck.js";
 import { Dive } from "./apps/dive.js";
 import { DiveApp } from "./apps/dive-app.js";
 import { DiveOps, DIVE_FLAG } from "./home/dive-ops.js";
+import { HeldOps } from "./home/held-ops.js";
+import { HELD_FLAG } from "./data/held.js";
 import { BoardOps, BOARD_HIT, BOARD_DAMAGE } from "./home/board-ops.js";
 import { CacheOps } from "./home/cache-ops.js";
 import { PortalOps } from "./home/portal-ops.js";
@@ -170,6 +172,17 @@ Hooks.once("init", () => {
     resetCaches: (item) => DiveOps.resetCaches(item),
     makeDatashard: (actor, data = {}) => CacheOps.makeShard(actor, data),
     paydataTable: () => CacheOps.table(),
+    /**
+     * Control Nodes kept after Jacking Out (a Virus that landed keeps the nodes its runner holds
+     * where it reaches). nodeHolder(archUuid, floor) reads, synchronously, who holds a floor now:
+     * { actorId, via: "dive" | "virus", dv } or null (dv: the Virus total a take-back has to beat;
+     * null for a live dive). heldNodes(actor?) lists the record. GM: takeBackNodes({ arch, floor } |
+     * { arch } | { fortress: topUuid }, { by: a Watcher's key, force: no roll }). The hook
+     * "cpr-neon-at-home.heldChanged" ({ arch }) fires on every client when an architecture's record changes.
+     */
+    nodeHolder: (archUuid, floor) => HeldOps.holder(archUuid, floor),
+    heldNodes: (actor = null) => HeldOps.list(actor),
+    takeBackNodes: (scope = {}, opts = {}) => HeldOps.takeBack(scope, opts),
     /**
      * Make a dose of a street drug, poison or pharmaceutical (Cooking Your Own): a Fabrication project
      * for the item (its uuid, or the id of one the character holds; a recipe item from the old
@@ -344,6 +357,7 @@ Hooks.once("ready", () => {
   DowntimeOps.init();
   BoardOps.init();
   CacheOps.init();
+  HeldOps.init();
   PortalOps.init();
   ProgramOps.init();
   SocialOps.init();
@@ -1046,6 +1060,11 @@ for (const hook of ["createItem", "updateItem", "deleteItem"]) {
     if (item.type === "netarch" && !item.parent && DiveApp.instance?.rendered) DiveApp.instance.render();
   });
 }
+// The Control Nodes kept on an architecture changed (kept at a Jack Out, taken over, taken back): said to everyone, Neon Combat Manager too.
+Hooks.on("updateItem", (item, changes) => {
+  if (item.type !== "netarch" || item.parent) return;
+  if (foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${HELD_FLAG}`) || foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.-=${HELD_FLAG}`)) Hooks.callAll(`${MODULE_ID}.heldChanged`, { arch: item.uuid });
+});
 
 // In combat, a diving netrunner's Turn comes round: their NET Actions back (and Burnout past the rig's safe
 // time). These are the fight's 3-second Rounds: each counts as a Dive Round of safe time, and costs no downtime.

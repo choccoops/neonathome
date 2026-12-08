@@ -7,9 +7,10 @@ import { DiveOps } from "../home/dive-ops.js";
 import { BoardOps } from "../home/board-ops.js";
 import { CacheOps } from "../home/cache-ops.js";
 import { PortalOps } from "../home/portal-ops.js";
+import { HeldOps } from "../home/held-ops.js";
 import {
   BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate,
-  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree, watchersOf
+  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree, watchersOf, rootNode
 } from "../data/netarch.js";
 import { archCost, fortressCost, FORTRESS_TIMES } from "../data/netcost.js";
 
@@ -196,6 +197,9 @@ function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
     done,
     here: here === f.key,
     virus: gm && arch.virus === f.key,
+    // the GM: its root node (the bottom-most Control Node: a Virus there, held, keeps the runner's nodes), and who holds it after Jacking Out
+    rootNode: gm && rootNode(arch)?.key === f.key,
+    heldBy: gm && f.kind === "node" ? (HeldOps.rows(arch).find((r) => r.floor === f.key)?.who ?? "") : "",
     access: gm && f.access,
     demon: gm && arch.demon?.at === f.key,
     // the GM: the Watchers who sit on this floor (an off-duty one in brackets)
@@ -299,6 +303,9 @@ function fortressViews(arch, items, archOf) {
       rootNames: tree.root.map(name).join(", "),
       // the overseer, on the top: a Watcher in every architecture of it
       overseer: tree.nodes.length > 1 && top.overseer ? { name: top.overseer.name, iface: top.overseer.iface, duty: top.overseer.duty } : null,
+      // the Control Nodes kept after Jack Out across it, and the overseer who'd roll to take them back
+      held: tree.nodes.length > 1 ? HeldOps.fortressRows(top, get) : [],
+      heldRoller: tree.nodes.length > 1 ? HeldOps.overseer(top)?.name ?? "" : "",
       total: eb(cost.total),
       unpriced: cost.unpriced
     };
@@ -424,6 +431,11 @@ export const Dive = {
           cost: arch && arch.kind !== "board" ? costView(arch) : null,
           // its Watchers and sysadmin, and the fortress's overseer
           watch: arch && arch.kind !== "board" ? watchEdit(arch, archOf) : null,
+          // the Control Nodes kept after Jack Out here, and who'd roll to take them back
+          held: arch && arch.kind !== "board" ? (() => {
+            const rollers = HeldOps.rollers(arch);
+            return { rows: HeldOps.rows(arch), rollers, sysadmin: HeldOps.sysadmin(arch), root: rootNode(arch) ? `${rootNode(arch).depth}${rootNode(arch).branch.toUpperCase()}` : "" };
+          })() : null,
           fortCounts: [2, 3, 4, 5, 6].map((n) => ({ value: n, selected: n === (Number(ui.fortCount) || 3) })),
           fortShapes: FORTRESS_SHAPES.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Fortress.Shapes.${k}`), selected: k === (ui.fortShape ?? "chain") })),
           belows: arch ? items.filter((i) => i.uuid !== arch.uuid && archOf[i.uuid]?.kind !== "board").map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
@@ -443,7 +455,9 @@ export const Dive = {
 
     // ---------------- the runner ----------------
     const { deck, rank } = CPR.netrunning(actor);
-    if (!dive) return { dive: { ...base, out: true, hasDeck: !!deck, iface: rank } };
+    // the Control Nodes still theirs from a dive before (kept by a Virus), and the security on each
+    const held = HeldOps.mine(actor, devicesOn);
+    if (!dive) return { dive: { ...base, out: true, hasDeck: !!deck, iface: rank, held } };
     const arch = await DiveOps._arch(dive).catch(() => null);
     if (!arch) return { dive: { ...base, out: true, lost: true, hasDeck: !!deck, iface: rank } };
     const here = floorOf(arch, dive.at);
@@ -580,10 +594,12 @@ export const Dive = {
           control: here?.kind === "node" && !st.controlled,
           operate: here?.kind === "node" && !!st.controlled,
           slide: here?.kind === "ice" && (st.ice ?? []).some((i) => i.active && !i.derezzed) && !dive.turn.slid,
-          virus: here?.key === arch.virus,
+          virus: here?.key === arch.virus || (!!here && here.key === rootNode(arch)?.key && !!st.controlled),
           zap: targets.length > 0
         },
         targets,
+        // standing in the root node: the Virus here also keeps their Control Nodes
+        virusKeeps: !!here && here.key === rootNode(arch)?.key,
         programs,
         // the cameras the runner holds (Neon Combat Manager's security): a feed each
         feeds: feedsOf(actor),
@@ -674,6 +690,14 @@ export const Dive = {
         });
         if (ok) await DiveOps.closePortal(key, (this.uiState.dive ?? {}).arch ?? null);
       });
+    },
+    // the GM: the sysadmins take back Control Nodes kept after Jack Out (a Watcher's roll, or the override)
+    diveHeldBack(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const box = target.closest("[data-held]");
+      const by = box?.querySelector("[name=heldBy]")?.value ?? "";
+      const scope = target.dataset.fortress ? { fortress: target.dataset.fortress } : { arch: target.dataset.arch || ui.arch, floor: target.dataset.floor || null };
+      return this.act(() => HeldOps.takeBack(scope, { by, force: target.dataset.force === "1" }));
     },
     diveTrack(event, target) {
       const id = target.closest(".nah-dive")?.querySelector("[name=diveTrack]")?.value;
