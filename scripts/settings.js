@@ -4,6 +4,7 @@ import { normalizeWeightRules } from "./data/weight.js";
 
 const changed = () => Hooks.callAll(`${MODULE_ID}.rulesChanged`);
 const social = () => Hooks.callAll(`${MODULE_ID}.socialChanged`);
+const heat = () => Hooks.callAll(`${MODULE_ID}.heatChanged`);
 
 /**
  * World and client settings. The carry and weight rules are objects the GM edits in the
@@ -305,6 +306,14 @@ export const Settings = {
     });
     reg("social", { scope: "world", config: false, type: Object, default: {}, onChange: social });
     reg("socialRules", { scope: "world", config: false, type: Object, default: {}, onChange: social });
+    // Trace & Heat (quick netrunning): the tracker, its feed from Night City Messenger, what players see, the GM's numbers
+    for (const [key, def] of [["heatTracker", true], ["heatFeed", true], ["heatPlayers", true]]) {
+      reg(key, { name: `NEONHOME.Settings.${key}.Name`, hint: `NEONHOME.Settings.${key}.Hint`, scope: "world", config: true, type: Boolean, default: def, onChange: heat });
+    }
+    for (const [key, def, max] of [["heatFade", 10, 100], ["heatHot", 50, 500], ["heatKnown", 100, 1000]]) {
+      reg(key, { name: `NEONHOME.Settings.${key}.Name`, hint: `NEONHOME.Settings.${key}.Hint`, scope: "world", config: true, type: Number, range: { min: key === "heatFade" ? 0 : 1, max, step: 1 }, default: def, onChange: heat });
+    }
+    reg("heat", { scope: "world", config: false, type: Object, default: {}, onChange: heat });
     reg("tab", { scope: "client", config: false, type: String, default: "loadout" });
   },
 

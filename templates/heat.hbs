@@ -1,0 +1,139 @@
+<div class="nah-heat-shell">
+  <header class="nah-heat-top">
+    <div class="nah-heat-brand">
+      <i class="fa-solid fa-fire"></i>
+      <div>
+        <h2>{{localize "NEONHOME.Heat.Title"}}</h2>
+        <small>{{rules.line}} &middot; {{ref}}</small>
+      </div>
+    </div>
+    <nav class="nah-heat-views">
+      {{#each views}}<button type="button" class="{{#if active}}active{{/if}}" data-action="heatView" data-view="{{id}}"><i class="{{icon}}"></i> {{label}}</button>{{/each}}
+    </nav>
+  </header>
+  <p class="nah-heat-feed {{#if feed.live}}is-live{{/if}}"><i class="fa-solid fa-satellite-dish"></i> {{feed.line}}</p>
+
+  {{#if view.chars}}
+  <div class="nah-heat-body">
+    <aside class="nah-heat-list nah-scroll">
+      {{#each chars}}
+      <button type="button" class="nah-heat-char {{#if selected}}selected{{/if}} {{#if hot}}is-hot{{/if}}" data-action="heatPick" data-actor="{{uuid}}">
+        <img src="{{img}}" alt="">
+        <span><b>{{name}}</b><small>{{top}}</small></span>
+        {{#if countdown}}<i class="fa-solid fa-hourglass-half" data-tooltip="{{localize 'NEONHOME.Heat.Countdown.On'}}"></i>{{/if}}
+      </button>
+      {{else}}
+      <p class="nah-hint">{{localize "NEONHOME.Heat.NoOne"}}</p>
+      {{/each}}
+    </aside>
+    <section class="nah-heat-main nah-scroll">
+      {{#with sel}}
+      <header class="nah-heat-head"><img src="{{img}}" alt=""><h3>{{name}}</h3></header>
+      {{#each owners}}
+      <article class="nah-heat-owner band-{{band}}" data-owner="{{owner}}" data-heat-box>
+        <header>
+          <b>{{name}}</b>
+          <span class="nah-chip nah-heat-band">{{label}}</span>
+          <span class="nah-heat-n">{{value}}</span>
+        </header>
+        <div class="nah-heat-bar" style="--hot: {{hotAt}}%"><b style="width: {{pct}}%"></b><i></i></div>
+        {{#if hot}}<p class="nah-heat-warn"><i class="fa-solid fa-triangle-exclamation"></i> {{#if known}}{{localize "NEONHOME.Heat.KnownNote"}}{{else}}{{localize "NEONHOME.Heat.HotNote"}}{{/if}}</p>
+        {{else if known}}<p class="nah-heat-warn"><i class="fa-solid fa-user-secret"></i> {{localize "NEONHOME.Heat.KnownNote"}}</p>{{/if}}
+        <div class="nah-heat-row">
+          <input type="number" name="value" value="{{value}}" min="0" max="999" aria-label="{{localize 'NEONHOME.Heat.SetTo'}}">
+          <button type="button" data-action="heatSet"><i class="fa-solid fa-pen"></i> {{localize "NEONHOME.Heat.Set"}}</button>
+          <button type="button" data-action="heatClear"><i class="fa-solid fa-snowflake"></i> {{localize "NEONHOME.Heat.Clear"}}</button>
+        </div>
+        {{#if jobs.length}}
+        <ul class="nah-heat-jobs">
+          {{#each jobs}}<li><span>{{label}}</span> <small>+{{amount}}</small> <button type="button" class="nah-mini" data-action="heatWipe" data-job="{{job}}" data-tooltip="{{localize 'NEONHOME.Heat.WipeHint'}}"><i class="fa-solid fa-eraser"></i> {{localize "NEONHOME.Heat.Wipe"}}</button></li>{{/each}}
+        </ul>
+        {{/if}}
+      </article>
+      {{else}}
+      <p class="nah-hint">{{localize "NEONHOME.Heat.Cold" name=name}}</p>
+      {{/each}}
+
+      <section class="nah-heat-add" data-heat-box>
+        <h4 class="nah-kicker">{{localize "NEONHOME.Heat.Add"}}</h4>
+        <div class="nah-heat-row">
+          <select name="ownerId" aria-label="{{localize 'NEONHOME.Heat.Owner'}}">{{#each ../ownerOptions}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+          <input type="text" name="owner" placeholder="{{localize 'NEONHOME.Heat.NewOwner'}}">
+          <input type="text" name="job" placeholder="{{localize 'NEONHOME.Heat.Job'}}">
+        </div>
+        <div class="nah-heat-row">
+          <input type="text" name="note" placeholder="{{localize 'NEONHOME.Heat.Note'}}">
+          {{#each ../amounts}}<button type="button" data-action="heatAdd" data-severity="{{key}}" data-tooltip="{{label}}">+{{n}}</button>{{/each}}
+        </div>
+      </section>
+
+      <section class="nah-heat-cd" data-heat-box>
+        <h4 class="nah-kicker">{{localize "NEONHOME.Heat.Countdown.Title"}}</h4>
+        {{#if countdown}}
+        <p><i class="fa-solid fa-hourglass-half"></i> {{localize "NEONHOME.Heat.Countdown.Now" title=countdown.title}}{{#if countdown.hidden}} &middot; {{localize "NEONHOME.Heat.Countdown.TimeHidden"}}{{/if}}</p>
+        <button type="button" data-action="heatCountdownClear"><i class="fa-solid fa-hourglass-end"></i> {{localize "NEONHOME.Heat.Countdown.Clear"}}</button>
+        {{else}}
+        <div class="nah-heat-row">
+          <input type="text" name="cdTitle" placeholder="{{localize 'NEONHOME.Heat.Countdown.Default'}}">
+          <input type="number" name="cdMinutes" value="30" min="1" max="10080" aria-label="{{localize 'NEONHOME.Heat.Countdown.Minutes'}}">
+          <label class="nah-check"><input type="checkbox" name="cdHidden" checked> {{localize "NEONHOME.Heat.Countdown.Hide"}}</label>
+          <button type="button" class="nah-primary" data-action="heatCountdown"><i class="fa-solid fa-hourglass-start"></i> {{localize "NEONHOME.Heat.Countdown.Start"}}</button>
+        </div>
+        <small class="nah-hint">{{#if ../messenger}}{{localize "NEONHOME.Heat.Countdown.ViaHud"}}{{else}}{{localize "NEONHOME.Heat.Countdown.ViaChat"}}{{/if}}</small>
+        {{/if}}
+      </section>
+
+      {{#if traces.length}}
+      <h4 class="nah-kicker">{{localize "NEONHOME.Heat.Recent"}}</h4>
+      <ul class="nah-heat-traces">
+        {{#each traces}}<li class="{{#if wiped}}is-wiped{{/if}}"><b>+{{amount}}</b> <span>{{ownerName}}</span> <small>{{what}}{{#if date}} &middot; {{date}}{{/if}}</small>{{#if row}} <i class="fa-solid fa-satellite-dish" data-tooltip="{{localize 'NEONHOME.Heat.FromMessenger'}}"></i>{{/if}}</li>{{/each}}
+      </ul>
+      {{/if}}
+      {{else}}
+      <p class="nah-hint">{{localize "NEONHOME.Heat.PickSomeone"}}</p>
+      {{/with}}
+    </section>
+  </div>
+  {{/if}}
+
+  {{#if view.owners}}
+  <section class="nah-heat-main nah-scroll">
+    <p class="nah-hint">{{localize "NEONHOME.Heat.OwnersHint"}}</p>
+    <ul class="nah-heat-owners">
+      {{#each owners}}
+      <li data-owner="{{id}}" data-heat-box>
+        <b>{{name}}</b> <small>{{localize "NEONHOME.Heat.OwnerCount" n=count}}</small>
+        <input type="text" name="rename" value="{{#unless unknown}}{{name}}{{/unless}}" placeholder="{{localize 'NEONHOME.Heat.RenameTo'}}">
+        <button type="button" class="nah-mini" data-action="heatRename"><i class="fa-solid fa-i-cursor"></i> {{localize "NEONHOME.Heat.Rename"}}</button>
+        {{#if into.length}}
+        <select name="into" aria-label="{{localize 'NEONHOME.Heat.MergeInto'}}"><option value="">{{localize "NEONHOME.Heat.MergeInto"}}</option>{{#each into}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+        <button type="button" class="nah-mini" data-action="heatMerge"><i class="fa-solid fa-code-merge"></i> {{localize "NEONHOME.Heat.Merge"}}</button>
+        {{/if}}
+      </li>
+      {{/each}}
+    </ul>
+  </section>
+  {{/if}}
+
+  {{#if view.terminals}}
+  <section class="nah-heat-main nah-scroll" data-heat-box>
+    {{#if messenger}}
+    <p class="nah-hint">{{localize "NEONHOME.Heat.Terminal.Hint"}}</p>
+    <div class="nah-heat-grid">
+      <label>{{localize "NEONHOME.Heat.Terminal.Name"}} <input type="text" name="tName"></label>
+      <label>{{localize "NEONHOME.Heat.Terminal.Org"}} <input type="text" name="tOrg"></label>
+      <label>{{localize "NEONHOME.Heat.Terminal.Grade"}}
+        <select name="tGrade">{{#each locks}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}} (Interface DV{{iface}} / DV{{skill}})</option>{{/each}}</select>
+      </label>
+      <label>{{localize "NEONHOME.Heat.Terminal.User"}} <input type="text" name="tUser" placeholder="user"></label>
+      <label>{{localize "NEONHOME.Heat.Terminal.Password"}} <input type="text" name="tPass"></label>
+      <label class="nah-check"><input type="checkbox" name="tTty" checked> {{localize "NEONHOME.Heat.Terminal.Tty"}}</label>
+    </div>
+    <button type="button" class="nah-primary" data-action="heatTerminal"><i class="fa-solid fa-terminal"></i> {{localize "NEONHOME.Heat.Terminal.Create"}}</button>
+    <p class="nah-hint">{{localize "NEONHOME.Heat.Terminal.Sets"}}</p>
+    {{else}}
+    <p class="nah-hint">{{localize "NEONHOME.Heat.Terminal.NoMessenger"}}</p>
+    {{/if}}
+  </section>
+  {{/if}}
+</div>

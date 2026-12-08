@@ -115,6 +115,16 @@
         </div>
         <p class="nah-hint">{{localize "NEONHOME.Deck.Narrative.Hint"}}</p>
       </details>
+
+      {{#if heat}}
+      <details class="nah-deck-heat" {{#if heat.bands.length}}open{{/if}}>
+        <summary><i class="fa-solid fa-fire"></i> {{localize "NEONHOME.Heat.Yours"}}</summary>
+        {{#if heat.bands.length}}
+        <ul>{{#each heat.bands}}<li class="band-{{band}}"><b>{{name}}</b> <span class="nah-chip">{{label}}</span></li>{{/each}}</ul>
+        {{else}}<p class="nah-hint">{{localize "NEONHOME.Heat.AllCold"}}</p>{{/if}}
+        <p class="nah-hint">{{localize "NEONHOME.Heat.YoursHint"}}</p>
+      </details>
+      {{/if}}
     </section>
 
     {{!-- ================= THE LIBRARY ================= --}}

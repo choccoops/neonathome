@@ -1,5 +1,47 @@
 # Changelog
 
+## 1.27.0
+
+Quick netrunning on terminals and shards (Core Rules, Chapter 10, Part 3), with Night City Messenger
+when it runs and on the module's own when it doesn't.
+
+- **Write a program.** A Netrunner who builds has **Write a program** in the Downtime tab: the 18
+  shard programs of Part 3 (7 payloads, 5 malware, 6 network programs), as a Maker project with
+  Fabricate's roll, DV, time and Tech Materials. A payload is 100eb (Premium), malware 500eb
+  (Expensive), a network program 1,000eb (Very Expensive), and a Custom one costs whatever Price
+  Category the GM gives it. Malware other than a Plant takes one of the book's four triggers. A
+  Logic Bomb picks what it holds, a Worm what it carries, and a Backdoor whether it's admin and
+  whether it lasts. Anything but a network program can be disguised. The roll that finishes the
+  program is the DV to spot it; pushing it is rolled against the target machine's DV, and a miss is a Trace.
+- **The shard.** The program arrives as a shard in the maker's gear. With Messenger running, the
+  GM's client makes it a Messenger data shard with the program on it, written as Messenger's
+  Workshop writes one. Without Messenger it is a gear item with the program in its description.
+  Wipe and Corrupt are left for the GM to rule on, since the files they hit can't be picked at the
+  bench.
+- **Trace & Heat.** The GM's tracker (the **Heat** button in the Actors sidebar):
+  - a character's Heat with each owner whose systems they've crossed: +10, +20 or +35 a Trace,
+    fading 10 a day (Neon Hub's calendar, or real days);
+  - running hot at 50 and known at 100, each noted in the tracker and whispered to the GM once;
+  - per owner a heat bar, a band, the jobs behind it and the recent Traces;
+  - add Heat with a note, wipe your line (one job's Heat off), set or clear;
+  - a countdown for the player on Messenger's HUD (the time shown or hidden), or a whisper without it;
+  - owners renamed or merged.
+
+  Every number is a setting.
+- **From Messenger.** A trace Messenger records as a failure adds its Heat by itself, on the
+  active GM's client and once per trace, unless Messenger's Trace Consequences are off. The owner
+  is the terminal's organization, the network's name or the shard's creator, else **Unknown
+  owner** for the GM to rename. This listens to one internal Messenger event. If it isn't there,
+  there is one console warning and the tracker runs on the GM's buttons.
+- **Terminals at a lock grade.** The tracker's **Terminals** view makes a Messenger terminal with a
+  name, an organization and one account behind a Street, Standard, Corporate or Black lock
+  (Interface DV 7, 9, 12 or 15; skill DV 13, 15, 17 or 21).
+- **Players see their bands.** Cold, Warm, Hot or Known with each owner, never the number:
+  - on the Cyberdeck tab;
+  - by typing `heat` at a Messenger terminal's prompt.
+
+  A setting hides them.
+
 ## 1.26.1
 
 - **A Data Fortress's root is its deepest bottom floor.** A Virus reaches the whole fortress only from there (from

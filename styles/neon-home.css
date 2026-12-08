@@ -1991,3 +1991,78 @@
 .neon-home-chat .nah-social-gm { margin-top: 6px; padding: 4px 8px; font-size: 12px; color: var(--nah-dim); border-left: 2px solid var(--nah-yellow); }
 .neon-home-chat .nah-social-you { margin-top: 6px; padding: 6px 8px; color: #fff; border-left: 2px solid var(--nah-green); background: rgba(57, 255, 136, 0.08); }
 .neon-home-chat .nah-social-you i { color: var(--nah-green); margin-right: 4px; }
+
+/* ------------------------------------------ */
+/*  Trace & Heat                              */
+/* ------------------------------------------ */
+.neon-home.nah-heat .window-content { padding: 0; }
+.neon-home .nah-heat-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.neon-home .nah-heat-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--nah-line); }
+.neon-home .nah-heat-brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+.neon-home .nah-heat-brand > i { font-size: 22px; color: var(--nah-orange); text-shadow: 0 0 10px rgba(255, 138, 31, 0.6); }
+.neon-home .nah-heat-brand h2 { margin: 0; border: none; font-family: var(--nah-display); font-weight: 400; font-size: 18px; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.neon-home .nah-heat-brand small { color: var(--nah-dim); font-size: 11px; }
+.neon-home .nah-heat-views { display: flex; gap: 2px; }
+.neon-home .nah-heat-views button { width: auto; height: 28px; padding: 0 12px; border: none; border-bottom: 2px solid transparent; background: none; color: var(--nah-dim); font-family: var(--nah-display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.neon-home .nah-heat-views button.active { color: #fff; border-bottom-color: var(--nah-orange); text-shadow: 0 0 8px var(--nah-orange); }
+.neon-home .nah-heat-feed { margin: 0; padding: 5px 14px; font-size: 11px; color: var(--nah-dim); border-bottom: 1px solid var(--nah-line); }
+.neon-home .nah-heat-feed.is-live i { color: var(--nah-green); }
+.neon-home .nah-heat-body { display: grid; grid-template-columns: 220px 1fr; flex: 1; min-height: 0; }
+.neon-home .nah-heat-list { display: grid; align-content: start; gap: 3px; padding: 8px; border-right: 1px solid var(--nah-line); }
+.neon-home .nah-heat-char { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; padding: 4px 6px; text-align: left; border: 1px solid var(--nah-line); background: rgba(13, 13, 21, 0.8); color: var(--nah-text); }
+.neon-home .nah-heat-char img { width: 30px; height: 30px; object-fit: cover; border: none; flex: none; }
+.neon-home .nah-heat-char span { display: grid; min-width: 0; flex: 1; }
+.neon-home .nah-heat-char b, .neon-home .nah-heat-char small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.neon-home .nah-heat-char small { color: var(--nah-dim); font-size: 11px; }
+.neon-home .nah-heat-char.selected { border-color: var(--nah-orange); box-shadow: inset 3px 0 0 var(--nah-orange); }
+.neon-home .nah-heat-char.is-hot small { color: var(--nah-orange); }
+.neon-home .nah-heat-char > i { color: var(--nah-red); }
+.neon-home .nah-heat-main { display: grid; align-content: start; gap: 10px; padding: 10px 14px; flex: 1; }
+.neon-home .nah-heat-head { display: flex; align-items: center; gap: 10px; }
+.neon-home .nah-heat-head img { width: 40px; height: 40px; object-fit: cover; border: 1px solid var(--nah-line-2); }
+.neon-home .nah-heat-head h3 { margin: 0; border: none; font-family: var(--nah-display); font-weight: 400; color: #fff; }
+.neon-home .nah-heat-owner { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--nah-line); border-left: 3px solid var(--nah-dim); background: rgba(13, 13, 21, 0.85); clip-path: var(--nah-notch-card); }
+.neon-home .nah-heat-owner header { display: flex; align-items: center; gap: 8px; }
+.neon-home .nah-heat-owner header b { color: #fff; }
+.neon-home .nah-heat-n { margin-left: auto; font-family: var(--nah-display); font-size: 18px; color: #fff; }
+.neon-home .nah-heat-owner.band-warm { border-left-color: var(--nah-yellow); }
+.neon-home .nah-heat-owner.band-hot { border-left-color: var(--nah-orange); }
+.neon-home .nah-heat-owner.band-known { border-left-color: var(--nah-red); }
+.neon-home .band-warm .nah-chip { color: var(--nah-yellow); border-color: rgba(243, 230, 0, 0.4); }
+.neon-home .band-hot .nah-chip { color: var(--nah-orange); border-color: rgba(255, 138, 31, 0.5); }
+.neon-home .band-known .nah-chip { color: var(--nah-red); border-color: rgba(255, 75, 75, 0.55); }
+.neon-home .nah-heat-bar { position: relative; height: 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--nah-line); }
+.neon-home .nah-heat-bar b { display: block; height: 100%; background: linear-gradient(90deg, var(--nah-yellow), var(--nah-orange) 60%, var(--nah-red)); box-shadow: 0 0 8px rgba(255, 138, 31, 0.5); }
+.neon-home .nah-heat-bar i { position: absolute; top: -3px; bottom: -3px; left: var(--hot); width: 2px; background: var(--nah-text); opacity: 0.6; }
+.neon-home .nah-heat-warn { margin: 0; font-size: 12px; color: var(--nah-orange); }
+.neon-home .nah-heat-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.neon-home .nah-heat-row input[type="number"] { width: 70px; flex: none; color: #fff; }
+.neon-home .nah-heat-row input[type="text"] { flex: 1 1 140px; color: #fff; }
+.neon-home .nah-heat-row select { flex: 1 1 140px; color: #fff; }
+.neon-home .nah-heat-row button { width: auto; }
+.neon-home .nah-heat-row label { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.neon-home .nah-heat-jobs, .neon-home .nah-heat-traces, .neon-home .nah-heat-owners { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.neon-home .nah-heat-jobs li, .neon-home .nah-heat-traces li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 12px; border: 1px solid var(--nah-line); background: rgba(7, 7, 11, 0.6); }
+.neon-home .nah-heat-jobs li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.neon-home .nah-heat-jobs li button { width: auto; }
+.neon-home .nah-heat-traces li b { color: var(--nah-orange); font-family: var(--nah-display); font-weight: 400; min-width: 34px; }
+.neon-home .nah-heat-traces li small { color: var(--nah-dim); flex: 1; min-width: 0; }
+.neon-home .nah-heat-traces li i { color: var(--nah-cyan); }
+.neon-home .nah-heat-traces li.is-wiped { opacity: 0.45; text-decoration: line-through; }
+.neon-home .nah-heat-add, .neon-home .nah-heat-cd { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--nah-line-2); background: rgba(13, 13, 21, 0.7); }
+.neon-home .nah-heat-owners li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--nah-line); background: rgba(13, 13, 21, 0.8); }
+.neon-home .nah-heat-owners li b { color: #fff; min-width: 140px; }
+.neon-home .nah-heat-owners li small { color: var(--nah-dim); margin-right: auto; }
+.neon-home .nah-heat-owners li input { width: 180px; flex: none; color: #fff; }
+.neon-home .nah-heat-owners li select { width: 160px; flex: none; color: #fff; }
+.neon-home .nah-heat-owners li button { width: auto; }
+.neon-home .nah-heat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; }
+.neon-home .nah-heat-grid label { display: grid; gap: 3px; font-size: 12px; color: var(--nah-dim); }
+.neon-home .nah-heat-grid label.nah-check { display: flex; align-items: center; gap: 6px; align-self: end; color: var(--nah-text); }
+.neon-home .nah-heat-grid input[type="text"], .neon-home .nah-heat-grid select { color: #fff; }
+.neon-home .nah-heat-main > button.nah-primary { justify-self: start; width: auto; }
+.neon-home .nah-deck-heat { margin-top: 8px; padding: 6px 10px; border: 1px solid var(--nah-line-2); background: rgba(13, 13, 21, 0.85); }
+.neon-home .nah-deck-heat summary { cursor: pointer; color: var(--nah-orange); font-family: var(--nah-display); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.neon-home .nah-deck-heat ul { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 3px; }
+.neon-home .nah-deck-heat li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.neon-home .nah-deck-heat li .nah-chip { margin-left: auto; }

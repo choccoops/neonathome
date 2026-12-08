@@ -38,7 +38,7 @@ const page = (title, body, { width = 1220, height = 840, cls = "" } = {}) => `<!
   .window-content > * { flex: 1; min-height: 0; }
   nav.preview { margin-bottom: 12px; font: 13px Signika, sans-serif; } nav.preview a { color: #05d9e8; margin-right: 12px; }
 </style></head><body>
-<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-fortress.html">Dive: Fortress (GM)</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a></nav>
+<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-fortress.html">Dive: Fortress (GM)</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a><a href="heat.html">Trace &amp; Heat</a><a href="heat-owners.html">Heat: Owners</a><a href="heat-terminals.html">Heat: Terminals</a><a href="downtime-program.html">Downtime: Write a program</a></nav>
 <div class="application neon-home ${cls}"><header class="window-header"><i class="window-icon fa-solid fa-house-chimney-window"></i><h1>${title}</h1><i class="fa-solid fa-xmark"></i></header>
 <section class="window-content">${art(body)}</section></div>
 <script>
@@ -341,6 +341,39 @@ await writeFile(path.join(out, "rules.html"), page("Carry & Weight Rules", rende
   social.uiState.view = "people";
   social.uiState.profile = k;
   await writeFile(path.join(out, "patchwork-profile.html"), page("Patchwork", render("social.hbs", await social._prepareContext()), { width: 980, height: 820, cls: "nah-social" }));
+}
+// Trace & Heat: the GM's tracker with two runners hot with a few owners, a countdown running, and Night City Messenger present
+{
+  const { HeatOps } = await import("../scripts/home/heat-ops.js");
+  const { MessengerBridge } = await import("../scripts/home/messenger-ops.js");
+  const { HeatApp } = await import("../scripts/apps/heat-app.js");
+  const { makeActor } = await import("../tests/helpers/foundry.mjs");
+  game.user = game.users[0];
+  const runner = (name) => makeActor({ name, type: "character", system: { stats: {} } }, [{ name: "Netrunner", type: "role", system: { rank: 5, abilities: [] } }]);
+  const spider = runner("Spider Murphy");
+  const lattice = runner("Lattice");
+  game.modules.set("night-city-messenger", { active: true, api: { v2: { hud: { countdown: async () => ({ ok: true }) } }, eventBus: { on: () => () => {} } } });
+  MessengerBridge.listen();
+  await HeatOps.add(spider, { owner: "Arasaka", severity: "hostile", what: "Tripped Hellhound on the lobby terminal", job: "arasaka-lobby", jobLabel: "Arasaka lobby, tonight" });
+  await HeatOps.add(spider, { owner: "Arasaka", severity: "major", what: "exfil on Payroll ledger", job: "arasaka-lobby", jobLabel: "Arasaka lobby, tonight", row: "r1", source: "messenger" });
+  await HeatOps.add(spider, { owner: "Biotechnica", severity: "minor", what: "crack on Lab door", job: "lab" });
+  await HeatOps.add(spider, { owner: "", severity: "minor", what: "Scanner on an unmarked shard" });
+  await HeatOps.add(lattice, { owner: "Militech", amount: 110, what: "Set by the GM" });
+  await MessengerBridge.countdown(spider, { title: "Arasaka response team", minutes: 20, hidden: true });
+  const heatApp = new HeatApp();
+  heatApp.uiState.actor = spider.uuid;
+  for (const [view, file] of [["chars", "heat"], ["owners", "heat-owners"], ["terminals", "heat-terminals"]]) {
+    heatApp.uiState.view = view;
+    await writeFile(path.join(out, `${file}.html`), page("Trace & Heat", render("heat.hbs", await heatApp._prepareContext()), { width: 940, height: 760, cls: "nah-heat" }));
+  }
+  // and the same runner at the bench, writing a Logic Bomb
+  app.actorId = spider.id;
+  app.tab = "downtime";
+  app.uiState.downtime = { action: "program", params: { program: { program: "logicBomb", trigger: "action", action: "exfil", holds: "deployICE", disguise: "dossier", cover: "Q3 bonuses.pdf" } } };
+  await writeFile(path.join(out, "downtime-program.html"), page(`Neon At Home: ${spider.name}`, render("shell.hbs", await app._prepareContext())));
+  app.actorId = actor.id;
+  game.modules.delete("night-city-messenger");
+  MessengerBridge._sub = null;
 }
 await writeFile(path.join(out, "index.html"), page("Neon At Home previews", "<p style='padding:20px'>Pick a page above.</p>", { height: 200 }));
 console.log(`previews written to ${path.relative(root, out)}/`);

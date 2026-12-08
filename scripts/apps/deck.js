@@ -6,6 +6,7 @@ import { Downtime } from "../home/downtime.js";
 import { DeckOps, netActions } from "../home/deck-ops.js";
 import { LINKS, slotKind, slotSize, quickhackOf, deckBase, fits, cybersuiteOf, NARRATIVE_DV } from "../data/netrun.js";
 import { DnD } from "./home-app.js";
+import { HeatOps } from "../home/heat-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const strip = (html) => String(html ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -132,6 +133,8 @@ export const Deck = {
         cybersuite: rig.cybersuite ? { name: rig.cybersuite.name, perk: rig.cybersuite.perk } : null,
         builtIn: rig.builtIn.map((q) => ({ name: q.name, dv: q.dv, cooldown: q.cooldown !== undefined ? cd(q) : "", quiet: !!q.quiet, effect: q.effect ?? "" })),
         inCombat: DeckOps.inCombat(actor),
+        // Trace & Heat: how hot they are with each owner, as bands (no numbers), when the GM lets players see them
+        heat: HeatOps.on && (isGM || HeatOps.playersSee) ? { bands: HeatOps.bands(actor) } : null,
         tabs: TABS.map((t) => ({ key: t, label: L(`NEONHOME.Deck.Tab.${t}`), selected: t === ui.tab, count: [...loose, ...stashed].filter((i) => tabOf(i) === t).length })),
         tab: ui.tab,
         rows,

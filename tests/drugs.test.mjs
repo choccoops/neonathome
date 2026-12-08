@@ -215,7 +215,7 @@ test("the Downtime tab: no cooking panel; a Medtech's and a Netrunner's Maker pa
   // a Netrunner at Interface 5: the Maker panels under their own Role
   const run = character("Lattice", [["Netrunner", 5, []]]);
   ctx = await DowntimeTab.prepare({ uiState: { downtime: { action: "invent", params: {} } } }, run);
-  assert.deepEqual(ctx.dt.groups.find((g) => g.key === "netrunner").actions.map((a) => a.id), ["fabricate", "upgrade", "invent"]);
+  assert.deepEqual(ctx.dt.groups.find((g) => g.key === "netrunner").actions.map((a) => a.id), ["fabricate", "upgrade", "invent", "program"]);
   assert.ok(ctx.dt.selected.facts.some((f) => f.value === "TECH + Electronics/Security Tech + 1d10"));
   render("downtime.hbs", ctx);
   // and one below it has no empty group

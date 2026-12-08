@@ -163,10 +163,11 @@ export const CacheOps = {
   /**
    * Night City Messenger, when it's running: the item becomes one of its data shards (its own
    * convertToDataShard, which files a linked journal and sets its flags), and the text goes in as
-   * the shard's entry (its api v2's shards.addEntry, or the older addShardMessage). Without the
+   * the shard's entry (its api v2's shards.addEntry, or the older addShardMessage); a program
+   * written at the bench goes in with its content type and data (see home/program-ops.js). Without the
    * module, or if it refuses, the item stays the plain gear it is, with its text in its description.
    */
-  async _toMessenger(item, { subject, body, from = "", source = "", date = "" } = {}) {
+  async _toMessenger(item, { subject, body, from = "", source = "", date = "", contentType = "", contentData = null } = {}) {
     const mod = game.modules.get(NC_MESSENGER);
     if (!mod?.active) return false;
     try {
@@ -176,7 +177,15 @@ export const CacheOps = {
       const made = await convert(item, { metadata: { creator: from || "Unknown", location: source, timestamp: date } });
       if (made?.success === false) return false;
       const entry = { from: from || "UNKNOWN", subject, body };
-      if (typeof mod.api?.v2?.shards?.addEntry === "function") await mod.api.v2.shards.addEntry(item.uuid, entry);
+      // a program: the content its own Workshop would write, as a file (a program has no sender)
+      if (contentType && contentData) Object.assign(entry, { contentType, contentData, file: { filename: subject, owner: from } });
+      if (typeof mod.api?.v2?.shards?.addEntry === "function") {
+        const res = await mod.api.v2.shards.addEntry(item.uuid, entry);
+        if (res && res.ok === false) {
+          console.warn(`${MODULE_ID} | Night City Messenger didn't write the shard's entry: ${res.error ?? res.code ?? "?"}`);
+          return false;
+        }
+      }
       else if (typeof nc.messenger.addShardMessage === "function") await nc.messenger.addShardMessage(item, entry);
       return true;
     } catch (err) {
