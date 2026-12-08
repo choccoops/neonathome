@@ -4,6 +4,9 @@
 
 The Deep Dive held to what Chapter 10 and the Item Compendium's Chapter 06 already say.
 
+- **An Ice Bath reaches past its own district.** A rig's Range is how far it dives cleanly, not a limit: a tub of ice
+  (Range 0) now dives any band at −1 Interface for each one out, and a Long Distance Link gives it Range 1 (Core
+  Rules, Chapter 10, corrected against the Deep Diving supplement).
 - **A Virus at the bottom of a fortress reaches all of it.** It reached only the architectures the runner had come
   down through, so a branch not taken was left out, and a runner who came in through a portal reached nothing past
   the one architecture. Now it's every architecture of every fortress the bottom one is part of.

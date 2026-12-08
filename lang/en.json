@@ -2295,7 +2295,6 @@
       "PullHud": "Interface −{pull}; +{noise} to every hit",
       "FromSite": "On site, from a {rig}.",
       "FromBand": "Remote, from a {rig}: {band}. {pull}",
-      "BathReach": "A {rig} can't reach that far: on site, or out to band {n}.",
       "AccessOnly": "A {deck} only works within 2m of the architecture's access point: on site, never from afar (Item Compendium, Chapter 06).",
       "TooDeep": {
         "rank": "<b>{name}</b> tries a remote dive on <b>{arch}</b> below Interface 3, and the current takes them.",
@@ -2350,7 +2349,7 @@
         "biomonFires": "<b>Biomon Support</b> fires ({state}): the dose in its reservoir goes in now."
       },
       "Special": {
-        "iceBath": "A tub of ice and coolant. On site or band 0 only. 50eb of ice a dive.",
+        "iceBath": "A tub of ice and coolant. Range 0: clean on site or in your own district, −1 Interface a band past it. 50eb of ice a dive.",
         "ntechBasic": "The bare minimum for getting out of your own district.",
         "chromeSurfer": "No trick: a solid chair.",
         "turboMagnum": "Also a Mercurius Cyberchair: a dive from it doesn't have to stay put. Riding it your base MOVE is 5 with all normal movement (a free hand or a neural link to drive it); a Critical Injury that lowers MOVE hits the chair instead, and EMP can't switch it off. Unplugged, 30 minutes on a 20eb battery.",

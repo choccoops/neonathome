@@ -518,7 +518,8 @@ export const DiveOps = {
     // The Wider NET: on site, or out through the CitiNet to a range band
     const gear = this.gear(actor);
     const far = reach({ rank, range: chosen?.range ?? 0, band, link: gear.link && !chosen?.lined, pro: gear.pro });
-    if (far.remote && chosen && RIGS[chosen.key].bath && far.over > 0 && !gm) throw new RuleBlock(L("NEONHOME.Dive.BathReach", { rig: chosen.name, n: far.reach }));
+    // A rig's Range is how far it reaches cleanly, not a limit (Core Rules Ch10, The Wider NET): an Ice Bath dives
+    // past band 0 like any rig, at -1 Interface a band (`far.pull`).
     // a Kirama Training Deck has to be within 2m of the access point
     if (far.remote && ACCESS_ONLY.test(deck?.name ?? "") && !gm) throw new RuleBlock(L("NEONHOME.Dive.AccessOnly", { deck: deck.name }));
     // a portal: the passkey of one cut into this architecture
