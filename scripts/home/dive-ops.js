@@ -7,7 +7,7 @@ import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
   fortressRoots, fortressMembers, fortressTree, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS,
-  archDoor, fortressPlace, newPasskey
+  archDoor, fortressPlace, newPasskey, watchersOf, slipsPast, normalizeWatchers, normalizeOverseer
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 
@@ -89,6 +89,10 @@ function normalizeLevel(raw) {
     floors: raw.floors && typeof raw.floors === "object" ? raw.floors : {},
     demon: raw.demon && typeof raw.demon === "object" ? { rez: Number(raw.demon.rez) || 0, derezzed: !!raw.demon.derezzed } : null,
     stealth: raw.stealth === "unseen" ? "unseen" : "seen",
+    // the Watchers that have seen them here ({ key, name, kind }), and the ones met on their floors (keys)
+    seenBy: (Array.isArray(raw.seenBy) ? raw.seenBy : []).filter((w) => w && typeof w === "object" && w.key)
+      .map((w) => ({ key: String(w.key), name: String(w.name ?? ""), kind: ["demon", "watcher", "overseer"].includes(w.kind) ? w.kind : "watcher" })),
+    met: Array.isArray(raw.met) ? [...new Set(raw.met.map(String))] : [],
     // the architecture as it was when they jacked in (a player can't always read the GM's item)
     layout: raw.layout && typeof raw.layout === "object" ? normalizeArch(raw.layout) : null
   };
@@ -111,7 +115,9 @@ export function normalizeDive(raw) {
       used: Number(raw.turn?.used) || 0, total: Number(raw.turn?.total) || 0, slowed: Number(raw.turn?.slowed) || 0, locked: !!raw.turn?.locked, slid: !!raw.turn?.slid,
       rezzed: Array.isArray(raw.turn?.rezzed) ? raw.turn.rezzed : [],
       // a chair's once-a-Round tricks, used
-      soul: !!raw.turn?.soul, ronin: !!raw.turn?.ronin, admin: raw.turn?.admin === "free" || raw.turn?.admin === "used" ? raw.turn.admin : ""
+      soul: !!raw.turn?.soul, ronin: !!raw.turn?.ronin, admin: raw.turn?.admin === "free" || raw.turn?.admin === "used" ? raw.turn.admin : "",
+      // the Watchers that have searched for them this Turn (keys): once a Turn each
+      searched: Array.isArray(raw.turn?.searched) ? raw.turn.searched.map(String) : []
     },
     cloak: raw.cloak === null || raw.cloak === undefined ? null : Number(raw.cloak),
     virus: raw.virus ?? null,
@@ -119,6 +125,10 @@ export function normalizeDive(raw) {
     ghost: !!raw.ghost,
     // what's fired once this dive: a Safety Seat's Speedheal, a Biomon Support's dose at each wound
     once: raw.once && typeof raw.once === "object" ? { ...raw.once } : {},
+    // the Data Fortresses whose overseer has seen them: known in every architecture of it for the
+    // rest of this dive ({ top: its top's uuid, name: the fortress's, by: the overseer's })
+    known: (Array.isArray(raw.known) ? raw.known : []).filter((k) => k && typeof k === "object" && k.top)
+      .map((k) => ({ top: String(k.top), name: String(k.name ?? ""), by: String(k.by ?? "") })),
     // a Data Fortress: the architectures gone down through to get here, top first
     above: (Array.isArray(raw.above) ? raw.above : []).filter((l) => l && typeof l === "object" && l.arch).map(normalizeLevel),
     // and the ones below gone back up out of this dive, as they were left (a dive from before: none)
@@ -234,6 +244,24 @@ export const DiveOps = {
     const arch = this.arch(item);
     if (!arch) throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
     await this._write(item, normalizeArch({ ...arch, opened: {} }));
+  },
+
+  /**
+   * GM: an architecture's Watchers (its NPC Netrunners, one perhaps its sysadmin) and, on the top
+   * of a Data Fortress, its overseer (null or no name: none). Rows with no name are dropped.
+   * @param {object} opts - { watchers: [{ id, name, iface, cloak, pathfinder, at, duty, sysadmin }], overseer }
+   */
+  async setWatchers(item, { watchers = undefined, overseer = undefined } = {}) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const arch = this.arch(item);
+    if (!arch || arch.kind === "board") throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
+    const next = {
+      ...arch,
+      watchers: watchers === undefined ? arch.watchers : normalizeWatchers(watchers, arch.floors, arch.virus),
+      overseer: overseer === undefined ? arch.overseer : normalizeOverseer(overseer)
+    };
+    await this.save(item, next, { check: false });
+    return this.arch(item);
   },
 
   /* ---------------------------------------- */
@@ -590,10 +618,11 @@ export const DiveOps = {
     let verdict = L("NEONHOME.Dive.In", { name: esc(actor.name), arch: esc(arch.name) });
     let html = "";
     let check = "";
+    let rolls = [];
     if (quiet) {
       const q = await this._quiet(actor, dive, arch, event);
       if (!q) return null;
-      ({ html, check, verdict } = q);
+      ({ html, check, verdict, rolls } = q);
     }
     if (portal) {
       // straight onto its floor, past everything above it; what's on the floor itself is still there
@@ -633,7 +662,9 @@ export const DiveOps = {
     if (timed) await Downtime.spend(actor, minutes, { label, data: { action: "dive", arch: arch.uuid } });
     this._log(dive, verdict);
     await this._save(actor, dive);
-    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
+    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
+    // in through a portal onto a floor a Watcher sits on: passing it, if they're hidden
+    if (portal) await this._passHere(actor, { event });
     // no rig, or a chair with its safe time already spent: Burnout from the start of the first Turn
     if (this.clock(actor, dive).burning && !RIGS[dive.rig.kind]?.noBurnout) await this._burnout(actor);
     return this.dive(actor);
@@ -663,19 +694,115 @@ export const DiveOps = {
     await actor.setFlag(MODULE_ID, RIG_REST_FLAG, { ...(rest && typeof rest === "object" ? rest : {}), [restKey(dive.rig.id) || `kind:${dive.rig.kind}`]: { used, until: now() + minutes * 60 } });
   },
 
-  /** A Quiet Jack In (at the door, and at every architecture of a fortress): Cloak against the Demon watching. */
+  /**
+   * A Quiet Jack In (at the door, and at every architecture of a fortress; Chapter 10, Stealth
+   * Netrunning): one roll of the runner's, against every Watcher there, each with its Interface +
+   * 1d10: the Demon, the Watchers on duty, and the fortress's overseer. Losing to any one of them
+   * is enough to be seen; each contest is a line on the card. Every new Quiet Jack In starts over:
+   * who had seen them here before, and who they'd slipped past, is forgotten.
+   */
   async _quiet(actor, dive, arch, event) {
     dive.stealth = "unseen";
-    if (!arch.demon) return { html: "", check: "", verdict: L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" }) };
+    dive.seenBy = [];
+    dive.met = [];
+    const watchers = this._watchers(dive, arch);
+    if (!watchers.length) return { html: "", check: "", verdict: L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" }), rolls: [] };
     const me = await this._roll(actor, dive, { ability: "cloak", event });
     if (!me) return null;
-    const them = await roll(`1d10 + ${DEMONS[arch.demon.type].iface}`);
-    if (me.total <= them.total) this._seen(dive);
-    return {
-      html: me.html,
-      check: this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: DEMONS[arch.demon.type].name, total: shown(them) }), dive.stealth !== "seen"),
-      verdict: L(`NEONHOME.Dive.Quiet.${dive.stealth}`, { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: them.total })
-    };
+    const rolls = [];
+    const lines = [];
+    const saw = [];
+    for (const w of watchers) {
+      const them = await roll(`1d10 + ${w.iface}`);
+      rolls.push(them);
+      const ok = slipsPast(me.total, them.total);
+      if (!ok) saw.push(w);
+      lines.push(this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: esc(this._watcherName(w)), total: shown(them) }), ok));
+    }
+    let verdict;
+    if (!saw.length) {
+      verdict = watchers.length === 1
+        ? L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: me.total, them: rolls[0].total })
+        : L("NEONHOME.Dive.Quiet.unseenAll", { name: esc(actor.name), arch: esc(arch.name), n: watchers.length });
+    } else {
+      verdict = L("NEONHOME.Dive.Quiet.seenBy", { name: esc(actor.name), arch: esc(arch.name), who: saw.map((w) => esc(this._watcherName(w))).join(", ") });
+      for (const w of saw) verdict += this._spotted(dive, w, actor);
+    }
+    return { html: me.html, check: lines.join(""), verdict, rolls };
+  },
+
+  /** A Watcher's name as a card says it: the Demon's kind, a Watcher (and whether it's the sysadmin), the overseer. */
+  _watcherName(w) {
+    if (w.kind === "demon") return w.name;
+    return L(`NEONHOME.Dive.Watch.named.${w.kind === "overseer" ? "overseer" : w.sysadmin ? "sysadmin" : "watcher"}`, { name: w.name });
+  },
+
+  /** The Watchers in the architecture a dive is in (see watchersOf): its Demon while it's up, those on duty, the overseer. */
+  _watchers(dive, arch, { offDuty = false } = {}) {
+    return watchersOf(arch, this._fortressArchs(dive, arch), { demon: dive.demon, offDuty });
+  },
+
+  /**
+   * A Watcher has seen the runner (Chapter 10, Data Fortresses, Sysadmins). The Demon or one of
+   * the architecture's own: they're known in this architecture. The overseer: in the whole
+   * fortress, for the rest of this dive. Returns what to say of it on the card.
+   */
+  _spotted(dive, w, actor = null) {
+    if (!dive.seenBy.some((x) => x.key === w.key)) dive.seenBy.push({ key: w.key, name: w.name, kind: w.kind });
+    this._seen(dive);
+    if (w.kind !== "overseer" || dive.known.some((k) => k.top === w.top)) return "";
+    dive.known.push({ top: w.top, name: w.topName ?? "", by: w.name });
+    return ` ${L("NEONHOME.Dive.Watch.fortressKnows", { name: esc(actor?.name ?? ""), who: esc(w.name), fortress: esc(w.topName ?? "") })}`;
+  },
+
+  /**
+   * Is the runner known in this architecture because a Data Fortress's overseer has seen them (in
+   * any architecture of it, this dive)? The entry for that fortress, or null.
+   */
+  _knownIn(dive, arch) {
+    if (!dive?.known?.length || !arch || arch.kind === "board") return null;
+    const tops = fortressRoots(arch.uuid, this._fortressArchs(dive, arch)).map((t) => t.uuid);
+    return dive.known.find((k) => tops.includes(k.top)) ?? null;
+  },
+
+  /** Arriving in an architecture where the overseer already knows them: seen, by the overseer. */
+  _arriveKnown(dive, known) {
+    dive.stealth = "seen";
+    const key = `o:${known.top}`;
+    if (!dive.seenBy.some((x) => x.key === key)) dive.seenBy.push({ key, name: known.by, kind: "overseer" });
+  },
+
+  /**
+   * Passing a Watcher (Chapter 10, Stealth Netrunning): an unseen runner who comes onto a floor a
+   * Watcher sits on (the Demon's included) rolls Interface + Cloak + 1d10 against its Interface +
+   * Pathfinder + 1d10. No NET Action for either side. Win and they're still hidden; lose and that
+   * Watcher has seen them. Each Watcher is met once a Quiet Jack In, and once seen, there's no
+   * more slipping past anyone here.
+   */
+  async _passHere(actor, { event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive?.at || dive.stealth !== "unseen") return;
+    const arch = await this._arch(dive);
+    for (const w of this._watchers(dive, arch).filter((x) => x.at === dive.at && !dive.met.includes(x.key))) {
+      if (dive.stealth !== "unseen") break;
+      const me = await this._roll(actor, dive, { ability: "cloak", event });
+      if (!me) return;
+      const them = await roll(`1d10 + ${w.iface + w.pathfinder}`);
+      dive.met.push(w.key);
+      const ok = slipsPast(me.total, them.total);
+      const floor = floorOf(arch, dive.at);
+      let verdict = L(`NEONHOME.Dive.Watch.pass.${ok ? "ok" : "fail"}`, { name: esc(actor.name), who: esc(this._watcherName(w)), floor: floor?.depth ?? "?" });
+      if (!ok) {
+        verdict += this._spotted(dive, w, actor);
+        if (dive.ghost) verdict += ` ${L("NEONHOME.Dive.Special.ghost", { rig: esc(dive.rig.name) })}`;
+      }
+      this._log(dive, verdict);
+      await this._save(actor, dive);
+      await ChatMessage.create({
+        content: `${me.html}${HomeOps._card("fa-solid fa-user-ninja", this._check(this._ability("cloak"), me.total, L("NEONHOME.Dive.Check.their", { who: esc(this._watcherName(w)), total: shown(them) }), ok) + verdict)}`,
+        speaker: ChatMessage.getSpeaker({ actor }), rolls: [them]
+      });
+    }
   },
 
   /** A Watcher has found the runner. In a Digital Ghost they know it, and may Jack Out safely for no NET Action. */
@@ -722,6 +849,8 @@ export const DiveOps = {
     if (!dive.seen.includes(key)) dive.seen.push(key);
     this._log(dive, L("NEONHOME.Dive.Log.move", { floor: to.depth, branch: to.branch.toUpperCase() }));
     await this._save(actor, dive);
+    // a Watcher on this floor (the Demon's too): slipping past it, if they're hidden
+    await this._passHere(actor, { event });
     if (to.kind === "ice" && down) await this.meetIce(actor, to, { event });
     return this.dive(actor);
   },
@@ -1309,23 +1438,53 @@ export const DiveOps = {
   async demonActs(actor, what = "zap") {
     const dive = this.dive(actor);
     if (!dive?.demon || dive.demon.derezzed) return null;
+    return this.watcherActs(actor, "demon", what);
+  },
+
+  /**
+   * GM: a Watcher where the runner is acts (Chapter 10, Stealth Netrunning; NET Combat): the
+   * Demon, one of the architecture's Watchers on duty, or the fortress's overseer, who's in every
+   * architecture of it. Search: once a Turn (the Demon as before, whenever the GM says), its
+   * Interface + Pathfinder + 1d10 against the runner's Interface + Cloak + 1d10; if it wins, it
+   * has found them. Zap: its Interface + 1d10 against the runner's Interface + 1d10, 1d6 brain
+   * damage on a hit. Each posts its card, the runner's roll as Cyberpunk RED's card above it.
+   * @param {string} key - "demon", "w:<id>", "o:<top's uuid>" (see watchersOf)
+   * @param {"zap"|"search"} what
+   */
+  async watcherActs(actor, key, what = "zap") {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
     const arch = await this._arch(dive);
-    const dem = DEMONS[arch.demon.type];
-    const them = await roll(`1d10 + ${dem.iface}`);
-    const me = await this._roll(actor, dive, { ability: what === "search" ? "cloak" : "defense", event: { ctrlKey: true } });
+    const w = this._watchers(dive, arch, { offDuty: true }).find((x) => x.key === key);
+    if (!w) throw new RuleBlock(L("NEONHOME.Dive.Watch.notHere"));
+    if (!w.duty) throw new RuleBlock(L("NEONHOME.Dive.Watch.offDuty", { who: w.name }));
+    const search = what === "search";
+    if (search && w.kind !== "demon") {
+      if (dive.turn.searched.includes(key)) throw new RuleBlock(L("NEONHOME.Dive.Watch.searched", { who: w.name }));
+      dive.turn.searched.push(key);
+    }
+    const them = await roll(`1d10 + ${w.iface + (search ? w.pathfinder : 0)}`);
+    const me = await this._roll(actor, dive, { ability: search ? "cloak" : "defense", event: { ctrlKey: true } });
     const won = them.total > (me?.total ?? 0);
-    let text;
     const rolls = [them];
-    if (what === "search") {
-      if (won) this._seen(dive);
-      text = L(`NEONHOME.Dive.Demon.${won ? "searchFound" : "searchMissed"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
-      if (won && dive.ghost) text += ` ${L("NEONHOME.Dive.Special.ghost", { rig: esc(dive.rig.name) })}`;
+    const who = this._watcherName(w);
+    const keys = w.kind === "demon" ? "NEONHOME.Dive.Demon" : "NEONHOME.Dive.Watch";
+    const data = { demon: esc(who), who: esc(who), name: esc(actor.name), them: shown(them), me: me?.total ?? 0 };
+    let text;
+    if (search) {
+      text = L(`${keys}.${won ? "searchFound" : "searchMissed"}`, data);
+      if (won) {
+        text += this._spotted(dive, w, actor);
+        if (dive.ghost) text += ` ${L("NEONHOME.Dive.Special.ghost", { rig: esc(dive.rig.name) })}`;
+      }
+      this._log(dive, text);
       await this._save(actor, dive);
     } else {
-      text = L(`NEONHOME.Dive.Demon.${won ? "zapHit" : "zapMiss"}`, { demon: dem.name, name: esc(actor.name), them: shown(them), me: me?.total ?? 0 });
+      text = L(`${keys}.${won ? "zapHit" : "zapMiss"}`, data);
       if (won) text += ` ${await this.brain(actor, "1d6", rolls)}`;
     }
-    await this._card(actor, text, "fa-solid fa-ghost", rolls, me?.html ?? "");
+    await this._card(actor, text, w.kind === "demon" ? "fa-solid fa-ghost" : "fa-solid fa-user-ninja", rolls, me?.html ?? "");
     return { won };
   },
 
@@ -1355,7 +1514,7 @@ export const DiveOps = {
       await Downtime.spend(actor, DIVE_ROUND_MINUTES, { label: L("NEONHOME.Dive.TimeLabel", { arch: dive.name }), data: { action: "dive", arch: dive.arch, round: dive.round + 1 } });
     }
     dive.round += 1;
-    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: false, slid: false, rezzed: [], soul: false, ronin: false, admin: "" };
+    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: false, slid: false, rezzed: [], soul: false, ronin: false, admin: "", searched: [] };
     await this._save(actor, dive);
     const clock = this.clock(actor, dive);
     // past the rig's safe time (or diving with no rig at all, on the GM's say-so): Burnout
@@ -1573,6 +1732,9 @@ export const DiveOps = {
     const next = (await this.deeper(actor)).find((a) => a.uuid === archUuid);
     if (!next) throw new RuleBlock(L("NEONHOME.Dive.Fortress.notHere"));
     if (dive.turn.locked && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Locked"));
+    // the fortress's overseer already knows them: no hiding from it here, so no Quiet Jack In
+    const known = this._knownIn(dive, next);
+    if (quiet && known) throw new RuleBlock(L("NEONHOME.Dive.Watch.noQuiet", { fortress: known.name, who: known.by }));
     const from = await this._arch(dive);
     const kept = dive.visited.find((l) => l.arch === next.uuid) ?? null;
     dive.above = [...dive.above, normalizeLevel({ ...dive, layout: dive.layout ?? from })];
@@ -1583,16 +1745,20 @@ export const DiveOps = {
     let html = "";
     let check = "";
     let verdict = L("NEONHOME.Dive.Fortress.down", { name: esc(actor.name), arch: esc(next.name), from: esc(from.name) });
+    let rolls = [];
     if (quiet) {
       this._spend(dive, 1);
       const q = await this._quiet(actor, dive, next, event);
       if (!q) return null;
-      ({ html, check } = q);
+      ({ html, check, rolls } = q);
       verdict += ` ${q.verdict}`;
+    } else if (known) {
+      this._arriveKnown(dive, known);
+      verdict += ` ${L("NEONHOME.Dive.Watch.arriveKnown", { name: esc(actor.name), fortress: esc(known.name), who: esc(known.by) })}`;
     }
     this._log(dive, verdict);
     await this._save(actor, dive);
-    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-layer-group", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
+    await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-layer-group", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }), rolls });
     return this.dive(actor);
   },
 
@@ -1606,6 +1772,10 @@ export const DiveOps = {
     dive.visited = [...dive.visited.filter((l) => l.arch !== dive.arch), normalizeLevel(dive)];
     dive.above = dive.above.slice(0, -1);
     Object.assign(dive, up);
+    // the overseer has seen them since they left it: they're known up there too now
+    const upArch = up.layout ? { ...up.layout, name: up.layout.name || up.name, uuid: up.arch } : await this._arch(dive);
+    const known = this._knownIn(dive, upArch);
+    if (known) this._arriveKnown(dive, known);
     this._log(dive, L("NEONHOME.Dive.Fortress.up", { arch: up.name }));
     await this._save(actor, dive);
     return this.dive(actor);

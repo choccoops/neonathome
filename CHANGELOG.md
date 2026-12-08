@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.29.0
+
+Sysadmins, Watchers and the overseer (Core Rules, Chapter 10, Data Fortresses: Sysadmins, Each
+architecture is its own system; Stealth Netrunning: Going Quiet in the NET).
+
+- **Watchers on an architecture.** The Architect's new **Watchers and sysadmin** section, under
+  the map, gives an architecture NPC Netrunners besides its Demon. Each has a name, an Interface
+  Rank, what its programs add to Cloak and to Pathfinder, the floor it sits on (the bottom floor
+  unless the GM picks another, since that's where Netrunners usually camp) and whether it's on
+  duty. One can be marked the architecture's **sysadmin**. They're kept on the architecture, and
+  they stay when it's regenerated: one whose floor is gone moves to the new bottom floor. The map
+  tags a Watcher's floor for the GM.
+- **The overseer.** On the top architecture of a Data Fortress the GM can set its overseer: the
+  same numbers, no floor. The overseer is a Watcher in every architecture of the fortress. The
+  fortress view shows it in its header, and each architecture's Watchers and sysadmin on its node.
+  The members below say whose overseer watches them.
+- **A Quiet Jack In against every Watcher.** At the door, through a portal, and at each
+  architecture gone down into, the runner's one roll is set against the Demon, every Watcher on
+  duty and the overseer, each with its Interface + 1d10. Losing to any one is enough to be seen.
+  The card has a contest line for each, under the runner's own roll card. An off-duty Watcher
+  doesn't roll. A new Quiet Jack In starts over: who had seen them there before is forgotten.
+- **Passing a Watcher.** A hidden runner who comes onto a floor a Watcher sits on, the portal's
+  floor included, rolls Interface + Cloak + 1d10 against its Interface + Pathfinder + 1d10, for no
+  NET Action. Win and they stay hidden; lose and that Watcher has seen them. Each Watcher is met
+  once a Quiet Jack In. A runner who's already seen doesn't roll.
+- **Who knows.** Seen by the Demon or by one of an architecture's own Watchers: known in that
+  architecture only, as before. Seen by the overseer: known in the whole fortress for the rest of
+  this dive. Every other architecture of it is then entered seen, coming down or going back up,
+  and no Quiet Jack In is offered there. The screen says why. Taking a Control Node still breaks
+  stealth in its architecture. Every runner's run is their own: what the overseer knows of one
+  runner says nothing of a crewmate.
+- **The runner's screen.** Under Stealth: "Known in this architecture" or "Known in the whole
+  fortress", with what that means on hover. In the side panel: who has seen them and who they
+  slipped past. Nothing about Watchers they haven't met.
+- **The GM's Watchers.** On the GM's side of the runner's screen, **Watchers here** lists every
+  Watcher in the architecture the runner is in, the overseer included: where it sits, its
+  numbers, and whether it's off duty, has seen them, was slipped past or has searched. Each on
+  duty can **Search** (once a Turn: its Interface + Pathfinder + 1d10 against the runner's
+  Interface + Cloak + 1d10) or **Zap** (as the Demon does: Interface + 1d10 against theirs, 1d6
+  brain damage). Each posts its card with the runner's roll card above it. GM only.
+- **This changes existing worlds:** a hidden runner who comes onto the Demon's floor now rolls to
+  pass it, and loses their cover if the Demon wins. Nothing else changes where no Watchers or
+  overseer are set. The Demon's own Search isn't limited to once a Turn, as before.
+
 ## 1.28.0
 
 Getting into a Data Fortress, and the relay (Core Rules, Chapter 10, Data Fortresses: Getting in,
