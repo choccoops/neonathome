@@ -598,8 +598,8 @@ GM's in the Actors sidebar.
   on offer are the ones the character owns (Neon Hub's Dive Rig items, or any item named as one in
   the catalogue; an old "Netrunning Chair" dives as a Chrome Surfer One Seater), their crew
   Headquarters' Deep Dive Suite, and a tub of ice (50eb a dive). The GM can sit them in any rig.
-  Jacking in is a NET Action; **quietly** is one more, with Cloak against the Demon watching to
-  stay unseen. The character needs a deck equipped (the GM can send anyone in).
+  Jacking in is a NET Action; **quietly** is one more, with one Cloak roll against every Watcher
+  there (the Demon, the architecture's Watchers on duty, a fortress's overseer) to stay unseen. The character needs a deck equipped (the GM can send anyone in).
 - **Dive Time.** One Round of a dive is **ten minutes** outside. The rig's safe time is counted in
   Rounds (six an hour), and each Round spends ten minutes of the runner's **downtime** (Neon Hub's),
   plus the rig's setup when they jack in. With none left to pay for the next Round they're pulled
@@ -650,6 +650,22 @@ GM's in the Actors sidebar.
   architecture in the fortress, every branch, however the runner got there (portals included). The
   limits are checked from the top of every fortress an edited architecture is part of. An unsafe
   Jack Out runs through the ICE left up in the architectures above, as the GM has them now.
+- **Watchers, sysadmins and the overseer.** In the Architect, **Watchers and sysadmin** gives an
+  architecture NPC Netrunners besides its Demon: a name, Interface, what their programs add to
+  Cloak and Pathfinder, the floor they sit on (the bottom floor if none), on duty or not, and one
+  marked the **sysadmin**. On a fortress's top the GM sets its **overseer** (no floor: a Watcher in
+  every architecture of it); the members below and the fortress view show it. A Quiet Jack In (at
+  the door, through a portal, and at every architecture gone down into) is one roll of the
+  runner's against each Watcher on duty there, a line each on the card; losing to any one is
+  enough. A hidden runner who comes onto a Watcher's floor (the Demon's too) rolls **Passing a
+  Watcher**: Interface + Cloak + 1d10 against its Interface + Pathfinder + 1d10, no NET Action;
+  each is met once a Quiet Jack In. Seen by the Demon or one of the architecture's own: known in
+  that architecture only. Seen by the overseer: known in the **whole fortress** for the rest of the
+  dive, so every other architecture of it is entered seen and no Quiet Jack In is offered there.
+  The runner's screen names who has seen them and how far that reaches ("Known in this
+  architecture" / "Known in the whole fortress"), and nothing of Watchers they haven't met. On the
+  GM's side of the runner's screen, each Watcher there (the overseer included) can **Search** once
+  a Turn or **Zap**, as the Demon does. Every runner's run is their own.
 - **Getting into a fortress.** Its front door is the top architecture. A player can't jack in
   straight to one under it, on site or from afar, address or private flag or not: they come down
   from above, or in through a portal with its passkey (the refusal names the top). The GM can

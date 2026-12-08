@@ -179,7 +179,9 @@ game.modules.delete("cpr-neon-hub");
       { key: "b5", branch: "b", depth: 5, from: "b4", kind: "node", dv: 8, ice: [], label: "Loading-bay doors" },
       { key: "c4", branch: "c", depth: 4, from: "a3", kind: "cache", dv: null, ice: [], label: "Dead runner's stash" }
     ],
-    virus: "a7"
+    virus: "a7",
+    // Watchers besides the Imp: the sysadmin camps on the bottom floor, a second one off duty
+    watchers: [{ id: "rook", name: "Rook", iface: 5, cloak: 1, pathfinder: 2, sysadmin: true }, { id: "gull", name: "Gull", iface: 3, at: "b5", duty: false }]
   };
   game.user = game.users[0];
   const item = await DiveOps.create({}, layout);
@@ -228,6 +230,10 @@ game.modules.delete("cpr-neon-hub");
       return 1 + (t % sides);
     };
     const top = await DiveOps.buildFortress({ count: 5, shape: "rejoin", difficulty: "uncommon", demon: "efreet", name: "Arasaka Vault" }, die);
+    // its overseer on the top, and a sysadmin in the second row
+    await DiveOps.setWatchers(top, { overseer: { name: "Saburo-9", iface: 8, cloak: 2, pathfinder: 3 } });
+    const second = fromUuidSync(DiveOps.arch(top).below[0]);
+    await DiveOps.setWatchers(second, { watchers: [{ name: "Tanaka", iface: 6, pathfinder: 2, sysadmin: true }] });
     dive.uiState.dive = { mode: "architect", arch: top.uuid, view: "fortress" };
     await writeFile(path.join(out, "dive-fortress.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 1000 }).replace("</body>", `${links}</body>`));
     // the relay: Vex in through a GM's portal on a lower architecture's bottom floor (the HUD's place in the
@@ -240,7 +246,9 @@ game.modules.delete("cpr-neon-hub");
     const third = DiveOps.arch(fromUuidSync(DiveOps.arch(fromUuidSync(tree.below[0])).below[0]));
     const gp = await PortalOps.cut(third.uuid, { floor: third.virus, label: "Vault service hatch", close: true });
     game.user = game.users[1];
-    await DiveOps.jackIn(actor, third.uuid, { rig: "tub", band: 1, passkey: gp.passkey });
+    // quietly: past the Efreet, but the overseer sees her (she's known in the whole fortress)
+    dice.next = [6, 2, 11];
+    await DiveOps.jackIn(actor, third.uuid, { rig: "tub", band: 1, passkey: gp.passkey, quiet: true });
     dice.next = [9];
     await DiveOps.inscribe(actor);
     dive.uiState.dive = { mode: "run" };

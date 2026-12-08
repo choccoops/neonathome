@@ -377,9 +377,99 @@ export function normalizeArch(raw = {}) {
     portals: kind === "board" ? [] : normalizePortals(r.portals, keys),
     // the passkeys of portals closed here: they open nothing now, and a runner is told so
     closed: (Array.isArray(r.closed) ? r.closed : []).filter((c) => c && typeof c === "object" && c.passkey)
-      .map((c) => ({ passkey: text(c.passkey, 24).trim().toUpperCase(), at: Number(c.at) || 0, by: text(c.by, 80) })).slice(-40)
+      .map((c) => ({ passkey: text(c.passkey, 24).trim().toUpperCase(), at: Number(c.at) || 0, by: text(c.by, 80) })).slice(-40),
+    // its Watchers besides the Demon: NPC Netrunners on its floors, one of them perhaps its sysadmin
+    watchers: kind === "board" ? [] : normalizeWatchers(r.watchers, floors, keys.has(r.virus) ? r.virus : floors.filter((f) => f.branch === "a").at(-1)?.key ?? null),
+    // the top of a Data Fortress: its overseer, a Watcher in every architecture of it (null: none)
+    overseer: kind === "board" ? null : normalizeOverseer(r.overseer)
   };
 }
+
+/* ------------------------------------------ */
+/*  Watchers: sysadmins and the overseer      */
+/* ------------------------------------------ */
+
+/** The most Watchers an architecture keeps (besides its Demon). */
+export const MAX_WATCHERS = 8;
+
+/** One NPC Netrunner's numbers: its Interface Rank, and what its programs add to Cloak and to Pathfinder. */
+function watcherStats(w) {
+  return {
+    id: text(w.id || rid(), 24),
+    name: text(w.name, 80).trim(),
+    iface: int(w.iface ?? 4, 0, 10),
+    cloak: int(w.cloak ?? 0, 0, 10),
+    pathfinder: int(w.pathfinder ?? 0, 0, 10),
+    // on duty: one off duty is in no contest and takes no action
+    duty: w.duty === undefined ? true : !!w.duty
+  };
+}
+
+/**
+ * An architecture's Watchers as stored: NPC Netrunners, each on a floor (none given, or one that's
+ * gone: the bottom floor, where Netrunners usually camp), on duty or not, and at most one its
+ * sysadmin (the first so marked). A row with no name is dropped.
+ * @param {object[]} raw
+ * @param {object[]} floors - the architecture's floors, normalized
+ * @param {string|null} bottom - its bottom floor's key
+ */
+export function normalizeWatchers(raw, floors = [], bottom = null) {
+  const keys = new Set(floors.map((f) => f.key));
+  const out = [];
+  let admin = false;
+  for (const w of Array.isArray(raw) ? raw : []) {
+    if (!w || typeof w !== "object") continue;
+    const s = watcherStats(w);
+    if (!s.name || out.some((x) => x.id === s.id)) continue;
+    const sysadmin = !!w.sysadmin && !admin;
+    if (sysadmin) admin = true;
+    out.push({ ...s, at: keys.has(String(w.at ?? "")) ? String(w.at) : bottom, sysadmin });
+  }
+  return out.slice(0, MAX_WATCHERS);
+}
+
+/** A Data Fortress's overseer as stored on its top architecture (null: none). No floor: it's in all of them. */
+export function normalizeOverseer(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const s = watcherStats(raw);
+  return s.name ? s : null;
+}
+
+/**
+ * Every Watcher in an architecture, as a dive meets them (Chapter 10, Stealth Netrunning: anything
+ * there with an Interface Rank): its Demon, its Watchers on duty, and the overseer of every Data
+ * Fortress it's in. Each with a key a dive keeps ("demon", "w:<id>", "o:<top's uuid>"), its
+ * Interface, its Pathfinder and Cloak bonuses, its floor (null: the overseer, everywhere), and how
+ * far its word goes when it spots a runner ("arch": this architecture; "fortress": all of it).
+ * @param {object} arch - normalized, with its uuid
+ * @param {object[]} all - every architecture known, normalized, each with its uuid
+ * @param {object} [opts] - { demon: the dive's Demon state (a Derezzed one watches nothing), offDuty: list those too }
+ */
+export function watchersOf(arch, all = [], { demon = undefined, offDuty = false } = {}) {
+  if (!arch || arch.kind === "board") return [];
+  const out = [];
+  const dem = arch.demon ? DEMONS[arch.demon.type] : null;
+  if (dem && !(demon && demon.derezzed) && demon !== null) {
+    out.push({ key: "demon", kind: "demon", name: dem.name, iface: dem.iface, pathfinder: 0, cloak: 0, at: arch.demon.at, scope: "arch", duty: true, sysadmin: false });
+  }
+  for (const w of arch.watchers ?? []) {
+    if (!w.duty && !offDuty) continue;
+    out.push({ ...w, key: `w:${w.id}`, kind: "watcher", scope: "arch" });
+  }
+  const list = all.some((a) => a.uuid === arch.uuid) ? all : [...all, arch];
+  for (const top of fortressRoots(arch.uuid, list)) {
+    const o = top.overseer;
+    if (!o || (!o.duty && !offDuty)) continue;
+    out.push({ ...o, key: `o:${top.uuid}`, kind: "overseer", at: null, scope: "fortress", top: top.uuid, topName: top.name, sysadmin: false });
+  }
+  return out;
+}
+
+/**
+ * A contest between a runner and a Watcher: the runner's total against the Watcher's (each with
+ * their 1d10 in). The Watcher wins ties: the runner has to beat it to stay hidden.
+ */
+export const slipsPast = (mine, theirs) => Number(mine) > Number(theirs);
 
 /** The GM's portals on an architecture as stored: each on a floor it has, each passkey once. */
 export function normalizePortals(raw, keys = null) {

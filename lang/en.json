@@ -2112,7 +2112,9 @@
       "In": "<b>{name}</b> jacks in to <b>{arch}</b>.",
       "Quiet": {
         "seen": "<b>{name}</b> tries to slip in to <b>{arch}</b> quietly ({me} vs {them}), and the Demon sees them.",
-        "unseen": "<b>{name}</b> slips in to <b>{arch}</b> unseen ({me} vs {them})."
+        "unseen": "<b>{name}</b> slips in to <b>{arch}</b> unseen ({me} vs {them}).",
+        "unseenAll": "<b>{name}</b> slips in to <b>{arch}</b> unseen, past all {n} of its Watchers.",
+        "seenBy": "<b>{name}</b> tries to slip in to <b>{arch}</b> quietly, and {who} sees them."
       },
       "Already": "{name} is already under.",
       "NoArch": "That NET Architecture is gone, or has no floors.",
@@ -2681,6 +2683,68 @@
           "AppliedArmor": "<b>{target}</b>'s Armor takes 4 off: <b>{n}</b> straight to HP ({hp} left).",
           "AppliedNpc": "<b>{target}</b> takes <b>{n}</b>."
         }
+      },
+      "Watch": {
+        "named": {
+          "watcher": "{name}",
+          "sysadmin": "{name} (sysadmin)",
+          "overseer": "{name} (overseer)"
+        },
+        "fortressKnows": "{who} is the fortress's overseer: <b>{name}</b> is known in every architecture of {fortress} for the rest of this dive.",
+        "noQuiet": "The overseer of {fortress} ({who}) has already seen you this dive: no Quiet Jack In hides you anywhere in it.",
+        "arriveKnown": "The overseer of {fortress} ({who}) already knows <b>{name}</b>: they arrive seen.",
+        "pass": {
+          "ok": "<b>{name}</b> slips past {who} on floor {floor}, still unseen.",
+          "fail": "{who} sees <b>{name}</b> on floor {floor}."
+        },
+        "notHere": "That Watcher isn't in the architecture the runner is in.",
+        "offDuty": "{who} is off duty.",
+        "searched": "{who} has already searched this Turn.",
+        "searchFound": "<b>{who}</b> searches and finds <b>{name}</b> ({them} vs {me}).",
+        "searchMissed": "<b>{who}</b> searches for <b>{name}</b> and misses them ({them} vs {me}).",
+        "zapHit": "<b>{who}</b> Zaps <b>{name}</b> ({them} vs {me}).",
+        "zapMiss": "<b>{who}</b>'s Zap misses <b>{name}</b> ({them} vs {me}).",
+        "Title": "Watchers",
+        "SeenBy": "Seen by",
+        "Passed": "Slipped past",
+        "Reach": {
+          "arch": "Known in this architecture",
+          "fortress": "Known in the whole fortress"
+        },
+        "ReachHint": {
+          "arch": "Whoever has seen you here knows you're in this architecture. The rest of the fortress doesn't (Chapter 10, Data Fortresses).",
+          "fortress": "{who}, the overseer of {fortress}, has seen you: every architecture of it knows you're in, for the rest of this dive, and no Quiet Jack In hides you there."
+        },
+        "DownKnown": "No Quiet Jack In below: {who}, the overseer of {fortress}, already knows you're in.",
+        "GmTitle": "Watchers here",
+        "GmHint": "Each on duty can Search once a Turn (Interface + Pathfinder + 1d10 against the runner's Interface + Cloak + 1d10) or Zap (Interface + 1d10 against theirs, 1d6 brain damage). The runner doesn't see this list.",
+        "Everywhere": "every architecture",
+        "FloorAt": "floor {floor}",
+        "HasSeen": "has seen them",
+        "HasPassed": "slipped past",
+        "SearchedTag": "searched this Turn",
+        "OffDutyTag": "off duty",
+        "Edit": "Watchers and sysadmin",
+        "EditHint": "NPC Netrunners on this architecture besides its Demon: anything with an Interface Rank is a Watcher (Chapter 10, Stealth Netrunning). Each on duty rolls against a Quiet Jack In here, and against a hidden runner who comes onto its floor; the GM has them Search or Zap from the runner's screen. Cloak and Pathfinder are what its programs add. Blank floor: the bottom floor, where Netrunners usually camp. The sysadmin has rights here only: a runner they spot is known in this architecture and nowhere else in the fortress.",
+        "NameCol": "Name",
+        "CloakCol": "Cloak +",
+        "PathfinderCol": "Pathfinder +",
+        "DutyCol": "On duty",
+        "SysadminCol": "Sysadmin",
+        "NoSysadmin": "No sysadmin",
+        "AddWatcher": "Add a Watcher",
+        "BottomFloor": "bottom floor",
+        "Save": "Save the Watchers",
+        "Overseer": "The fortress's overseer",
+        "OverseerHint": "Rights in every architecture of the fortress: a Watcher in each one, with no floor of its own. A runner the overseer spots is known in the whole fortress for the rest of the dive. A blank name: no overseer.",
+        "OverseerFrom": "Overseer of {fortress}: {name}, a Watcher here too.",
+        "OverseerOnTop": "An overseer is set on the top architecture of a Data Fortress.",
+        "OverseerCell": "Overseer",
+        "OverseerNone": "none",
+        "OverseerCellHint": "a Watcher in every architecture",
+        "NodeWatchers": "{n} Watcher(s)",
+        "NodeSysadmin": "sysadmin {name}",
+        "Saved": "Watchers saved."
       }
     },
     "Medtech": {

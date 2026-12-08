@@ -9,7 +9,7 @@ import { CacheOps } from "../home/cache-ops.js";
 import { PortalOps } from "../home/portal-ops.js";
 import {
   BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate,
-  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree
+  cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree, watchersOf
 } from "../data/netarch.js";
 import { archCost, fortressCost, FORTRESS_TIMES } from "../data/netcost.js";
 
@@ -198,6 +198,8 @@ function floorView(f, { dive, gm, here, runners = [], arch, actor = null }) {
     virus: gm && arch.virus === f.key,
     access: gm && f.access,
     demon: gm && arch.demon?.at === f.key,
+    // the GM: the Watchers who sit on this floor (an off-duty one in brackets)
+    watchers: gm ? (arch.watchers ?? []).filter((w) => w.at === f.key).map((w) => `${w.name}${w.sysadmin ? ` (${L("NEONHOME.Dive.Watch.SysadminCol")})` : ""}${w.duty ? "" : ` [${L("NEONHOME.Dive.Watch.OffDutyTag")}]`}`).join(", ") : "",
     runners,
     note: gm ? f.note : "",
     devices: knows ? linked : [],
@@ -271,6 +273,9 @@ function fortressViews(arch, items, archOf) {
         difficulty: L(`NEONHOME.Dive.Difficulty.${n.arch.difficulty}`),
         dv: DIFFICULTIES[n.arch.difficulty].dv,
         demon: n.arch.demon ? DEMONS[n.arch.demon.type].name : "",
+        // its Watchers on duty, and its sysadmin
+        watchers: (n.arch.watchers ?? []).filter((w) => w.duty).length ? L("NEONHOME.Dive.Watch.NodeWatchers", { n: n.arch.watchers.filter((w) => w.duty).length }) : "",
+        sysadmin: (n.arch.watchers ?? []).find((w) => w.sysadmin)?.name ?? "",
         isRoot: n.root,
         isTop: n.uuid === tree.top,
         current: n.uuid === arch.uuid,
@@ -292,10 +297,31 @@ function fortressViews(arch, items, archOf) {
       overArchs: tree.archs > FORTRESS.max, overFloors: tree.floors > FORTRESS.floors,
       problem: tree.error ? L(`NEONHOME.Dive.Fortress.${tree.error}`, { n: tree.archs, floors: tree.floors }) : "",
       rootNames: tree.root.map(name).join(", "),
+      // the overseer, on the top: a Watcher in every architecture of it
+      overseer: tree.nodes.length > 1 && top.overseer ? { name: top.overseer.name, iface: top.overseer.iface, duty: top.overseer.duty } : null,
       total: eb(cost.total),
       unpriced: cost.unpriced
     };
   });
+}
+
+/**
+ * An architecture's Watchers as the Architect edits them (a blank row to add one), and its
+ * overseer: editable on the top of a Data Fortress, said (with whose it is) on a member below.
+ */
+function watchEdit(arch, archOf) {
+  const all = Object.values(archOf).filter(Boolean);
+  const floors = (cur) => arch.floors.map((f) => ({ key: f.key, label: `${f.depth}${f.branch.toUpperCase()} · ${f.label || L(`NEONHOME.Dive.Kind.${f.kind}`)}${f.key === arch.virus ? ` · ${L("NEONHOME.Dive.Watch.BottomFloor")}` : ""}`, selected: f.key === cur }));
+  const row = (w) => ({ id: w.id, name: w.name, iface: w.iface, cloak: w.cloak, pathfinder: w.pathfinder, duty: w.duty, sysadmin: w.sysadmin, floors: floors(w.at ?? arch.virus) });
+  const top = fortressRoots(arch.uuid, all).some((t) => t.uuid === arch.uuid);
+  const others = watchersOf(arch, all, { offDuty: true }).filter((w) => w.kind === "overseer" && w.top !== arch.uuid);
+  return {
+    rows: [...arch.watchers.map(row), { ...row({ id: "", name: "", iface: 4, cloak: 0, pathfinder: 0, duty: true, sysadmin: false, at: arch.virus }), isNew: true }],
+    noSysadmin: !arch.watchers.some((w) => w.sysadmin),
+    isTop: top,
+    overseer: arch.overseer ?? { name: "", iface: 6, cloak: 0, pathfinder: 0, duty: true },
+    from: others.map((o) => L("NEONHOME.Dive.Watch.OverseerFrom", { fortress: o.topName, name: o.name }))
+  };
 }
 
 export const Dive = {
@@ -396,6 +422,8 @@ export const Dive = {
           fortView: !!arch && arch.kind !== "board" && ui.view === "fortress",
           fortresses: arch && arch.kind !== "board" && ui.view === "fortress" ? fortressViews(arch, items, archOf) : [],
           cost: arch && arch.kind !== "board" ? costView(arch) : null,
+          // its Watchers and sysadmin, and the fortress's overseer
+          watch: arch && arch.kind !== "board" ? watchEdit(arch, archOf) : null,
           fortCounts: [2, 3, 4, 5, 6].map((n) => ({ value: n, selected: n === (Number(ui.fortCount) || 3) })),
           fortShapes: FORTRESS_SHAPES.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Fortress.Shapes.${k}`), selected: k === (ui.fortShape ?? "chain") })),
           belows: arch ? items.filter((i) => i.uuid !== arch.uuid && archOf[i.uuid]?.kind !== "board").map((i) => ({ uuid: i.uuid, name: i.name, selected: arch.below.includes(i.uuid) })) : [],
@@ -446,6 +474,32 @@ export const Dive = {
     const blocked = here ? DiveOps.blocks(dive, here) : false;
     const onBoard = arch.kind === "board";
     const boardTargets = onBoard ? (await BoardOps.targets(actor)).map((t) => ({ ...t, selected: ui.boardTarget === t.value })) : [];
+    // Watchers: what the runner knows of them (only those met), and for the GM every one here
+    const watchAll = onBoard ? [] : DiveOps._watchers(dive, arch, { offDuty: true });
+    const knownHere = onBoard ? null : DiveOps._knownIn(dive, arch);
+    const nameOf = (w) => {
+      const live = watchAll.find((x) => x.key === w.key);
+      return DiveOps._watcherName(live ?? { ...w, sysadmin: false });
+    };
+    const seenKeys = dive.seenBy.map((w) => w.key);
+    const watchView = onBoard ? null : {
+      reach: dive.stealth === "seen" ? L(`NEONHOME.Dive.Watch.Reach.${knownHere ? "fortress" : "arch"}`) : "",
+      reachHint: knownHere ? L("NEONHOME.Dive.Watch.ReachHint.fortress", { who: knownHere.by, fortress: knownHere.name }) : L("NEONHOME.Dive.Watch.ReachHint.arch"),
+      fortress: !!knownHere,
+      seenBy: dive.seenBy.map(nameOf).join(", "),
+      passed: dive.met.filter((k) => !seenKeys.includes(k)).map((k) => watchAll.find((x) => x.key === k)).filter(Boolean).map(nameOf).join(", ")
+    };
+    const gmWatchers = gm ? watchAll.filter((w) => w.kind !== "demon").map((w) => ({
+      key: w.key,
+      name: DiveOps._watcherName(w),
+      where: w.at ? L("NEONHOME.Dive.Watch.FloorAt", { floor: `${floorOf(arch, w.at)?.depth ?? "?"}${(floorOf(arch, w.at)?.branch ?? "").toUpperCase()}` }) : L("NEONHOME.Dive.Watch.Everywhere"),
+      stats: `${L("NEONHOME.Deck.Interface")} ${w.iface} · ${L("NEONHOME.Dive.Watch.CloakCol")}${w.cloak} · ${L("NEONHOME.Dive.Watch.PathfinderCol")}${w.pathfinder}`,
+      duty: w.duty,
+      seen: seenKeys.includes(w.key),
+      passed: dive.met.includes(w.key) && !seenKeys.includes(w.key),
+      searched: dive.turn.searched.includes(w.key)
+    })) : [];
+    const deeperKnown = deeper.map((a) => DiveOps._knownIn(dive, a));
     return {
       dive: {
         ...base,
@@ -484,6 +538,11 @@ export const Dive = {
         // a Data Fortress: how deep in, and the ways on down
         fortress: placeText(DiveOps.place(dive, arch)),
         deeper: deeper.map((a) => ({ uuid: a.uuid, label: L("NEONHOME.Dive.Fortress.Down", { arch: a.name }) })),
+        // the overseer already knows them below: no Quiet Jack In is offered, and the screen says why
+        deeperQuiet: deeperKnown.some((k) => !k),
+        downKnown: deeperKnown.find(Boolean) ? L("NEONHOME.Dive.Watch.DownKnown", { who: deeperKnown.find(Boolean).by, fortress: deeperKnown.find(Boolean).name }) : "",
+        watch: watchView,
+        gmWatchers,
         ascend: !here && dive.above.length ? L("NEONHOME.Dive.Fortress.Up", { arch: dive.above.at(-1).name }) : "",
         // portals: the runner's own into this place, and someone else's to read
         portals: mine.filter((x) => x.owner === actor.id).map((x) => ({ passkey: x.passkey, text: L("NEONHOME.Dive.PortalLine", { arch: arch.name, floor: floorOf(arch, x.floor)?.depth ?? "?", passkey: x.passkey }) })),
@@ -668,6 +727,33 @@ export const Dive = {
     diveDemon(event, target) {
       return this.act(() => DiveOps.demonActs(this.actor, target.dataset.what));
     },
+    // the GM: one of the Watchers here (an architecture's own, or the fortress's overseer) searches or Zaps
+    diveWatcher(event, target) {
+      return this.act(() => DiveOps.watcherActs(this.actor, target.closest("[data-watcher]")?.dataset.watcher, target.dataset.what));
+    },
+    // the GM's Architect: the architecture's Watchers, and the overseer on a fortress's top
+    diveWatchersSave(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const box = target.closest("[data-watch-edit]");
+      return this.act(async () => {
+        const item = await fromUuid(ui.arch);
+        if (!item || !box) return;
+        const val = (el, n) => el?.querySelector(`[name=${n}]`)?.value ?? "";
+        const on = (el, n) => !!el?.querySelector(`[name=${n}]`)?.checked;
+        const admin = box.querySelector("[name=watchSysadmin]:checked")?.value ?? "";
+        const watchers = [...box.querySelectorAll("[data-watch-row]")].filter((row) => !on(row, "remove") && val(row, "name").trim()).map((row) => {
+          const id = row.dataset.watchRow || foundry.utils.randomID(8);
+          return {
+            id, name: val(row, "name"), iface: Number(val(row, "iface")) || 0, cloak: Number(val(row, "cloak")) || 0, pathfinder: Number(val(row, "pathfinder")) || 0,
+            at: val(row, "at"), duty: on(row, "duty"), sysadmin: admin !== "" && admin === (row.dataset.watchRow || "new")
+          };
+        });
+        const o = box.querySelector("[data-overseer]");
+        const overseer = o ? { id: o.dataset.overseer || foundry.utils.randomID(8), name: val(o, "name"), iface: Number(val(o, "iface")) || 0, cloak: Number(val(o, "cloak")) || 0, pathfinder: Number(val(o, "pathfinder")) || 0, duty: on(o, "duty") } : undefined;
+        await DiveOps.setWatchers(item, { watchers, overseer });
+        ui.flash = "saved";
+      });
+    },
     // the GM's architect
     diveGenerate(event, target) {
       const root = target.closest(".nah-dive");
@@ -739,7 +825,8 @@ export const Dive = {
         if (!item || !arch || arch.kind === "board") return;
         const fresh = generate({ difficulty: arch.difficulty, name: arch.name, demon: arch.demon?.type ?? "" });
         // what it is beyond its floors stays: its address, its links, how it's reached, the GM's portals (those whose floor is still there)
-        await DiveOps.save(item, { ...fresh, private: arch.private, below: arch.below, portalOnly: arch.portalOnly, portals: arch.portals, closed: arch.closed });
+        // and its Watchers (on the new bottom floor, when theirs is gone) and its overseer
+        await DiveOps.save(item, { ...fresh, private: arch.private, below: arch.below, portalOnly: arch.portalOnly, portals: arch.portals, closed: arch.closed, watchers: arch.watchers, overseer: arch.overseer });
       });
     },
     diveSave(event, target) {
