@@ -807,20 +807,50 @@ export const DiveOps = {
       case "pathfinder": {
         // map floors down to the roll, or to the first obstruction whose DV beats it
         const found = [];
+        const through = new Set(dive.at ? [dive.at] : []);   // floors the map runs past, obstruction and all
+        const stops = (a, f, roll) => ((f.kind === "password" || f.kind === "node" || f.kind === "file") && (f.dv ?? 0) > roll) || (f.kind === "cache" && cacheDv(a, f) > roll);
         const walk = (key) => {
           for (const f of below(arch, key)) {
             if (f.depth > me.total) continue;
             if (!dive.mapped.includes(f.key) && !dive.seen.includes(f.key)) found.push(f.key);
-            if ((f.kind === "password" || f.kind === "node" || f.kind === "file") && (f.dv ?? 0) > me.total) continue;
-            if (f.kind === "cache" && cacheDv(arch, f) > me.total) continue;
+            if (stops(arch, f, me.total)) continue;
+            through.add(f.key);
             walk(f.key);
           }
         };
         walk(dive.at);
         dive.mapped = [...new Set([...dive.mapped, ...found])];
+        // In a Data Fortress the map runs on past the bottom floor into what lies under it (Chapter 10, Data Fortresses):
+        // whatever the roll has left after this architecture's depth, floor for floor, kept for when they go down.
+        let under = 0;
+        const root = floorOf(arch, arch.virus);
+        if (root && arch.below.length && through.has(root.key)) {
+          const left = me.total - root.depth;
+          for (const uuid of arch.below) {
+            const next = this.arch(fromUuidSync(uuid));
+            if (!next?.floors.length) continue;
+            const keys = [];
+            const down = (key) => {
+              for (const f of below(next, key)) {
+                if (f.depth > left) continue;
+                keys.push(f.key);
+                if (stops(next, f, me.total)) continue;
+                down(f.key);
+              }
+            };
+            down(null);
+            if (!keys.length) continue;
+            const kept = dive.visited.find((l) => l.arch === uuid);
+            const before = kept?.mapped.length ?? 0;
+            const level = normalizeLevel({ ...(kept ?? { arch: uuid, name: next.name, layout: next }), mapped: [...new Set([...(kept?.mapped ?? []), ...keys])] });
+            dive.visited = [...dive.visited.filter((l) => l.arch !== uuid), level];
+            under += level.mapped.length - before;
+          }
+        }
         ok = true;
         against = null;
         verdict = L("NEONHOME.Dive.Result.pathfinder", { name: esc(actor.name), n: found.length });
+        if (under) verdict += ` ${L("NEONHOME.Dive.Fortress.mappedBelow", { n: under })}`;
         if (scout) verdict += ` ${L("NEONHOME.Dive.ScoutFree", { deck: esc(CPR.netrunning(actor).deck?.name ?? "") })}`;
         break;
       }

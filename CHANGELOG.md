@@ -4,6 +4,9 @@
 
 The Deep Dive held to what Chapter 10 and the Item Compendium's Chapter 06 already say.
 
+- **Pathfinder sees past a bottom floor.** In a Data Fortress, whatever the roll has left after an architecture's depth
+  maps the floors of the architecture below, kept for when the runner goes down (Core Rules, Chapter 10, Data
+  Fortresses).
 - **An Ice Bath reaches past its own district.** A rig's Range is how far it dives cleanly, not a limit: a tub of ice
   (Range 0) now dives any band at −1 Interface for each one out, and a Long Distance Link gives it Range 1 (Core
   Rules, Chapter 10, corrected against the Deep Diving supplement).

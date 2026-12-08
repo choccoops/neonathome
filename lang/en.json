@@ -2316,6 +2316,7 @@
       "Switched": "<b>{name}</b> switches to <b>{deck}</b>.",
       "SwitchDeck": "Switch to {deck}",
       "Fortress": {
+        "mappedBelow": "The map runs on under the bottom floor: {n} floor(s) of what lies below.",
         "Title": "Data Fortress",
         "BelowLabel": "Architectures under its bottom floor (a Data Fortress)",
         "BelowHint": "Two to six architectures chained, no more than 60 floors top to bottom. A runner on the bottom floor goes down into one of these.",

@@ -373,3 +373,30 @@ test("a Netrunning Suite has bays for two chairs: no more of them are offered, a
     game.modules.delete(HUB);
   }
 });
+
+test("Pathfinder sees past an architecture's bottom floor into the one below", async () => {
+  const vault = await make(tall("Vault", 5));
+  const lobby = await make(small("Lobby"));
+  await DiveOps.save(lobby, { ...DiveOps.arch(lobby), below: [vault.uuid] });
+  const a = runner("Gull");
+  asUser(false);
+  await DiveOps.jackIn(a, lobby.uuid, { rig: "chair" });
+  // Interface 4 + 5 = 9: the Lobby's two floors (its File's DV6 doesn't stop a 9), then 7 more floors' worth below: all 5
+  dice.next = [5];
+  await DiveOps.act(a, "pathfinder");
+  assert.deepEqual(DiveOps.dive(a).mapped, ["a1", "a2"]);
+  assert.deepEqual(DiveOps.dive(a).visited.find((l) => l.arch === vault.uuid).mapped, ["a1", "a2", "a3", "a4", "a5"]);
+  assert.match(chat.at(-1).content, /runs on under the bottom floor: 5 floor/);
+  // going down, the map is already theirs; nothing else about the level is touched
+  await DiveOps.move(a, "a1");
+  await DiveOps.move(a, "a2");
+  await DiveOps.descend(a, vault.uuid);
+  assert.deepEqual([DiveOps.dive(a).arch, DiveOps.dive(a).at, DiveOps.dive(a).mapped.length], [vault.uuid, null, 5]);
+  await DiveOps.jackOut(a);
+  // a short roll stops inside the first architecture and sees nothing under it
+  const b = runner("Shrike");
+  await DiveOps.jackIn(b, lobby.uuid, { rig: "chair" });
+  dice.next = [-3];
+  await DiveOps.act(b, "pathfinder");
+  assert.equal(DiveOps.dive(b).visited.length, 0);
+});
