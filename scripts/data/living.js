@@ -116,6 +116,26 @@ export const SOURCERS = {
   nomad: { reach: [1, 1, 1, 1], mult: 1, check: null, goods: ["vehicle", "itemUpgrade"] }
 };
 
+/**
+ * Is this item among a sourcer's goods? A Netrunner's are cyberdecks, deck Hardware (an item
+ * upgrade for a cyberdeck) and Programs, quickhacks included; a Nomad's, vehicles and vehicle
+ * upgrades (Chapters 04 and 12). Upgrades for anything else aren't theirs to source.
+ * @param {{type?: string, system?: {type?: string}}} item
+ */
+export function sourceable(role, item) {
+  const goods = SOURCERS[role]?.goods;
+  if (!goods) return !!SOURCERS[role];
+  if (!goods.includes(item?.type)) return false;
+  if (item.type !== "itemUpgrade") return true;
+  return item.system?.type === UPGRADE_OF[role];
+}
+
+/** Which item upgrades a sourcer with goods can source: those for this kind of item. */
+const UPGRADE_OF = { netrunner: "cyberdeck", nomad: "vehicle" };
+
+/** The categories a sourcer's Rank can ever reach (a Netrunner's stop at Expensive). */
+export const reachable = (role) => SOURCE_CATEGORIES.filter((c, i) => Number.isFinite(SOURCERS[role]?.reach?.[i]));
+
 /** A sourcer's Rank reaches a category? */
 export function canReach(role, rank, category) {
   const s = SOURCERS[role];

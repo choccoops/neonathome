@@ -458,7 +458,7 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | Anyone | **Train a Skill** | A week with a teacher (self-study and Training BDs on the side or dedicated, Street, Professional, NCU, a Master, a crewmate): Training Progress toward the next level, Skill Chips, Elementary's focus, Push Training, topping off with IP (Chapter 15) |
 | Anyone | **Make art** | The quality's materials and time, then the roll: an Artwork item that adds Humanity every month on display (Chapter 13) |
 | Anyone | **Find a Night Market** | A day: Streetwise DV13 or Trading DV15; found, two categories on sale and what's on the shelves (Chapter 17) |
-| Fixer, Media, Rocker, Netrunner, Nomad | **Source an item** | A week per item within the Role's reach; Media and Rockers roll the Sourcing DV and pay double (Chapter 12) |
+| Fixer, Media, Rocker, Netrunner, Nomad | **Source an item** | A week per item within the Role's reach; Media and Rockers roll the Sourcing DV and pay double; a Netrunner sources Expensive decks, deck Hardware and Programs from Interface 3, at double with no Check; a Nomad, vehicles and vehicle upgrades at market (Chapters 04 and 12) |
 | Anyone | **Treat a critical injury** | Four hours; the injury's skill and DV (Cybertech on a cyberlimb); not on yourself, except the injuries a Quick Fix cures (a minute) (pp.222-223) |
 | Anyone | **Salvage** | A week; Basic Tech sets the worth found; picked out as Destroyed items or Tech Materials (*Salvaging Night City*) |
 | Anyone | **Maintenance and repairs** | What's due, and repair projects for what's Destroyed (p.140) |
@@ -468,13 +468,13 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | Tech | **Invent** (a project) | Described for the GM, who gives its planned value (or just its price category), which sets the DV and time: Super Luxury, a month per 10,000eb (pp.148-149); makes a **blueprint** item, sellable and transferable |
 | Tech | **Fabricate from a blueprint** | Drop the blueprint into Fabricate: it makes the item the GM linked to it (the blueprint's **Home** settings → *Blueprint* → *Fabrication makes*), at the invention's value |
 | Tech | **Strip for parts** | Gear broken down into Tech Materials, several items' worth toward one tier |
-| Medtech | **Synthesize pharmaceuticals** | An hour, DV13 Medical Tech, 200eb: doses equal to the skill (p.149). The Immunosuppressant (Medicine 6+): DV15, 500eb, one dose |
+| Medtech (a point in Pharmaceuticals) | **Synthesize pharmaceuticals** | The quick synthesis: an hour, DV13 Medical Tech, 200eb: doses equal to the skill. Each point in Pharmaceuticals unlocks one; Cryosystem points unlock none. The Immunosuppressant (Medicine 6+): DV15, 500eb, one dose (Chapter 04) |
 | Medtech | **Give an Immunosuppressant** | A dose they carry, to a patient: 1d6 Humanity for two weeks; +2 to Therapy on them until a Check fails (2070, Chapter 04) |
 | Medtech | **Therapy** | A week for both; Addiction (DV15, 500eb), Standard (DV17, 1,000eb, 2d6 Humanity) or Extreme (DV20, 2,500eb, 4d6) (2070, Chapter 08) |
 | Medtech | **Bodysculpting** | Four hours, Surgery DV15 (Standard, 100eb) or DV17 (Exotic, 500eb, 4d6 HL to the patient); not on yourself (Chapter 08) |
-| Medtech (4+ in a Specialty) | **Fabricate / Upgrade / Invent** | The Medtech as Maker: Ripperdoc cyberware, Cryosystem gear |
-| Medtech (4 points in Pharmaceuticals) | **Fabricate / Upgrade / Invent** | Cooking: street drugs, poisons and pharmaceuticals, INT + Science (Chemistry) (Chapter 04) |
-| Netrunner (Interface 5+) | **Fabricate / Upgrade / Invent** | Building: cyberdecks, deck Hardware and Programs, TECH + Electronics/Security Tech (Chapter 04) |
+| Medtech (4+ in a Specialty) | **Fabricate / Upgrade / Invent** | The Medtech as Maker: Ripperdoc cyberware (all three), Cryosystem gear (Fabricate and Invent only) |
+| Medtech (4 points in Pharmaceuticals, or any in an upgraded Medbay) | **Fabricate / Upgrade / Invent** | Mixing Drugs and Poisoning Minds: street drugs, poisons and pharmaceuticals, INT + Science (Chemistry) (Chapter 04) |
+| Netrunner (Interface 5+, or any in an upgraded Server Room) | **Fabricate / Upgrade / Invent** | Building: cyberdecks, deck Hardware and Programs, TECH + Electronics/Security Tech (Chapter 04) |
 | Media | **Chase a rumor** | An information skill against the Active DV (p.151) |
 | Media | **Publish a story** | 1d10 against Believability, by Credibility and evidence (pp.151-153) |
 | Fixer | **Set up a Night Market** | Operator Rank 5, once a month (p.160) |
@@ -563,16 +563,19 @@ for cyberdecks, deck Hardware and Programs (quickhacks too): **TECH + Electronic
 1d10**, no Expertise.
 
 **A crew Headquarters** (Neon Hub): an upgraded **Medbay** adds a Medtech's Medical Tech Skill to
-their cooking, and an upgraded **Server Room** a Netrunner's Interface Rank to their building;
-either lets a lower Rank do that work there.
+their drugs, poisons and pharmaceuticals and lets a Medtech with fewer than 4 points in
+Pharmaceuticals do that work there; it also adds a Ripperdoc's Surgery Skill to cyberware and the
+Medical Tech Skill to cryo gear (those two still need their 4 points). An upgraded **Server Room**
+adds a Netrunner's Interface Rank to their building and lets a Netrunner below Interface 5 build
+there. Without Neon Hub there's no Headquarters, and none of this applies.
 
 **The Medtech as Maker** (Chapter 04): with 4 points in a Specialty, a Medtech gets the Maker
 panels for that Specialty's work, with the same DVs and times. **Ripperdoc**: implantable
 cyberware, TECH + Cybertech + 1d10 and nothing else (the Specialty's points open the work; they
 aren't added to the roll). Only in a Headquarters with an upgraded Medbay is their **Surgery Skill**
 added (4 points: +8). To fabricate a piece they first blueprint a real one (drop it in Fabricate:
-*Blueprint this piece*). **Cryosystem**: Cryotank and Cryopump mods
-and upgrades, TECH + Medical Tech. A character who's a Tech too picks which they're working as.
+*Blueprint this piece*). **Cryosystem**: invents and fabricates Cryotank and Cryopump mods
+and upgrades (no Upgrade panel), TECH + Medical Tech. A character who's a Tech too picks which they're working as.
 
 *Worlds from before these rules:* recipe items, chemistry kits and the other Drug Lab tools are
 plain gear now. A recipe dropped into *Fabricate* stands for the drug it made. A drug invention

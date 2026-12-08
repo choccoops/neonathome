@@ -171,7 +171,7 @@ export function inventPrice(category, value = 0) {
 }
 
 /* ------------------------------------------ */
-/*  Medicine (Medtech, pp.149-150, 229-230)   */
+/*  Medicine (Medtech, Chapters 04 and 08)    */
 /* ------------------------------------------ */
 
 /** Pharmaceuticals: DV13 Medical Tech, an hour, 200eb of materials for doses equal to the skill (the Immunosuppressant: see IMMUNO). */
@@ -195,12 +195,20 @@ export const IMMUNO = { key: "immunosuppressant", medicine: 6, dv: 15, materials
 PHARMA[IMMUNO.key] = "Gives back 1d6 Humanity for two weeks, up to the therapy maximum; one dose a person in that time, never with Immunoblockers. Therapy on a dosed patient is at +2.";
 
 /**
- * What synthesizing a pharmaceutical takes: its DV, materials, the doses a go makes, and the
- * Medicine Rank it needs. The book's five: DV13, 200eb, as many doses as the Medical Tech Skill.
+ * Points in Medical Tech (Pharmaceuticals) a Medtech needs before synthesizing any pharmaceutical:
+ * each point unlocks one (Chapter 04), so a Medtech whose Medical Tech Skill is all Cryosystem
+ * makes none. Which ones a point unlocked is the player's to say; this only asks for the first.
+ */
+export const PHARMA_POINTS = 1;
+
+/**
+ * What synthesizing a pharmaceutical takes: its DV, materials, the doses a go makes, the Medicine
+ * Rank and the points in Pharmaceuticals it needs. The book's five: DV13, 200eb, as many doses as
+ * the Medical Tech Skill.
  */
 export function pharmaJob(drug, medicalTech = 0) {
-  if (drug === IMMUNO.key) return { dv: IMMUNO.dv, materials: IMMUNO.materials, doses: IMMUNO.doses, medicine: IMMUNO.medicine };
-  return { dv: PHARMA_DV, materials: PHARMA_MATERIALS, doses: Math.max(0, Math.floor(Number(medicalTech) || 0)), medicine: 0 };
+  if (drug === IMMUNO.key) return { dv: IMMUNO.dv, materials: IMMUNO.materials, doses: IMMUNO.doses, medicine: IMMUNO.medicine, points: PHARMA_POINTS };
+  return { dv: PHARMA_DV, materials: PHARMA_MATERIALS, doses: Math.max(0, Math.floor(Number(medicalTech) || 0)), medicine: 0, points: PHARMA_POINTS };
 }
 
 /**

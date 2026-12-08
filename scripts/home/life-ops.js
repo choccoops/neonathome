@@ -10,7 +10,7 @@ import { countsAs } from "../data/util.js";
 import { PRICE_CATEGORIES, priceCategory } from "../data/maintenance.js";
 import {
   TEACHERS, crewTeacher, trainingWeek, applyProgress, levelCost, PHYSICAL, ACADEMIC, NCU, PUSH_DV,
-  SOURCING_DV, SOURCERS, canReach, ART, artJob, BODYSCULPT, BODYSCULPT_MINUTES, BODYSCULPT_FAIL_MINUTES,
+  SOURCING_DV, SOURCERS, canReach, sourceable, ART, artJob, BODYSCULPT, BODYSCULPT_MINUTES, BODYSCULPT_FAIL_MINUTES,
   HEALTH_PLANS, MARKET_FIND, stockMarket, maxHumanity, borgwareBy, BORGWARE_TWO_TEXT
 } from "../data/living.js";
 
@@ -180,8 +180,9 @@ export const LifeOps = {
   },
 
   /**
-   * Source an item (Self Sourcing): a week. Fixers, Netrunners (their goods) and Nomads (vehicles)
-   * at market; Media and Rockers pass a Check at the Sourcing DV and pay double.
+   * Source an item (Self Sourcing, Chapter 12): a week. Fixers and Nomads (vehicles and vehicle
+   * upgrades) at market; Netrunners (Expensive decks, deck Hardware and Programs, from Interface 3)
+   * at double with no Check; Media and Rockers pass a Check at the Sourcing DV and pay double.
    * @param {object} p - { item: uuid, role }
    */
   async source(actor, { item: uuid, role = null } = {}, { event = null } = {}) {
@@ -192,7 +193,7 @@ export const LifeOps = {
     const who = can.find((c) => c.role === role) ?? can[0];
     if (!who) throw new RuleBlock(L("NEONHOME.Source.NoRole", { name: actor.name }));
     const s = SOURCERS[who.role];
-    if (s.goods && !s.goods.includes(doc.type)) throw new RuleBlock(L(`NEONHOME.Source.Goods.${who.role}`));
+    if (!sourceable(who.role, doc)) throw new RuleBlock(L(`NEONHOME.Source.Goods.${who.role}`));
     const price = Number(doc.system?.price?.market) || 0;
     const category = PRICE_CATEGORIES[Math.max(0, priceCategory(price))].key;
     if (!SOURCING_DV[category]) throw new RuleBlock(L("NEONHOME.Source.OffTheShelf", { item: doc.name }));
