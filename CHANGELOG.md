@@ -1,5 +1,50 @@
 # Changelog
 
+## 1.28.0
+
+Getting into a Data Fortress, and the relay (Core Rules, Chapter 10, Data Fortresses: Getting in,
+Every runner has their own run, Portals are how it's done, The relay).
+
+- **The front door only.** An architecture under another in a fortress has no address of its own.
+  A player can't jack in straight to it, on site or from afar, with an address or without. They
+  come down from the bottom floor of the one above, as before, or in through a portal with its
+  passkey. The refusal names the fortress's top. The GM's **Send** still puts a runner anywhere.
+  The private flag the fortress generator sets on lower architectures no longer adds a refusal of
+  its own there: the fortress rule covers it, and the Architect says so under the checkbox.
+  **This changes existing worlds:** a direct dive into a lower architecture of a fortress now
+  needs a passkey.
+- **The GM's portals.** The Architect's new **Portals** section under the map lists every portal
+  open into the architecture: the GM's own, the runners' Inscribed ones, and keys sold on a board.
+  Each shows its passkey and can be closed. **Cut a portal** on any floor with a passkey (blank: a
+  fresh one) and a label. The portal is kept on the architecture, not on a character. Its passkey
+  lands a runner on its floor exactly as an Inscribed portal's does, and a Wayfinder and **Read the
+  portal** find it too.
+- **Sold on a board.** A passkey offer on a Bulletin Board can name one of the GM's portals
+  (**Your portal**). The buyer gets that portal's key. Once the portal is closed, the offer leads
+  nowhere and costs nothing.
+- **Only a portal reaches it.** A new Architect switch for an architecture (a Data Cache adrift,
+  say) with no dive in by address or on site, only with a passkey.
+- **Give the passkey to…** After an Inscribe, the runner's portals list has a crewmate picker. The
+  passkey is whispered to that character's players and the GM and kept with the architecture's
+  address among the ones they know. Their Jack In then uses it with nothing typed. The player's
+  client asks the GM's to write it.
+- **Close it behind you.** A runner who came in through a portal can close it, through the GM's
+  client. Any Inscribed portal can be closed this way, whoever cut it. One of the GM's can only be
+  closed where the GM allowed it, a switch on each portal. A key sold on a board is the GM's to
+  close.
+- **A closed portal says so.** Its passkey is noted on the architecture. Typed at Jack In, it's
+  refused as closed. Kept with an address, it's refused as closed where a portal is the only way
+  in, and elsewhere the runner comes in at the door with a note that the portal is gone. Cutting
+  the same key again opens it again. `closePortal(passkey, archUuid)` can now close a key into one
+  architecture only.
+- **Where you are.** Inside a fortress, the runner's HUD reads "Architecture 3 of 5 · floor 24 of
+  51": the rows of the fortress and its deepest way down, counted the way the fortress view counts
+  them. The architecture and floor follow the way the runner came. Coming in by portal, they count
+  from the longest way down to that architecture.
+- **Still each runner's own run.** A portal puts you on its floor past everything above it.
+  Whatever is on that floor (a Password, Black ICE) is still standing for you.
+- API: `gmPortals`, `cutPortal`, `closeGmPortal`, `gmPortalClosable`, `givePasskey`, `closeBehind`.
+
 ## 1.27.0
 
 Quick netrunning on terminals and shards (Core Rules, Chapter 10, Part 3), with Night City Messenger

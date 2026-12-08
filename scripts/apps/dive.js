@@ -6,6 +6,7 @@ import { formatMinutes } from "../home/downtime.js";
 import { DiveOps } from "../home/dive-ops.js";
 import { BoardOps } from "../home/board-ops.js";
 import { CacheOps } from "../home/cache-ops.js";
+import { PortalOps } from "../home/portal-ops.js";
 import {
   BLACK_ICE, ICE_IDS, DEMONS, RIGS, BANDS, DIVE_ROUND_MINUTES, fortress, DIFFICULTIES, DIFFICULTY_KEYS, FLOOR_KINDS, below, floorOf, deepest, generate,
   cacheDv, FIND_DV, FIND_KEYS, OFFER_KINDS, floorKey, FORTRESS, FORTRESS_SHAPES, fortressRoots, fortressTree
@@ -114,10 +115,21 @@ function boardView(arch, actor, gm) {
 function boardEdit(arch, items) {
   const b = arch.board;
   const archChoices = (cur) => [{ uuid: "", name: "—", selected: !cur }, ...items.filter((i) => i.uuid !== arch.uuid).map((i) => ({ uuid: i.uuid, name: i.name, selected: i.uuid === cur }))];
+  // the GM's portals, in every architecture: one can be what a passkey offer sells
+  const gmPortals = items.flatMap((i) => {
+    const a = i.uuid === arch.uuid ? null : DiveOps.arch(i);
+    return a && a.kind !== "board" ? a.portals.map((p) => ({ id: p.id, label: L("NEONHOME.Dive.Portal.Choice", { arch: a.name, floor: floorOf(a, p.floor)?.depth ?? "?", label: p.label || p.passkey }) })) : [];
+  });
+  const portalChoices = (cur) => {
+    const out = [{ id: "", label: "—", selected: !cur }, ...gmPortals.map((p) => ({ ...p, selected: p.id === cur }))];
+    if (cur && !gmPortals.some((p) => p.id === cur)) out.push({ id: cur, label: L("NEONHOME.Dive.Portal.ChoiceGone"), selected: true });
+    return out;
+  };
   const offerRow = (o) => ({
     id: o.id, label: o.label, text: o.text, price: o.price || "", passkey: o.passkey, floor: o.floor,
     kinds: OFFER_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Board.Offer.${k}`), selected: k === o.kind })),
-    archs: archChoices(o.arch), shards: shardChoices(o.shard), taken: o.taken.map((t) => t.name).join(", ")
+    archs: archChoices(o.arch), shards: shardChoices(o.shard), taken: o.taken.map((t) => t.name).join(", "),
+    portals: portalChoices(o.portal ?? "")
   });
   return {
     theme: b.theme,
@@ -125,8 +137,27 @@ function boardEdit(arch, items) {
     accesses: FIND_KEYS.map((k) => ({ key: k, label: `${L(`NEONHOME.Dive.Board.Access.${k}`)} (DV${FIND_DV[k]})`, selected: k === b.access })),
     bands: BANDS.map((n) => ({ value: n, label: L(`NEONHOME.Dive.Band.${n}`), selected: n === b.band })),
     regulars: [...b.regulars, { id: "", name: "", line: "", iface: 4 }],
-    offers: [...b.offers.map(offerRow), offerRow({ id: "", kind: "rumor", label: "", text: "", price: 0, arch: "", passkey: "", floor: "", shard: "", taken: [] })]
+    offers: [...b.offers.map(offerRow), offerRow({ id: "", kind: "rumor", label: "", text: "", price: 0, arch: "", passkey: "", floor: "", shard: "", portal: "", taken: [] })],
+    hasPortals: gmPortals.length > 0
   };
+}
+
+/** The portals open into an architecture, for the GM: whose, where, the key, and for the GM's own the runners' switch. */
+function portalRows(arch) {
+  return DiveOps.portals(arch.uuid).filter((x) => floorOf(arch, x.floor)).map((x) => {
+    const f = floorOf(arch, x.floor);
+    return {
+      passkey: x.passkey, id: x.id ?? "", gm: !!x.gm, close: !!x.close,
+      floor: `${f.depth}${f.branch.toUpperCase()}`,
+      who: x.gm ? (x.label || L("NEONHOME.Dive.Portal.gmBy")) : x.owner ? L("NEONHOME.Dive.Portal.byRunner", { name: x.by }) : L("NEONHOME.Dive.Portal.byBoard", { board: x.by })
+    };
+  });
+}
+
+/** Where a runner is in a Data Fortress, said for the HUD ("" when it's in none). */
+function placeText(p) {
+  if (!p) return "";
+  return p.floor === null ? L("NEONHOME.Dive.Fortress.PlaceDoor", { n: p.arch, of: p.archs }) : L("NEONHOME.Dive.Fortress.Place", { n: p.arch, of: p.archs, floor: p.floor, floors: p.floors });
 }
 
 /** One floor as the map shows it: to the runner, only what they've seen or mapped; to the GM, everything. */
@@ -289,7 +320,14 @@ export const Dive = {
     const archOf = Object.fromEntries(items.map((i) => [i.uuid, DiveOps.arch(i)]));
     const tagOf = (uuid) => {
       const a = archOf[uuid];
-      const tags = [a?.kind === "board" ? L("NEONHOME.Dive.Board.Tag") : "", addresses.some((x) => x.arch === uuid) ? L("NEONHOME.Dive.Address.tag") : a && DiveOps.needsAddress(a) ? L("NEONHOME.Dive.Address.private") : ""].filter(Boolean);
+      const door = a ? DiveOps.door(a) : null;
+      const known = addresses.find((x) => x.arch === uuid);
+      const tags = [
+        a?.kind === "board" ? L("NEONHOME.Dive.Board.Tag") : "",
+        // under a fortress's top, or a portal the only way in: an address doesn't come into it
+        door ? L(`NEONHOME.Dive.Door.tag.${door.why}`) : known ? L("NEONHOME.Dive.Address.tag") : a && DiveOps.needsAddress(a) ? L("NEONHOME.Dive.Address.private") : "",
+        known?.passkey ? L("NEONHOME.Dive.Address.keyTag") : ""
+      ].filter(Boolean);
       return tags.length ? ` (${tags.join(", ")})` : "";
     };
     const base = {
@@ -299,7 +337,7 @@ export const Dive = {
       actorName: actor.name,
       archs: [
         ...items.map((i) => ({ uuid: i.uuid, id: i.id, name: i.name, selected: ui.arch === i.uuid, board: archOf[i.uuid]?.kind === "board", tag: tagOf(i.uuid) })),
-        ...addresses.filter((x) => !archOf[x.arch]).map((x) => ({ uuid: x.arch, id: "", name: x.name || "?", selected: ui.arch === x.arch, board: false, tag: ` (${L("NEONHOME.Dive.Address.tag")})` }))
+        ...addresses.filter((x) => !archOf[x.arch]).map((x) => ({ uuid: x.arch, id: "", name: x.name || "?", selected: ui.arch === x.arch, board: false, tag: ` (${[L("NEONHOME.Dive.Address.tag"), x.passkey ? L("NEONHOME.Dive.Address.keyTag") : ""].filter(Boolean).join(", ")})` }))
       ],
       addresses: addresses.map((x) => ({ arch: x.arch, name: x.name || archOf[x.arch]?.name || "?", from: x.from, passkey: x.passkey })),
       canFind: items.some((i) => archOf[i.uuid]?.kind === "board"),
@@ -340,6 +378,16 @@ export const Dive = {
           board: arch?.kind === "board" ? boardView(arch, null, true) : null,
           boardEdit: arch?.kind === "board" ? boardEdit(arch, items) : null,
           isPrivate: !!arch?.private,
+          // how a runner gets in: a lower architecture of a fortress, or one only a portal reaches
+          portalOnly: !!arch?.portalOnly,
+          door: arch && arch.kind !== "board" ? (() => {
+            const d = DiveOps.door(arch);
+            return d?.why === "fortress" ? L("NEONHOME.Dive.Door.privateHint", { top: d.tops.map((t) => t.name).join(" / ") || "?" }) : "";
+          })() : "",
+          // the portals open into it (the GM's own, the runners', keys sold on a board), and the GM's knife
+          portals: arch && arch.kind !== "board" ? portalRows(arch) : [],
+          portalFloors: arch && arch.kind !== "board" ? arch.floors.map((f) => ({ key: f.key, label: `${f.depth}${f.branch.toUpperCase()} · ${f.label || L(`NEONHOME.Dive.Kind.${f.kind}`)}${f.key === arch.virus ? ` · ${L("NEONHOME.Dive.Portal.bottom")}` : ""}`, selected: f.key === arch.virus })) : [],
+          closedKeys: arch && arch.kind !== "board" ? arch.closed.map((c) => c.passkey).join(", ") : "",
           // who holds its address, to give or take back
           knowers: arch ? game.actors.filter((x) => x.type === "character" && x.hasPlayerOwner !== false).map((x) => ({ id: x.id, name: x.name, has: DiveOps.addresses(x).some((k) => k.arch === arch.uuid) })) : [],
           // the Data Caches emptied so far
@@ -391,6 +439,8 @@ export const Dive = {
     const gear = DiveOps.gear(actor);
     const special = RIGS[dive.rig.kind] ?? {};
     const mine = DiveOps.portals(arch.uuid);
+    const crew = PortalOps.crew(actor).map((a) => ({ id: a.id, name: a.name }));
+    const behind = PortalOps.behind(actor, dive);
     const deeper = await DiveOps.deeper(actor);
     const downs = below(arch, dive.at).map((f) => ({ key: f.key, label: dive.seen.includes(f.key) || dive.mapped.includes(f.key) ? `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()} · ${L(`NEONHOME.Dive.Kind.${f.kind}`)}` : `${L("NEONHOME.Dive.Floor", { n: f.depth })} ${f.branch.toUpperCase()}` }));
     const blocked = here ? DiveOps.blocks(dive, here) : false;
@@ -432,11 +482,23 @@ export const Dive = {
         gear: ["link", "pro", "uplink", "hydra", "hyperfocus", "biolock", "biomon"].filter((k) => gear[k] && !(k === "link" && gear.pro) && !(k === "pro" && gear.uplink)).map((k) => L(`NEONHOME.Dive.Gear.${k}`)),
         ghost: dive.ghost,
         // a Data Fortress: how deep in, and the ways on down
-        fortress: dive.above.length ? L("NEONHOME.Dive.Fortress.Depth", { n: dive.above.length + 1 }) : "",
+        fortress: placeText(DiveOps.place(dive, arch)),
         deeper: deeper.map((a) => ({ uuid: a.uuid, label: L("NEONHOME.Dive.Fortress.Down", { arch: a.name }) })),
         ascend: !here && dive.above.length ? L("NEONHOME.Dive.Fortress.Up", { arch: dive.above.at(-1).name }) : "",
         // portals: the runner's own into this place, and someone else's to read
-        portals: mine.filter((x) => x.owner === actor.id).map((x) => L("NEONHOME.Dive.PortalLine", { arch: arch.name, floor: floorOf(arch, x.floor)?.depth ?? "?", passkey: x.passkey })),
+        portals: mine.filter((x) => x.owner === actor.id).map((x) => ({ passkey: x.passkey, text: L("NEONHOME.Dive.PortalLine", { arch: arch.name, floor: floorOf(arch, x.floor)?.depth ?? "?", passkey: x.passkey }) })),
+        // the relay: a passkey of theirs handed on, and the portal they came in through closed behind them
+        crew,
+        behind: dive.came && !dive.came.closed ? {
+          floor: (() => {
+            const a = dive.came.arch === arch.uuid ? arch : DiveOps.arch(fromUuidSync(dive.came.arch)) ?? [...dive.above, ...dive.visited].find((l) => l.arch === dive.came.arch)?.layout;
+            return a ? floorOf(a, dive.came.floor)?.depth ?? "?" : "?";
+          })(),
+          open: !!behind,
+          can: PortalOps.closable(behind),
+          why: !behind ? L("NEONHOME.Dive.Portal.gone") : PortalOps.closable(behind) ? "" : L(`NEONHOME.Dive.Portal.cant.${behind.gm ? "gm" : "board"}`)
+        } : null,
+        closedBehind: !!dive.came?.closed,
         canInscribe: !!here && (gm || here.access || here.key === arch.virus),
         canReadPortal: mine.some((x) => x.owner !== actor.id && floorOf(arch, x.floor) && (special.wayfinder || x.floor === dive.at)),
         trackable: DiveOps.trackable(actor).map((a) => ({ id: a.id, name: a.name })),
@@ -507,6 +569,52 @@ export const Dive = {
     diveInscribe(event, target) {
       const dv = target.closest(".nah-dive")?.querySelector("[name=diveInscribeDv]")?.value ?? null;
       return this.act(() => (target.dataset.read === "1" ? DiveOps.readPortal(this.actor, { dv, event }) : DiveOps.inscribe(this.actor, { dv, event })));
+    },
+    // the relay: one of the runner's passkeys handed to a crewmate, and the portal they came in through closed behind them
+    diveGive(event, target) {
+      const row = target.closest("[data-passkey]");
+      const to = row?.querySelector("[name=diveGiveTo]")?.value;
+      return this.act(async () => {
+        const res = await PortalOps.give(this.actor, row?.dataset.passkey, to);
+        if (res?.ok) ui.notifications?.info?.(L("NEONHOME.Dive.Relay.sent", { name: res.target }));
+      });
+    },
+    diveCloseBehind() {
+      return this.act(async () => {
+        const ok = await Compat.DialogV2.confirm({
+          window: { title: L("NEONHOME.Dive.Portal.CloseBehind"), icon: "fa-solid fa-door-closed" },
+          content: `<p>${L("NEONHOME.Dive.Portal.CloseBehindAsk")}</p>`,
+          classes: ["neon-home-dialog"],
+          rejectClose: false
+        });
+        if (ok) await PortalOps.closeBehind(this.actor);
+      });
+    },
+    // the GM's portals: cut one, let runners close it or not, close any portal open into the architecture
+    diveGmPortalCut(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      const box = target.closest("[data-portal-cut]");
+      const val = (n) => box?.querySelector(`[name=${n}]`)?.value ?? "";
+      return this.act(async () => {
+        const p = await PortalOps.cut(ui.arch, { floor: val("portalFloor"), passkey: val("portalKey"), label: val("portalLabel"), close: !!box?.querySelector("[name=portalClose]")?.checked });
+        if (p) ui.flash = "saved";
+      });
+    },
+    diveGmPortalSwitch(event, target) {
+      const ui = (this.uiState.dive ??= {});
+      return this.act(() => PortalOps.setClosable(ui.arch, target.dataset.id, target.dataset.on === "1"));
+    },
+    diveGmPortalClose(event, target) {
+      const key = target.dataset.passkey;
+      return this.act(async () => {
+        const ok = await Compat.DialogV2.confirm({
+          window: { title: L("NEONHOME.Dive.Portal.Close"), icon: "fa-solid fa-door-closed" },
+          content: `<p>${L("NEONHOME.Dive.Portal.CloseAsk", { passkey: key })}</p>`,
+          classes: ["neon-home-dialog"],
+          rejectClose: false
+        });
+        if (ok) await DiveOps.closePortal(key, (this.uiState.dive ?? {}).arch ?? null);
+      });
     },
     diveTrack(event, target) {
       const id = target.closest(".nah-dive")?.querySelector("[name=diveTrack]")?.value;
@@ -630,7 +738,8 @@ export const Dive = {
         const arch = DiveOps.arch(item);
         if (!item || !arch || arch.kind === "board") return;
         const fresh = generate({ difficulty: arch.difficulty, name: arch.name, demon: arch.demon?.type ?? "" });
-        await DiveOps.save(item, { ...fresh, private: arch.private, below: arch.below });
+        // what it is beyond its floors stays: its address, its links, how it's reached, the GM's portals (those whose floor is still there)
+        await DiveOps.save(item, { ...fresh, private: arch.private, below: arch.below, portalOnly: arch.portalOnly, portals: arch.portals, closed: arch.closed });
       });
     },
     diveSave(event, target) {
@@ -652,7 +761,8 @@ export const Dive = {
         const pick = root.querySelector("[name=archBelow]");
         const belowNow = pick ? [...pick.selectedOptions].map((o) => o.value).filter(Boolean) : arch.below;
         const priv = root.querySelector("[name=archPrivate]");
-        await DiveOps.save(item, { ...arch, floors, below: belowNow, private: priv ? !!priv.checked : arch.private });
+        const only = root.querySelector("[name=archPortalOnly]");
+        await DiveOps.save(item, { ...arch, floors, below: belowNow, private: priv ? !!priv.checked : arch.private, portalOnly: only ? !!only.checked : arch.portalOnly });
         ui.flash = "saved";
       });
     },
@@ -688,12 +798,17 @@ export const Dive = {
         const regulars = [...root.querySelectorAll("[data-regular-row]")].filter((row) => !gone(row) && val(row, "name").trim())
           .map((row) => ({ id: row.dataset.regularRow || foundry.utils.randomID(8), name: val(row, "name"), line: val(row, "line"), iface: Number(val(row, "iface")) || 0 }));
         const offers = [...root.querySelectorAll("[data-offer-row]")].filter((row) => !gone(row) && (val(row, "label").trim() || val(row, "text").trim() || val(row, "arch") || val(row, "shard")))
-          .map((row) => ({
-            id: row.dataset.offerRow || foundry.utils.randomID(8), kind: val(row, "kind"), label: val(row, "label"), text: val(row, "text"), price: Number(val(row, "price")) || 0,
-            arch: val(row, "arch"), passkey: val(row, "passkey"), floor: val(row, "floor"), shard: val(row, "shard"),
+          .map((row) => {
+            // one of the GM's portals: a passkey offer for its architecture, its key the portal's
+            const portal = val(row, "portal");
+            const into = portal ? DiveOps.architectures().find((i) => DiveOps.arch(i)?.portals?.some((p) => p.id === portal)) : null;
+            return {
+            id: row.dataset.offerRow || foundry.utils.randomID(8), kind: portal ? "passkey" : val(row, "kind"), label: val(row, "label"), text: val(row, "text"), price: Number(val(row, "price")) || 0,
+            arch: into?.uuid ?? val(row, "arch"), passkey: portal ? "" : val(row, "passkey"), floor: portal ? "" : val(row, "floor"), shard: val(row, "shard"), portal,
             // who has taken it stays with it
             taken: arch.board.offers.find((o) => o.id === row.dataset.offerRow)?.taken ?? []
-          }));
+            };
+          });
         const board = { ...arch.board, theme: val(root, "boardTheme"), access: val(root, "boardAccess"), band: Number(val(root, "boardBand")) || 0, passkey: val(root, "boardPasskey"), regulars, offers };
         await DiveOps.save(item, { ...arch, board });
         ui.flash = "saved";

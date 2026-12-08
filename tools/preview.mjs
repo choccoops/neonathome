@@ -38,7 +38,7 @@ const page = (title, body, { width = 1220, height = 840, cls = "" } = {}) => `<!
   .window-content > * { flex: 1; min-height: 0; }
   nav.preview { margin-bottom: 12px; font: 13px Signika, sans-serif; } nav.preview a { color: #05d9e8; margin-right: 12px; }
 </style></head><body>
-<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-fortress.html">Dive: Fortress (GM)</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a><a href="heat.html">Trace &amp; Heat</a><a href="heat-owners.html">Heat: Owners</a><a href="heat-terminals.html">Heat: Terminals</a><a href="downtime-program.html">Downtime: Write a program</a></nav>
+<nav class="preview"><a href="loadout.html">Loadout</a><a href="bay.html">Vehicle Bay</a><a href="biomonitor.html">Biomonitor</a><a href="cyberware.html">Cyberware</a><a href="bench.html">Weaponbench</a><a href="maintenance.html">Maintenance</a><a href="maintenance-rent.html">Maintenance (Rent Day)</a><a href="downtime.html">Downtime</a><a href="downtime-fab.html">Downtime: Fabricate</a><a href="downtime-projects.html">Downtime: Projects</a><a href="downtime-salvage.html">Downtime: Salvage</a><a href="downtime-strip.html">Downtime: Strip</a><a href="downtime-synth.html">Downtime: Cook</a><a href="downtime-drug-invent.html">Downtime: Drug invention</a><a href="item-config.html">Item config</a><a href="blueprint-config.html">Blueprint config</a><a href="deck.html">Cyberdeck</a><a href="perks.html">Perk Tree</a><a href="perks-general.html">Perks: General</a><a href="perks-role.html">Perks: Role</a><a href="dive.html">Deep Dive</a><a href="dive-architect.html">Dive: Architect</a><a href="dive-fortress.html">Dive: Fortress (GM)</a><a href="dive-fortress-run.html">Dive: In a fortress</a><a href="dive-board.html">Dive: Bulletin Board</a><a href="dive-board-architect.html">Dive: Board (GM)</a><a href="spend-ip.html">Spend IP</a><a href="rules.html">Rules</a><a href="patchwork.html">Patchwork</a><a href="patchwork-feeds.html">Patchwork: Screamsheets</a><a href="patchwork-people.html">Patchwork: People</a><a href="patchwork-profile.html">Patchwork: Profile</a><a href="patchwork-desk.html">Patchwork: News Desk</a><a href="patchwork-rules.html">Patchwork: Rules</a><a href="heat.html">Trace &amp; Heat</a><a href="heat-owners.html">Heat: Owners</a><a href="heat-terminals.html">Heat: Terminals</a><a href="downtime-program.html">Downtime: Write a program</a></nav>
 <div class="application neon-home ${cls}"><header class="window-header"><i class="window-icon fa-solid fa-house-chimney-window"></i><h1>${title}</h1><i class="fa-solid fa-xmark"></i></header>
 <section class="window-content">${art(body)}</section></div>
 <script>
@@ -213,6 +213,10 @@ game.modules.delete("cpr-neon-hub");
   dive.uiState.dive = { mode: "run" };
   await writeFile(path.join(out, "dive.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
   game.user = game.users[0];
+  // the GM's portals on it: one of theirs a runner may close behind them, one only the GM closes
+  const { PortalOps } = await import("../scripts/home/portal-ops.js");
+  await PortalOps.cut(item.uuid, { floor: "a7", label: "Ambrosia back door", close: true });
+  await PortalOps.cut(item.uuid, { floor: "b5", passkey: "DOCK05", label: "Loading bay" });
   dive.uiState.dive = { mode: "architect", arch: item.uuid };
   await writeFile(path.join(out, "dive-architect.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
   await DiveOps.jackOut(actor);
@@ -226,6 +230,23 @@ game.modules.delete("cpr-neon-hub");
     const top = await DiveOps.buildFortress({ count: 5, shape: "rejoin", difficulty: "uncommon", demon: "efreet", name: "Arasaka Vault" }, die);
     dive.uiState.dive = { mode: "architect", arch: top.uuid, view: "fortress" };
     await writeFile(path.join(out, "dive-fortress.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 1000 }).replace("</body>", `${links}</body>`));
+    // the relay: Vex in through a GM's portal on a lower architecture's bottom floor (the HUD's place in the
+    // fortress, closing it behind her), then a portal of her own Inscribed there, to hand to a crewmate
+    const { PortalOps } = await import("../scripts/home/portal-ops.js");
+    const { makeActor } = await import("../tests/helpers/foundry.mjs");
+    Object.assign(makeActor({ name: "Nix", type: "character", system: {} }), { hasPlayerOwner: true });
+    Object.assign(makeActor({ name: "Rook", type: "character", system: {} }), { hasPlayerOwner: true });
+    const tree = DiveOps.arch(top);
+    const third = DiveOps.arch(fromUuidSync(DiveOps.arch(fromUuidSync(tree.below[0])).below[0]));
+    const gp = await PortalOps.cut(third.uuid, { floor: third.virus, label: "Vault service hatch", close: true });
+    game.user = game.users[1];
+    await DiveOps.jackIn(actor, third.uuid, { rig: "tub", band: 1, passkey: gp.passkey });
+    dice.next = [9];
+    await DiveOps.inscribe(actor);
+    dive.uiState.dive = { mode: "run" };
+    await writeFile(path.join(out, "dive-fortress-run.html"), page(`Deep Dive: ${actor.name}`, render("shell.hbs", await dive._prepareContext()), { width: 1280, height: 880 }).replace("</body>", `${links}</body>`));
+    game.user = game.users[0];
+    await DiveOps.jackOut(actor);
   }
   // a Bulletin Board: the GM's Architect over it, and Vex jacked into it
   const { BoardOps } = await import("../scripts/home/board-ops.js");
