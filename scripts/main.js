@@ -16,7 +16,7 @@ import { IPOps } from "./home/ip-ops.js";
 import { Deck } from "./apps/deck.js";
 import { Dive } from "./apps/dive.js";
 import { DiveApp } from "./apps/dive-app.js";
-import { DiveOps, DIVE_FLAG } from "./home/dive-ops.js";
+import { DiveOps, DIVE_FLAG, WATCH_HIT, WATCH_DAMAGE, WATCH_STRIKE } from "./home/dive-ops.js";
 import { HeldOps } from "./home/held-ops.js";
 import { HELD_FLAG } from "./data/held.js";
 import { BoardOps, BOARD_HIT, BOARD_DAMAGE } from "./home/board-ops.js";
@@ -162,6 +162,16 @@ Hooks.once("init", () => {
     boardTake: (actor, offerId) => BoardOps.take(actor, offerId),
     boardAttack: (actor, target, opts = {}) => BoardOps.attack(actor, target, opts),
     boardModerate: (item, postId, what) => BoardOps.moderate(item, postId, what),
+    /**
+     * Fighting Watchers. A runner: attackWatcher(actor, "w:<id>" | "o:<top's uuid>", { program })
+     * Zaps (no program) or runs a Rezzed Anti-Personnel Attacker at a Watcher they know of. GM:
+     * watcherActs(actor, key, "search" | "zap" | "program", { program: a NET_PROGRAMS key });
+     * hurtWatcher(item or uuid, key, { n, effect }); reviveWatcher(item or uuid, key).
+     */
+    attackWatcher: (actor, key, opts = {}) => DiveOps.attackWatcher(actor, key, opts),
+    watcherActs: (actor, key, what = "zap", opts = {}) => DiveOps.watcherActs(actor, key, what, opts),
+    hurtWatcher: (home, key, opts = {}) => DiveOps.hurtWatcher(home, key, opts),
+    reviveWatcher: (home, key) => DiveOps.reviveWatcher(home, key),
     /**
      * Data Caches. openCache(actor): what the cracked cache a runner stands on holds (the Eye-Dee
      * does this itself). GM: resetCaches(item) fills an architecture's caches again; makeDatashard(
@@ -801,6 +811,36 @@ function bindBoardCard(message, html) {
 }
 Hooks.on("renderChatMessage", (message, html) => bindBoardCard(message, html));
 Hooks.on("renderChatMessageHTML", (message, html) => bindBoardCard(message, html));
+
+/**
+ * A fight with a Watcher: the runner's damage button on their hit, the GM's on damage rolled (or
+ * an Effect) on a Watcher, and the GM's on a Watcher's Attacker that hit a runner.
+ */
+function bindWatchCard(message, html) {
+  const root = html?.[0] ?? html;
+  const hit = message.getFlag?.(MODULE_ID, WATCH_HIT);
+  const dmg = message.getFlag?.(MODULE_ID, WATCH_DAMAGE);
+  const strike = message.getFlag?.(MODULE_ID, WATCH_STRIKE);
+  if (!root?.querySelectorAll || (!hit && !dmg && !strike) || root.dataset?.nahWatch) return;
+  if (root.dataset) root.dataset.nahWatch = "1";
+  for (const button of root.querySelectorAll("[data-nah-watch]")) {
+    const what = button.dataset.nahWatch;
+    const mine = what === "damage" ? !!hit && !hit.done && (game.user.isGM || !!fromUuidSync(hit.attacker)?.isOwner)
+      : what === "apply" ? !!dmg && !dmg.done && game.user.isGM
+        : !!strike && !strike.done && game.user.isGM;
+    if (!mine) {
+      button.disabled = true;
+      continue;
+    }
+    button.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      button.disabled = true;
+      HomeOps.run(() => (what === "damage" ? DiveOps.damageWatcher(message) : what === "apply" ? DiveOps.applyToWatcher(message) : DiveOps.applyStrike(message)));
+    });
+  }
+}
+Hooks.on("renderChatMessage", (message, html) => bindWatchCard(message, html));
+Hooks.on("renderChatMessageHTML", (message, html) => bindWatchCard(message, html));
 
 /** The GM's buttons on malfunction cards (v12 passes jQuery, v13 an element). */
 function bindMalfunctionCard(message, html) {

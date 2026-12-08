@@ -2718,7 +2718,7 @@
         },
         "DownKnown": "No Quiet Jack In below: {who}, the overseer of {fortress}, already knows you're in.",
         "GmTitle": "Watchers here",
-        "GmHint": "Each on duty can Search once a Turn (Interface + Pathfinder + 1d10 against the runner's Interface + Cloak + 1d10) or Zap (Interface + 1d10 against theirs, 1d6 brain damage). The runner doesn't see this list.",
+        "GmHint": "Each on duty spends NET Actions each of the runner's Turns, as many as the runners' table gives its Interface (no immersion bonus). Search, once a Turn: one NET Action, Interface + Pathfinder (its See Ya in) + 1d10 against the runner's Interface + Cloak + 1d10. Zap: one, Interface + 1d10 against theirs, 1d6 brain damage. An Attacker it runs: two (Rez and run), each once a Round, its card's button applying what it does. One out of the NET does nothing until you bring it back. The runner doesn't see this list.",
         "Everywhere": "every architecture",
         "FloorAt": "floor {floor}",
         "HasSeen": "has seen them",
@@ -2745,7 +2745,75 @@
         "OverseerCellHint": "a Watcher in every architecture",
         "NodeWatchers": "{n} Watcher(s)",
         "NodeSysadmin": "sysadmin {name}",
-        "Saved": "Watchers saved."
+        "Saved": "Watchers saved.",
+        "isOut": "{who} is out of the NET.",
+        "noActions": "{who} has spent {used} of its {total} NET Actions this Turn: not enough for that ({n}).",
+        "broke": {
+          "arch": "<b>{name}</b> is no longer hidden: every Watcher in this architecture knows they're here.",
+          "fortress": "<b>{name}</b> is no longer hidden."
+        },
+        "shieldStops": "{program} stops it, and Derezzes.",
+        "noProgram": "{who} doesn't run {program}.",
+        "ranProgram": "{who} has already run {program} this Round.",
+        "program": {
+          "hit": "<b>{who}</b>'s <b>{program}</b> hits <b>{target}</b> ({them} vs {me}).",
+          "miss": "<b>{who}</b>'s <b>{program}</b> misses <b>{target}</b> ({them} vs {me}).",
+          "nothing": "<b>{who}</b> runs <b>{program}</b> at <b>{name}</b>, who has no Program Rezzed for it to hit."
+        },
+        "flakRunner": "Their Flak makes its ATK 0.",
+        "ApplyStrike": "Apply {program}",
+        "Effect": {
+          "program": "{program} takes {n}.",
+          "programDown": "{program} takes {n} and Derezzes.",
+          "noneToDestroy": "No Program on the deck for it to Destroy.",
+          "glued": "Stuck: no going deeper or safe Jack Out for {n} Round(s).",
+          "krash": "Their deck crashes: an unsafe Jack Out."
+        },
+        "unknown": "You don't know of that Watcher here.",
+        "notOnFloor": "{who} is on floor {floor}: go there to go for it.",
+        "notAntiPersonnel": "{program} only hits Programs: against a Netrunner it takes an Anti-Personnel Attacker (Chapter 10, NET Combat).",
+        "attack": {
+          "hit": "<b>{name}</b> hits <b>{who}</b> with {what}.",
+          "miss": "<b>{name}</b> goes for <b>{who}</b> with {what} and misses."
+        },
+        "flak": "{who}'s Flak made the Program's ATK 0.",
+        "ApplyEffect": "Apply {what} to {who}",
+        "damage": "<b>{name}</b>'s {what} on <b>{who}</b>: <b>{n}</b> damage.",
+        "shieldHolds": "<b>{who}</b>'s Shield stops it, and Derezzes.",
+        "hurt": "<b>{who}</b> takes <b>{n}</b> to the brain ({hp}/{max} HP).",
+        "hurtArmor": "<b>{who}</b>'s Armor takes 4 off: <b>{n}</b> to the brain ({hp}/{max} HP).",
+        "krashed": "<b>{who}</b>'s deck crashes: thrown out of the NET.",
+        "lostProgram": "<b>{who}</b>'s {program} is Destroyed.",
+        "slowed": "<b>{who}</b> has one NET Action less on <b>{name}</b>'s next Turn.",
+        "gmPlays": "What {what} does to it is the GM's to play.",
+        "down": {
+          "watcher": "<b>{who}</b> is out of the NET: it counts for no runner in {arch} (no contest, no Search, no Zap, no taking nodes back) until the GM brings it back.",
+          "overseer": "<b>{who}</b> is out of the NET: the fortress learns of no one new from it until the GM brings it back. Whoever it has already seen stays known."
+        },
+        "back": {
+          "watcher": "<b>{who}</b> is back in {arch}: HP full, its Programs back.",
+          "overseer": "<b>{who}</b> is back over the fortress: HP full, its Programs back."
+        },
+        "Cls": {
+          "booster": "Booster",
+          "defender": "Defender",
+          "antiPersonnel": "Anti-Personnel",
+          "antiProgram": "Anti-Program"
+        },
+        "NoActor": "none",
+        "HpCol": "HP",
+        "ProgramsCol": "Programs",
+        "ActorCol": "Played from",
+        "StateCol": "Now",
+        "HpNow": "HP {now}/{max}",
+        "HpShort": "HP {hp}",
+        "OutTag": "out of the NET",
+        "Revive": "Bring back",
+        "BodyHint": "HP is its brain: brain damage goes straight to it, and at 0 it's out of the NET (no contest, no Search or Zap, no taking nodes back) until you bring it back. Programs: what it runs, from the Item Compendium's list. Boosters add to its Cloak and Pathfinder (on top of the columns, which are anything else it has), Defenders stand between it and a runner's attack, Attackers are buttons on the runner's screen. Played from an actor: its Interface, HP and Programs are the actor's and damage goes to the actor; you still drive it.",
+        "KnownTitle": "Watchers you know of",
+        "KnownHint": "Netrunners you've met here, or who have seen you. On your floor (the overseer: anywhere in its fortress) you can Zap one, or run a Rezzed Anti-Personnel Attacker at it: a NET Action, your roll against its Interface + 1d10. Going for one gives you away.",
+        "NotNear": "not on your floor",
+        "Budget": "NET Actions {used}/{total}"
       },
       "Held": {
         "restored": "Still theirs from before, by a Virus: the Control Nodes on floors {floors} start taken.",
