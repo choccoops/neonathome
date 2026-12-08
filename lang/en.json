@@ -207,7 +207,8 @@
       "oneHanded": "One-handed weapons",
       "heavy": "Heavy weapons",
       "weapon": "Any weapon",
-      "pocket": "Gear / utility or one-handed weapons"
+      "pocket": "Gear / utility or one-handed weapons",
+      "hidden": "Weapons that aren't concealable, hidden"
     },
     "Severity": {
       "mild": "Mild",
@@ -2200,7 +2201,8 @@
         "brain": "{n} damage to the brain.",
         "brainArmor": "{n} damage to the brain (Armor took 4 of {rolled}).",
         "noise": "(+{n} for band {band})",
-        "uplink": "(−{n}: Satellite Uplink)"
+        "uplink": "(−{n}: Satellite Uplink)",
+        "doubled": "(doubled: the {deck} has no safety cutouts)"
       },
       "EffectName": "{ice}'s hit",
       "Demon": {
@@ -2210,6 +2212,10 @@
         "zapMiss": "<b>{demon}</b>'s Zap misses <b>{name}</b> ({them} vs {me})."
       },
       "Burnout": "<b>{name}</b> is past the rig's safe time: Burnout.",
+      "Cycling": "The {rig} hadn't finished cycling since the last dive (as long as that dive was under, an hour at most; Chapter 10, Dive Time): {n} of its safe Rounds are already spent, {left} left.",
+      "DeckIn": "The {deck} Rezzes {programs} for no NET Action.",
+      "ScoutFree": "Right after the Jack In, the {deck} runs it for no NET Action.",
+      "PhoenixMends": "The {deck} mends what this run destroyed: {programs}, back on the deck in working order.",
       "Out": {
         "safe": "<b>{name}</b> jacks out of <b>{arch}</b>.",
         "unsafe": "<b>{name}</b> is ejected from <b>{arch}</b>.",
@@ -2290,6 +2296,7 @@
       "FromSite": "On site, from a {rig}.",
       "FromBand": "Remote, from a {rig}: {band}. {pull}",
       "BathReach": "A {rig} can't reach that far: on site, or out to band {n}.",
+      "AccessOnly": "A {deck} only works within 2m of the architecture's access point: on site, never from afar (Item Compendium, Chapter 06).",
       "TooDeep": {
         "rank": "<b>{name}</b> tries a remote dive on <b>{arch}</b> below Interface 3, and the current takes them.",
         "pull": "<b>{name}</b> reaches for <b>{arch}</b> at band {band}, {n} past what the rig carries: nothing left to dive with, and the current takes them."
@@ -2501,7 +2508,7 @@
           "hidden": "Hidden"
         },
         "Edit": "The board",
-        "EditHint": "A regular or an offer with nothing written in it is dropped; tick the bin to remove one. An address or a passkey points at an architecture; a passkey offer hands over the key typed here (a portal's, or another board's door). A file gives the datashard picked or dropped on its row, or one made of its text. Who has taken an offer is kept with it.",
+        "EditHint": "A regular or an offer with nothing written in it is dropped; tick the bin to remove one. An address or a passkey points at an architecture; a passkey offer hands over the key typed here (a portal's, or another board's door); into an architecture it opens a portal onto the floor given (its key, like b5, or a depth on the trunk; blank: the bottom floor). A file gives the datashard picked or dropped on its row, or one made of its text. Who has taken an offer is kept with it.",
         "Save": "Save the board",
         "Theme": "Theme",
         "ThemeHint": "What it looks like, what it's for",
@@ -2513,6 +2520,8 @@
         "Remove": "Remove",
         "OfferKind": "Kind",
         "OfferText": "What it says",
+        "OfferFloor": "Floor",
+        "OfferFloorHint": "A passkey into an architecture: the floor its portal opens onto (a key like b5, or a depth on the trunk). Blank: the bottom floor.",
         "AddOffer": "Add an offer",
         "Fight": {
           "Title": "Nothing stops a fight",

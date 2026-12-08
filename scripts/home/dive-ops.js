@@ -5,7 +5,8 @@ import { HQ } from "./hq.js";
 import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
-  DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV
+  DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
+  fortressRoots, fortressMembers, floorFor
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 
@@ -19,6 +20,15 @@ export const ARCH_FLAG = "arch";
 export const DIVE_EXPIRES = "diveExpires";
 /** Decks whose unsafe Jack Out counts as safe: a Kirama Entry or Advanced Deck. */
 const SAFE_EXIT = /\bkirama\s+(?:entry|advanced)\b/i;
+/** Decks that double the brain damage their runner takes: a Kirama Training Deck, a Zetatech MicroMate (Item Compendium, Chapter 06). */
+const BRAIN_TWICE = /\b(?:kirama\s+training|zetatech\s+micromate)\b/i;
+/** A Kirama Training Deck: within 2m of an architecture's access point, so never a remote dive. */
+const ACCESS_ONLY = /\bkirama\s+training\b/i;
+/** Decks with a trick right after Jacking In: a free Pathfinder, a free Armor, two free Speedy Gonzalvez; and one that mends its Programs. */
+const SCOUT = /\bmicrotech\s+scout\b/i;
+const WARRIOR = /\bmicrotech\s+warrior\b/i;
+const KESTREL = /\bkestrel\s*2\b/i;
+const PHOENIX = /\braven\s+microcyb\s+phoenix\b/i;
 
 /** Actor flags: the portals a runner has Inscribed, the runners they've Tracked, and their 24-hour lockouts. */
 export const PORTALS_FLAG = "portals";
@@ -26,6 +36,15 @@ export const TRACKS_FLAG = "tracks";
 export const LOCKS_FLAG = "diveLocks";
 /** Actor flag: the addresses a runner knows (see normalizeAddresses): the private places they can dive from afar. */
 export const ADDRESSES_FLAG = "addresses";
+/**
+ * Actor flag: coming up for air (Dive Time). A chair cycles after a dive for as long as it was
+ * under, an hour at most, before its safe time starts again: { [rig id]: { used: safe Rounds
+ * spent, until: world seconds } }. An Ice Bath is refilled each dive instead.
+ */
+export const RIG_REST_FLAG = "rigRest";
+const CYCLE_MAX_MINUTES = 60;
+/** The chair a rig id is, whether it stands at home or in a Headquarters' bay. */
+const restKey = (id) => String(id ?? "").replace(/^hq:(?!bath$|cradle$)/, "item:");
 
 const now = () => Number(game.time?.worldTime) || 0;
 /** What a portal's passkey is made of (nothing that reads as something else). */
@@ -37,7 +56,7 @@ const shown = (r) => (r?.result && String(r.result) !== String(r.total) ? `${r.t
 /** A dive's rig as stored: its key (null: none), name, Range, safe Rounds (null: no limit), set-up minutes. */
 function normalizeRig(raw) {
   const key = rigKey(raw?.kind);
-  if (!key) return { kind: null, name: "", range: 0, rounds: 0, setup: 0, suite: false, lined: false };
+  if (!key) return { kind: null, name: "", range: 0, rounds: 0, setup: 0, suite: false, lined: false, used: 0, id: "", bay: false, hq: "" };
   const base = rigOf(key);
   // a dive begun before Dive Rounds has no count of its own: the catalogue's
   const rounds = raw.rounds === null ? null : raw.rounds === undefined ? base.rounds : Math.max(0, Math.floor(Number(raw.rounds) || 0));
@@ -49,7 +68,14 @@ function normalizeRig(raw) {
     setup: Math.max(0, Math.floor(Number(raw.setup ?? base.setup) || 0)),
     // one of a Headquarters' Deep Dive Suite (its line already reaches a band further: no Long Distance Link on top)
     suite: !!raw.suite,
-    lined: !!raw.lined
+    lined: !!raw.lined,
+    // safe Rounds already spent when they jacked in: the chair hadn't finished cycling since the last dive
+    used: Math.max(0, Math.floor(Number(raw.used) || 0)),
+    // which of rigs() it is ("": a dive from before this was kept)
+    id: String(raw.id ?? ""),
+    // one of a Headquarters' chair bays, and which Headquarters (an older dive: a suite's rig that isn't its bath or cradle)
+    bay: raw.bay === undefined ? !!raw.suite && !RIGS[key].bath && key !== "cradle" : !!raw.bay,
+    hq: String(raw.hq ?? "")
   };
 }
 
@@ -96,6 +122,10 @@ export function normalizeDive(raw) {
     once: raw.once && typeof raw.once === "object" ? { ...raw.once } : {},
     // a Data Fortress: the architectures gone down through to get here, top first
     above: (Array.isArray(raw.above) ? raw.above : []).filter((l) => l && typeof l === "object" && l.arch).map(normalizeLevel),
+    // and the ones below gone back up out of this dive, as they were left (a dive from before: none)
+    visited: (Array.isArray(raw.visited) ? raw.visited : []).filter((l) => l && typeof l === "object" && l.arch).map(normalizeLevel),
+    // Programs destroyed this dive, and the deck they were on (a Raven Microcyb Phoenix mends them)
+    lost: (Array.isArray(raw.lost) ? raw.lost : []).filter((x) => x && typeof x === "object" && x.id).map((x) => ({ id: String(x.id), deck: String(x.deck ?? "") })),
     log: Array.isArray(raw.log) ? raw.log.slice(-40) : [],
     startedAt: Number(raw.startedAt) || 0
   };
@@ -148,15 +178,39 @@ export const DiveOps = {
   async save(item, layout) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const arch = normalizeArch(layout);
-    // a Data Fortress: two to six architectures, 60 floors top to bottom, and no going round in circles
-    if (arch.below.length) {
-      const f = fortress({ ...arch, uuid: item.uuid }, (u) => (u === item.uuid ? { ...arch, uuid: u } : this.arch(fromUuidSync(u))));
+    // a Data Fortress: two to six architectures, 60 floors top to bottom, and no going round in
+    // circles; checked from the top of every fortress this one is part of, whichever member changed
+    const edited = { ...arch, uuid: item.uuid };
+    const all = [...this._allArchs().filter((a) => a.uuid !== item.uuid), edited];
+    const get = (u) => all.find((a) => a.uuid === u) ?? this.arch(fromUuidSync(u));
+    for (const top of [edited, ...fortressRoots(item.uuid, all)]) {
+      if (!top.below.length) continue;
+      const f = fortress(top, get);
       if (f.error) throw new RuleBlock(L(`NEONHOME.Dive.Fortress.${f.error}`, { n: f.archs.length, floors: f.floors }));
     }
     await item.update({ "system.floors": cprFloors(arch), [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
-    // anyone under in it now runs the new layout
+    await this._relayout(item.uuid, arch);
+  },
+
+  /** Every NET Architecture in the world, read (the players' clients have them all too, seen or not). */
+  _allArchs() {
+    return (game.items?.filter?.((i) => i.type === "netarch") ?? []).map((i) => this.arch(i)).filter(Boolean);
+  },
+
+  /**
+   * Anyone under in an architecture now runs its new layout: where they are, and the copies a dive
+   * keeps of a fortress's architectures above them (their ICE on an unsafe Jack Out) and below.
+   */
+  async _relayout(uuid, arch) {
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
-      if (this.dive(a)?.arch === item.uuid) await a.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.layout`]: arch });
+      const dive = this.dive(a);
+      if (!dive) continue;
+      const changes = {};
+      if (dive.arch === uuid) changes[`flags.${MODULE_ID}.${DIVE_FLAG}.layout`] = arch;
+      for (const key of ["above", "visited"]) {
+        if (dive[key].some((l) => l.arch === uuid)) changes[`flags.${MODULE_ID}.${DIVE_FLAG}.${key}`] = dive[key].map((l) => (l.arch === uuid ? { ...l, layout: arch } : l));
+      }
+      if (Object.keys(changes).length) await a.update(changes);
     }
   },
 
@@ -166,9 +220,7 @@ export const DiveOps = {
    */
   async _write(item, arch) {
     await item.update({ [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
-    for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
-      if (this.dive(a)?.arch === item.uuid) await a.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.layout`]: arch });
-    }
+    await this._relayout(item.uuid, arch);
   },
 
   /** GM: put what was taken from an architecture's Data Caches back (they fill again). */
@@ -333,8 +385,15 @@ export const DiveOps = {
       if (suite.chairs) {
         const bonus = Math.max(0, Math.floor(Number(suite.chairs.rangeBonus) || 0));
         const mult = Number(suite.chairs.safeMultiplier) || 1;
-        for (const { item, rig } of owned.filter((x) => !RIGS[x.rig.key].bath)) {
-          out.push({ ...rigOf(rig.key, { ...rig, range: Math.min(5, rig.range + bonus), minutes: rig.minutes === null ? null : Math.floor(rig.minutes * mult), name: L("NEONHOME.Dive.Suite.chair", { rig: rig.name, hq }) }), id: `hq:${item.id}`, source: "hq", suite: true, lined: bonus > 0 && !suite.chairs.stacksWithLink, ice: 0 });
+        // bays for so many chairs (two, Chapter 13), less the ones crewmates are diving from now
+        const bays = Math.max(0, Math.floor(Number(suite.chairs.bays ?? 2) || 0));
+        const hqId = String(suite.hq?.id ?? "");
+        const taken = (game.actors?.filter?.((a) => a.type === "character" && a.id !== actor?.id) ?? []).filter((a) => {
+          const r = this.dive(a)?.rig;
+          return r?.bay && (!r.hq || !hqId || r.hq === hqId);
+        }).length;
+        for (const { item, rig } of owned.filter((x) => !RIGS[x.rig.key].bath).slice(0, Math.max(0, bays - taken))) {
+          out.push({ ...rigOf(rig.key, { ...rig, range: Math.min(5, rig.range + bonus), minutes: rig.minutes === null ? null : Math.floor(rig.minutes * mult), name: L("NEONHOME.Dive.Suite.chair", { rig: rig.name, hq }) }), id: `hq:${item.id}`, source: "hq", suite: true, lined: bonus > 0 && !suite.chairs.stacksWithLink, ice: 0, bay: true, hq: hqId });
         }
       }
       if (suite.cradle) out.push({ ...rigOf("cradle", { range: suite.cradle.range, minutes: suite.cradle.safeMinutes, slots: suite.cradle.slots, decks: suite.cradle.decks, name: L("NEONHOME.Dive.Suite.cradle", { hq }) }), id: "hq:cradle", source: "hq", suite: true, lined: true, ice: 0 });
@@ -399,14 +458,16 @@ export const DiveOps = {
   clock(actor, dive) {
     const st = Downtime.state(actor);
     const timed = !dive?.live && st.active && st.source === "hub";
-    const safe = !dive?.rig?.kind ? 0 : dive.rig.rounds === null ? null : Math.max(0, dive.rig.rounds - dive.round);
+    // the safe Rounds spent: this dive's, and any the chair still carried when they jacked in
+    const spent = (dive?.round ?? 1) + (dive?.rig?.used ?? 0);
+    const safe = !dive?.rig?.kind ? 0 : dive.rig.rounds === null ? null : Math.max(0, dive.rig.rounds - spent);
     return {
       timed,
       // Rounds after this one the downtime still pays for
       downtime: timed ? Math.floor(Math.max(0, st.left) / DIVE_ROUND_MINUTES) : null,
       safe,
-      burning: !dive?.rig?.kind || (dive.rig.rounds !== null && dive.round > dive.rig.rounds),
-      lastSafe: safe === 0 && !!dive?.rig?.kind && dive.round === dive.rig.rounds,
+      burning: !dive?.rig?.kind || (dive.rig.rounds !== null && spent > dive.rig.rounds),
+      lastSafe: safe === 0 && !!dive?.rig?.kind && spent === dive.rig.rounds,
       lastDowntime: timed && st.left < DIVE_ROUND_MINUTES
     };
   },
@@ -458,6 +519,8 @@ export const DiveOps = {
     const gear = this.gear(actor);
     const far = reach({ rank, range: chosen?.range ?? 0, band, link: gear.link && !chosen?.lined, pro: gear.pro });
     if (far.remote && chosen && RIGS[chosen.key].bath && far.over > 0 && !gm) throw new RuleBlock(L("NEONHOME.Dive.BathReach", { rig: chosen.name, n: far.reach }));
+    // a Kirama Training Deck has to be within 2m of the access point
+    if (far.remote && ACCESS_ONLY.test(deck?.name ?? "") && !gm) throw new RuleBlock(L("NEONHOME.Dive.AccessOnly", { deck: deck.name }));
     // a portal: the passkey of one cut into this architecture
     // (typed, or the one that came with its address)
     const cut = isBoard ? [] : this.portals(arch.uuid).filter((x) => floorOf(arch, x.floor));
@@ -483,7 +546,7 @@ export const DiveOps = {
       return null;
     }
     const dive = normalizeDive({ arch: arch.uuid, name: arch.name, startedAt: now(), layout: arch });
-    dive.rig = normalizeRig(chosen ? { kind: chosen.key, name: chosen.name, range: chosen.range, rounds: chosen.rounds, setup: chosen.setup, suite: chosen.suite, lined: chosen.lined } : null);
+    dive.rig = normalizeRig(chosen ? { kind: chosen.key, name: chosen.name, range: chosen.range, rounds: chosen.rounds, setup: chosen.setup, suite: chosen.suite, lined: chosen.lined, id: chosen.id, bay: !!chosen.bay, hq: chosen.hq ?? "", used: this._resting(actor, chosen) } : null);
     dive.live = !!live;
     dive.band = far.band;
     dive.pull = far.pull;
@@ -517,6 +580,17 @@ export const DiveOps = {
       const open = this.portals(arch.uuid).filter((x) => floorOf(arch, x.floor));
       if (open.length) verdict += ` ${L("NEONHOME.Dive.Special.wayfinderIn", { rig: esc(dive.rig.name), floors: open.map((x) => floorOf(arch, x.floor).depth).join(", ") })}`;
     }
+    // the deck's own tricks right after Jacking In: one Armor (a Microtech Warrior), two Speedy Gonzalvez (a Kestrel 2)
+    const deckName = deck?.name ?? "";
+    const free = WARRIOR.test(deckName) ? { re: /^armor$/i, n: 1 } : KESTREL.test(deckName) ? { re: /^speedy gonzalvez$/i, n: 2 } : null;
+    if (free) {
+      const mine = this.programs(actor).filter((x) => free.re.test(x.name));
+      const up = mine.filter((x) => !x.system?.isRezzed).slice(0, Math.max(0, free.n - mine.filter((x) => x.system?.isRezzed).length));
+      for (const p of up) await p.update({ "system.isRezzed": true });
+      if (up.length) verdict += ` ${L("NEONHOME.Dive.DeckIn", { deck: esc(deckName), programs: up.map((x) => esc(x.name)).join(", ") })}`;
+    }
+    // a chair that hadn't finished cycling since the last dive: its safe time goes on from there
+    if (dive.rig.used) verdict += ` ${L("NEONHOME.Dive.Cycling", { rig: esc(dive.rig.name), n: dive.rig.used, left: this.clock(actor, dive).safe })}`;
     const where = far.remote ? L("NEONHOME.Dive.FromBand", { rig: esc(dive.rig.name || L("NEONHOME.Dive.NoRigShort")), band: L(`NEONHOME.Dive.Band.${far.band}`), pull: far.pull ? L("NEONHOME.Dive.PullNote", { n: far.pull }) : "" }) : L("NEONHOME.Dive.FromSite", { rig: esc(dive.rig.name || L("NEONHOME.Dive.NoRigShort")) });
     verdict += ` <small>${where}${dive.live ? ` ${L("NEONHOME.Dive.LiveNote")}` : timed ? ` ${L("NEONHOME.Dive.TimeNote", { time: formatMinutes(minutes) })}` : ""}</small>`;
     if (ice) await CPR.changeWealth(actor, -ice, L("NEONHOME.Dive.IceLedger"));
@@ -524,7 +598,33 @@ export const DiveOps = {
     this._log(dive, verdict);
     await this._save(actor, dive);
     await ChatMessage.create({ content: `${html}${HomeOps._card("fa-solid fa-plug", check + verdict)}`, speaker: ChatMessage.getSpeaker({ actor }) });
-    return dive;
+    // no rig, or a chair with its safe time already spent: Burnout from the start of the first Turn
+    if (this.clock(actor, dive).burning && !RIGS[dive.rig.kind]?.noBurnout) await this._burnout(actor);
+    return this.dive(actor);
+  },
+
+  /** Burnout (Dive Time): 1d6 brain damage at the start of the runner's Turn. */
+  async _burnout(actor) {
+    const rolls = [];
+    const text = await this.brain(actor, "1d6", rolls);
+    await this._card(actor, L("NEONHOME.Dive.Burnout", { name: esc(actor.name) }) + ` ${text}`, "fa-solid fa-temperature-high", rolls);
+  },
+
+  /** The safe Rounds a rig still carries from the last dive, if it hasn't finished cycling (an Ice Bath is refilled: none). */
+  _resting(actor, rig) {
+    if (!rig?.key || RIGS[rig.key]?.bath || rig.rounds === null) return 0;
+    const rest = actor?.getFlag?.(MODULE_ID, RIG_REST_FLAG) ?? {};
+    const r = rest[restKey(rig.id)] ?? rest[`kind:${rig.key}`];
+    return r && (Number(r.until) || 0) > now() ? Math.max(0, Math.floor(Number(r.used) || 0)) : 0;
+  },
+
+  /** Out of a dive: the chair cycles for as long as it was under (an hour at most) before its safe time starts again. */
+  async _rest(actor, dive) {
+    if (!dive.rig.kind || RIGS[dive.rig.kind]?.bath || dive.rig.rounds === null) return;
+    const used = dive.rig.used + dive.round;
+    const minutes = Math.min(CYCLE_MAX_MINUTES, used * DIVE_ROUND_MINUTES);
+    const rest = actor.getFlag(MODULE_ID, RIG_REST_FLAG);
+    await actor.setFlag(MODULE_ID, RIG_REST_FLAG, { ...(rest && typeof rest === "object" ? rest : {}), [restKey(dive.rig.id) || `kind:${dive.rig.kind}`]: { used, until: now() + minutes * 60 } });
   },
 
   /** A Quiet Jack In (at the door, and at every architecture of a fortress): Cloak against the Demon watching. */
@@ -661,12 +761,15 @@ export const DiveOps = {
       await this._card(actor, L("NEONHOME.Dive.Operate", { name: esc(actor.name), text: esc(text || "") }), "fa-solid fa-gamepad");
       return { ok: true };
     }
-    this._spend(dive, 1);
+    // a Microtech Scout: one Pathfinder right after Jacking In (the first Turn) costs no NET Action
+    const scout = action === "pathfinder" && dive.round === 1 && !dive.once.scout && SCOUT.test(CPR.netrunning(actor).deck?.name ?? "");
+    if (scout) dive.once.scout = true;
+    else this._spend(dive, 1);
     // Skunks still up on this floor make Sliding harder
     const mods = action === "slide" ? (st.ice ?? []).filter((i) => i.id === "skunk" && !i.derezzed).map(() => ({ value: -2, source: "Skunk" })) : [];
     const me = await this._roll(actor, dive, { ability, event, mods });
     if (!me) {
-      dive.turn.used -= 1;
+      if (!scout) dive.turn.used -= 1;
       return null;
     }
     let ok = false;
@@ -717,6 +820,7 @@ export const DiveOps = {
         ok = true;
         against = null;
         verdict = L("NEONHOME.Dive.Result.pathfinder", { name: esc(actor.name), n: found.length });
+        if (scout) verdict += ` ${L("NEONHOME.Dive.ScoutFree", { deck: esc(CPR.netrunning(actor).deck?.name ?? "") })}`;
         break;
       }
       case "slide": {
@@ -763,8 +867,9 @@ export const DiveOps = {
         const target = Number(dv) || DIFFICULTIES[arch.difficulty].dv;
         ok = me.total > target;
         against = `DV${target}`;
-        // at the deepest floor of a Data Fortress, a Virus reaches every architecture in it
-        const all = dive.above.length && !arch.below.length ? [...dive.above.map((l) => l.name), arch.name] : null;
+        // at the deepest floor of a Data Fortress, a Virus reaches every architecture in it: every
+        // branch, however the runner got here (down the chain, or through a portal)
+        const all = arch.below.length ? null : this._fortressNames(dive, arch);
         if (ok) dive.virus = { text: String(text ?? ""), total: me.total, reach: all };
         verdict = L(`NEONHOME.Dive.Result.virus.${ok ? "ok" : "fail"}`, { name: esc(actor.name), dv: target, text: esc(text) });
         if (ok && all) verdict += ` ${L("NEONHOME.Dive.Fortress.virus", { archs: all.map(esc).join(", ") })}`;
@@ -1046,13 +1151,17 @@ export const DiveOps = {
     const noise = band ? band : 0;
     const uplink = band === 5 && (far ? far.uplink : gear?.uplink) ? 3 : 0;
     const armor = this.programs(actor).some((p) => p.system?.isRezzed && /^armor$/i.test(p.name));
-    const n = Math.max(0, r.total + noise - uplink - (armor ? 4 : 0));
+    // a Kirama Training Deck or a Zetatech MicroMate: all of it doubled
+    const deckName = CPR.netrunning(actor).deck?.name ?? "";
+    const twice = BRAIN_TWICE.test(deckName);
+    const n = Math.max(0, r.total + noise - uplink - (armor ? 4 : 0)) * (twice ? 2 : 1);
     const hp = CPR.hp(actor);
     const left = Math.max(0, hp.value - n);
     await actor.update({ "system.derivedStats.hp.value": left });
     let text = L(`NEONHOME.Dive.Effect.brain${armor ? "Armor" : ""}`, { n, rolled: r.total });
     if (noise) text += ` ${L("NEONHOME.Dive.Effect.noise", { n: noise, band })}`;
     if (uplink) text += ` ${L("NEONHOME.Dive.Effect.uplink", { n: uplink })}`;
+    if (twice) text += ` ${L("NEONHOME.Dive.Effect.doubled", { deck: esc(deckName) })}`;
     if (dive && n) text += await this._wounded(actor, dive, gear, { value: left, max: hp.max });
     return text;
   },
@@ -1093,8 +1202,29 @@ export const DiveOps = {
 
   async _destroyProgram(actor, program) {
     const { deck } = CPR.netrunning(actor);
-    if (deck && program.system?.isInstalled) await CPR.uninstall(deck, [program]);
+    const onDeck = !!deck && !!program.system?.isInstalled;
+    if (onDeck) await CPR.uninstall(deck, [program]);
     await HomeOps._patchFlag(program, { condition: "destroyed" });
+    // kept with the dive: a Raven Microcyb Phoenix mends what its run destroyed
+    const dive = this.dive(actor);
+    if (dive && onDeck) await actor.update({ [`flags.${MODULE_ID}.${DIVE_FLAG}.lost`]: [...dive.lost, { id: program.id, deck: deck.id }] });
+  },
+
+  /** A Raven Microcyb Phoenix, after a safe Jack Out: every Program destroyed on it this run back, whole. Returns what to say of it. */
+  async _phoenix(actor, dive) {
+    const { deck } = CPR.netrunning(actor);
+    if (!deck || !PHOENIX.test(deck.name ?? "") || !dive.lost.length) return "";
+    const back = [];
+    for (const { id, deck: was } of dive.lost) {
+      const p = actor.items.get(id);
+      if (!p || (was && was !== deck.id)) continue;
+      await HomeOps._patchFlag(p, { condition: "" });
+      const max = Number(p.system?.rez?.max);
+      if (Number.isFinite(max) && max > 0) await p.update({ "system.rez.value": max });
+      if (!p.system?.isInstalled) await CPR.install(deck, [p]).catch((err) => console.warn(`${MODULE_ID} | the Phoenix couldn't put ${p.name} back on the deck`, err));
+      back.push(p.name);
+    }
+    return back.length ? ` ${L("NEONHOME.Dive.PhoenixMends", { deck: esc(deck.name), programs: back.map(esc).join(", ") })}` : "";
   },
 
   /** INT, REF, DEX or MOVE down for an hour (world time), as an effect on the character. */
@@ -1163,11 +1293,7 @@ export const DiveOps = {
     await this._save(actor, dive);
     const clock = this.clock(actor, dive);
     // past the rig's safe time (or diving with no rig at all, on the GM's say-so): Burnout
-    if (clock.burning && !RIGS[dive.rig.kind]?.noBurnout) {
-      const rolls = [];
-      const text = await this.brain(actor, "1d6", rolls);
-      await this._card(actor, L("NEONHOME.Dive.Burnout", { name: esc(actor.name) }) + ` ${text}`, "fa-solid fa-temperature-high", rolls);
-    }
+    if (clock.burning && !RIGS[dive.rig.kind]?.noBurnout) await this._burnout(actor);
     // the last Round of each: leave one for the door
     const warn = [clock.lastSafe ? L("NEONHOME.Dive.LastSafe", { rig: esc(dive.rig.name) }) : "", clock.lastDowntime ? L("NEONHOME.Dive.LastDowntime") : ""].filter(Boolean);
     if (warn.length) await this._card(actor, `<b>${esc(actor.name)}</b>: ${warn.join(" ")}`, "fa-solid fa-hourglass-half");
@@ -1203,7 +1329,15 @@ export const DiveOps = {
     if (unsafe && !cushioned) {
       // every enemy Black ICE met and still Rezzed hits on the way out (ICE that never noticed a hidden runner doesn't)
       const here = await this._arch(dive);
-      const levels = [{ arch: here, floors: dive.floors }, ...dive.above.map((l) => ({ arch: l.layout, floors: l.floors }))];
+      // the architectures above as they are now (the GM may have changed them), else the dive's copies
+      const live = (l) => {
+        try {
+          return this.arch(fromUuidSync(l.arch)) ?? l.layout;
+        } catch {
+          return l.layout;
+        }
+      };
+      const levels = [{ arch: here, floors: dive.floors }, ...dive.above.map((l) => ({ arch: live(l), floors: l.floors }))];
       for (const lvl of levels) {
         const hits = [];
         for (const [key, st] of Object.entries(lvl.floors)) {
@@ -1212,17 +1346,34 @@ export const DiveOps = {
           });
         }
         for (const [key, i] of hits) {
-          if (lvl.arch && floorOf(lvl.arch, key)) await this.applyIce(actor, key, i, { leaving: true, level: lvl });
+          // only ICE still on its floor: what the GM took out doesn't hit
+          const floor = lvl.arch ? floorOf(lvl.arch, key) : null;
+          if (floor?.kind === "ice" && floor.ice[i] === lvl.floors[key].ice[i].id) await this.applyIce(actor, key, i, { leaving: true, level: lvl });
         }
       }
     }
+    const left = this.dive(actor) ?? dive;
+    const mended = unsafe ? "" : await this._phoenix(actor, left);
     await actor.unsetFlag(MODULE_ID, DIVE_FLAG);
-    await this._card(actor, L(`NEONHOME.Dive.Out.${cushioned ? "cushioned" : unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name), deck: esc(deck?.name ?? "") }), "fa-solid fa-plug-circle-xmark");
+    await this._rest(actor, left);
+    await this._card(actor, L(`NEONHOME.Dive.Out.${cushioned ? "cushioned" : unsafe ? "unsafe" : "safe"}`, { name: esc(actor.name), arch: esc(dive.name), deck: esc(deck?.name ?? "") }) + mended, "fa-solid fa-plug-circle-xmark");
   },
 
   /* ---------------------------------------- */
   /*  Data Fortresses                         */
   /* ---------------------------------------- */
+
+  /**
+   * The names of every architecture in the Data Fortresses this one is part of, tops first (null:
+   * it's in none). Read from the world's items; a player's client also has the dive's own copies.
+   */
+  _fortressNames(dive, arch) {
+    const all = this._allArchs();
+    for (const l of [...dive.above, ...dive.visited]) if (l.layout && !all.some((a) => a.uuid === l.arch)) all.push({ ...l.layout, name: l.layout.name || l.name, uuid: l.arch });
+    if (!all.some((a) => a.uuid === arch.uuid)) all.push(arch);
+    const members = fortressMembers(arch.uuid, all);
+    return members.length > 1 ? members.map((u) => all.find((a) => a.uuid === u)?.name ?? "?") : null;
+  },
 
   /** The architectures under the one the runner's in, once they stand on its bottom floor with nothing in the way. */
   async deeper(actor) {
@@ -1237,7 +1388,9 @@ export const DiveOps = {
   /**
    * Go down from the bottom floor into the next architecture of a Data Fortress. It costs nothing,
    * but they arrive seen unless they make a new Quiet Jack In there (one NET Action, against its
-   * own Demon). What was done above is kept: its ICE still hits on an unsafe Jack Out.
+   * own Demon). What was done above is kept: its ICE still hits on an unsafe Jack Out. An
+   * architecture already run this dive and gone back up out of is found as it was left (its
+   * Passwords open, its ICE as hurt as it was, its Files taken): only Jacking Out resets it.
    */
   async descend(actor, archUuid, { quiet = false, event = null } = {}) {
     const dive = this.dive(actor);
@@ -1246,9 +1399,12 @@ export const DiveOps = {
     if (!next) throw new RuleBlock(L("NEONHOME.Dive.Fortress.notHere"));
     if (dive.turn.locked && !game.user.isGM) throw new RuleBlock(L("NEONHOME.Dive.Locked"));
     const from = await this._arch(dive);
+    const kept = dive.visited.find((l) => l.arch === next.uuid) ?? null;
     dive.above = [...dive.above, normalizeLevel({ ...dive, layout: dive.layout ?? from })];
-    Object.assign(dive, normalizeLevel({ arch: next.uuid, name: next.name, layout: next }));
-    dive.demon = next.demon ? { rez: DEMONS[next.demon.type].rez, derezzed: false } : null;
+    dive.visited = dive.visited.filter((l) => l.arch !== next.uuid);
+    // they come in at the top, seen until a Quiet Jack In says otherwise
+    Object.assign(dive, normalizeLevel({ ...(kept ?? {}), arch: next.uuid, name: next.name, at: null, stealth: "seen", layout: next }));
+    dive.demon = kept?.demon ?? (next.demon ? { rez: DEMONS[next.demon.type].rez, derezzed: false } : null);
     let html = "";
     let check = "";
     let verdict = L("NEONHOME.Dive.Fortress.down", { name: esc(actor.name), arch: esc(next.name), from: esc(from.name) });
@@ -1271,6 +1427,8 @@ export const DiveOps = {
     if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
     if (!dive.above.length || dive.at) throw new RuleBlock(L("NEONHOME.Dive.Fortress.notTop"));
     const up = dive.above.at(-1);
+    // the one left is kept as it is, should they come back down this dive
+    dive.visited = [...dive.visited.filter((l) => l.arch !== dive.arch), normalizeLevel(dive)];
     dive.above = dive.above.slice(0, -1);
     Object.assign(dive, up);
     this._log(dive, L("NEONHOME.Dive.Fortress.up", { arch: up.name }));
@@ -1288,6 +1446,17 @@ export const DiveOps = {
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
       const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
       for (const x of Array.isArray(list) ? list : []) if (x?.arch === archUuid && x.passkey) out.push({ ...x, by: a.name, owner: a.id });
+    }
+    // and the GM's own, sold as passkeys on a Bulletin Board: each opens onto the floor its offer names
+    let target = null;
+    for (const b of this._allArchs()) {
+      if (b.kind !== "board") continue;
+      for (const o of b.board.offers) {
+        if (o.kind !== "passkey" || o.arch !== archUuid || !o.passkey) continue;
+        target ??= this.arch(fromUuidSync(archUuid));
+        if (!target || target.kind === "board") continue;
+        out.push({ arch: archUuid, archName: target.name, floor: floorFor(target, o.floor), passkey: o.passkey, at: 0, by: b.name, owner: null, board: b.uuid, offer: o.id });
+      }
     }
     return out;
   },
@@ -1378,9 +1547,17 @@ export const DiveOps = {
   /** GM: close a portal (they don't last: big systems hunt for them). */
   async closePortal(passkey) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const key = String(passkey ?? "").trim().toUpperCase();
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
       const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
-      if (Array.isArray(list) && list.some((x) => x.passkey === passkey)) await a.setFlag(MODULE_ID, PORTALS_FLAG, list.filter((x) => x.passkey !== passkey));
+      if (Array.isArray(list) && list.some((x) => x.passkey === key)) await a.setFlag(MODULE_ID, PORTALS_FLAG, list.filter((x) => x.passkey !== key));
+    }
+    // one the GM sold on a board: the offer stays (who took it is kept), its key opens nothing now
+    for (const item of game.items?.filter?.((i) => i.type === "netarch") ?? []) {
+      const b = this.arch(item);
+      if (b?.kind !== "board" || !b.board.offers.some((o) => o.kind === "passkey" && o.passkey === key && this.arch(fromUuidSync(o.arch))?.kind !== "board")) continue;
+      const offers = b.board.offers.map((o) => (o.kind === "passkey" && o.passkey === key && this.arch(fromUuidSync(o.arch))?.kind !== "board" ? { ...o, passkey: "" } : o));
+      await this._write(item, normalizeArch({ ...b, board: { ...b.board, offers } }));
     }
   },
 

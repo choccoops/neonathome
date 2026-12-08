@@ -12,7 +12,7 @@ export const CATEGORIES = ["heavy", "twoHanded", "oneHanded", "ammo", "utility",
 export const ARMOR_CLASSES = ["unarmored", "light", "medium", "heavy", "flak", "metalgear", "acpa"];
 
 /** What a bonus carry pool takes. "any" takes everything. */
-export const POOL_ACCEPTS = ["any", "ammo", "pistolAmmo", "utility", "pistol", "twoHanded", "oneHanded", "heavy", "weapon", "pocket", "twoHands"];
+export const POOL_ACCEPTS = ["any", "ammo", "pistolAmmo", "utility", "pistol", "twoHanded", "oneHanded", "heavy", "weapon", "pocket", "twoHands", "hidden"];
 
 /** Accept keys that take more than one kind of thing. Every other key takes the tag of its name. */
 export const ACCEPT_TAGS = {
@@ -170,8 +170,20 @@ export function itemFlag(item, moduleId) {
   if (!flag.carry.pools.length && !flag.carry.group && BACK_HOLSTER.test(countsAs(item))) {
     return normalizeItemFlag({ ...item?.flags?.[moduleId]?.item, carry: { group: "backHolster", pools: [{ slots: 1, accepts: "twoHands", label: "", one: true }] } });
   }
+  // A Trench Coat or an Armored Trench Coat (Item Compendium, Chapter 03) from Neon Hub: it hides one weapon that isn't concealable.
+  if (!flag.carry.conceals && TRENCH_COAT.test(countsAs(item))) {
+    const raw = item?.flags?.[moduleId]?.item ?? {};
+    return normalizeItemFlag({ ...raw, carry: { ...(raw.carry ?? {}), conceals: 1 } });
+  }
+  // Its Tech Upgrade is sewn into the coat: it isn't carried on its own.
+  if (!flag.category && COAT_UPGRADE.test(countsAs(item))) return normalizeItemFlag({ ...item?.flags?.[moduleId]?.item, category: "none" });
   return flag;
 }
+
+/** The coats that hide a weapon that isn't concealable; and the Tech Upgrade that lets the armored one hide a second. */
+export const TRENCH_COAT = /^(?:armored\s+)?trench\s+coat$/i;
+export const ARMORED_COAT = /^armored\s+trench\s+coat$/i;
+export const COAT_UPGRADE = /^armored\s+trench\s+coat\s+upgrade$/i;
 
 /** The gear that holds one two-handed weapon on the back at no carry cost. */
 export const BACK_HOLSTER = /^magnetic back holster$/i;

@@ -140,7 +140,7 @@
           </tbody>
         </table>
         <table>
-          <thead><tr><th>{{localize "NEONHOME.Dive.Board.OfferKind"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.Board.OfferText"}}</th><th>eb</th><th>{{localize "NEONHOME.Dive.Architecture"}}</th><th>{{localize "NEONHOME.Dive.Board.Passkey"}}</th><th>{{localize "NEONHOME.Dive.ShardCol"}}</th><th><i class="fa-solid fa-trash" data-tooltip="{{localize 'NEONHOME.Dive.Board.Remove'}}"></i></th></tr></thead>
+          <thead><tr><th>{{localize "NEONHOME.Dive.Board.OfferKind"}}</th><th>{{localize "NEONHOME.Dive.LabelCol"}}</th><th>{{localize "NEONHOME.Dive.Board.OfferText"}}</th><th>eb</th><th>{{localize "NEONHOME.Dive.Architecture"}}</th><th>{{localize "NEONHOME.Dive.Board.Passkey"}}</th><th data-tooltip="{{localize 'NEONHOME.Dive.Board.OfferFloorHint'}}">{{localize "NEONHOME.Dive.Board.OfferFloor"}}</th><th>{{localize "NEONHOME.Dive.ShardCol"}}</th><th><i class="fa-solid fa-trash" data-tooltip="{{localize 'NEONHOME.Dive.Board.Remove'}}"></i></th></tr></thead>
           <tbody>
           {{#each offers}}
           <tr data-offer-row="{{id}}" {{#if taken}}data-tooltip="{{localize 'NEONHOME.Dive.Board.TakenBy' names=taken}}"{{/if}}>
@@ -150,6 +150,7 @@
             <td><input type="number" name="price" value="{{price}}" min="0" step="10"></td>
             <td><select name="arch">{{#each archs}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></td>
             <td><input type="text" name="passkey" value="{{passkey}}" maxlength="24" autocomplete="off"></td>
+            <td><input type="text" name="floor" value="{{floor}}" maxlength="8" size="4" autocomplete="off" aria-label="{{localize 'NEONHOME.Dive.Board.OfferFloor'}}"></td>
             <td><select name="shard">{{#each shards}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></td>
             <td>{{#if id}}<input type="checkbox" name="remove" aria-label="{{localize 'NEONHOME.Dive.Board.Remove'}}">{{/if}}</td>
           </tr>

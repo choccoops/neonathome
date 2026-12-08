@@ -114,7 +114,7 @@ function boardEdit(arch, items) {
   const b = arch.board;
   const archChoices = (cur) => [{ uuid: "", name: "—", selected: !cur }, ...items.filter((i) => i.uuid !== arch.uuid).map((i) => ({ uuid: i.uuid, name: i.name, selected: i.uuid === cur }))];
   const offerRow = (o) => ({
-    id: o.id, label: o.label, text: o.text, price: o.price || "", passkey: o.passkey,
+    id: o.id, label: o.label, text: o.text, price: o.price || "", passkey: o.passkey, floor: o.floor,
     kinds: OFFER_KINDS.map((k) => ({ key: k, label: L(`NEONHOME.Dive.Board.Offer.${k}`), selected: k === o.kind })),
     archs: archChoices(o.arch), shards: shardChoices(o.shard), taken: o.taken.map((t) => t.name).join(", ")
   });
@@ -124,7 +124,7 @@ function boardEdit(arch, items) {
     accesses: FIND_KEYS.map((k) => ({ key: k, label: `${L(`NEONHOME.Dive.Board.Access.${k}`)} (DV${FIND_DV[k]})`, selected: k === b.access })),
     bands: BANDS.map((n) => ({ value: n, label: L(`NEONHOME.Dive.Band.${n}`), selected: n === b.band })),
     regulars: [...b.regulars, { id: "", name: "", line: "", iface: 4 }],
-    offers: [...b.offers.map(offerRow), offerRow({ id: "", kind: "rumor", label: "", text: "", price: 0, arch: "", passkey: "", shard: "", taken: [] })]
+    offers: [...b.offers.map(offerRow), offerRow({ id: "", kind: "rumor", label: "", text: "", price: 0, arch: "", passkey: "", floor: "", shard: "", taken: [] })]
   };
 }
 
@@ -558,7 +558,7 @@ export const Dive = {
         const offers = [...root.querySelectorAll("[data-offer-row]")].filter((row) => !gone(row) && (val(row, "label").trim() || val(row, "text").trim() || val(row, "arch") || val(row, "shard")))
           .map((row) => ({
             id: row.dataset.offerRow || foundry.utils.randomID(8), kind: val(row, "kind"), label: val(row, "label"), text: val(row, "text"), price: Number(val(row, "price")) || 0,
-            arch: val(row, "arch"), passkey: val(row, "passkey"), shard: val(row, "shard"),
+            arch: val(row, "arch"), passkey: val(row, "passkey"), floor: val(row, "floor"), shard: val(row, "shard"),
             // who has taken it stays with it
             taken: arch.board.offers.find((o) => o.id === row.dataset.offerRow)?.taken ?? []
           }));
