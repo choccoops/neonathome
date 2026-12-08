@@ -513,7 +513,7 @@ test("range bands: Interface −1 a band past the rig's Range; a Link adds one; 
   assert.deepEqual(arch.BANDS, [0, 1, 2, 3, 4, 5]);
 });
 
-test("a remote dive: fewer NET Actions and a smaller number; +1 a band on every hit; an Ice Bath can't reach; too deep and they're out", async () => {
+test("a remote dive: fewer NET Actions and a smaller number; +1 a band on every hit; an Ice Bath reaches too, at a cost; too deep and they're out", async () => {
   const item = await newArch();
   asUser(false);
   // Interface 4 on the old chair (Range 2) at band 3: Interface 3, so 2 NET Actions + 1
@@ -541,8 +541,15 @@ test("a remote dive: fewer NET Actions and a smaller number; +1 a band on every 
   const pro = rigged("Pro", [hardware("ldl", "Long Distance Link, Professional")], ["ldl"]);
   assert.equal((await DiveOps.jackIn(pro, item.uuid, { rig: "chair", band: 4 })).pull, 0);
   await DiveOps.jackOut(pro);
-  // a tub of ice: on site or band 0
-  await assert.rejects(DiveOps.jackIn(a, item.uuid, { rig: "iceBath", band: 1 }), /can't reach that far/);
+  // a tub of ice has Range 0: clean in its own district, and -1 Interface for every band past it
+  const tub = rigged("Tub", [], [], 4);
+  const t1 = await DiveOps.jackIn(tub, item.uuid, { rig: "iceBath", band: 1 });
+  assert.deepEqual([t1.band, t1.pull], [1, 1], "Night City from a bathtub: Interface 3");
+  await DiveOps.jackOut(tub);
+  // ...and a Long Distance Link gives it Range 1
+  const tubLink = rigged("TubLink", [hardware("ldl", "Long Distance Link")], ["ldl"], 4);
+  assert.equal((await DiveOps.jackIn(tubLink, item.uuid, { rig: "iceBath", band: 1 })).pull, 0);
+  await DiveOps.jackOut(tubLink);
   // below Interface 3: the current takes them (3d6 = 10, +0 at band 0), and they're not in
   const kid = rigged("Kid", [], [], 2);
   dice.next = [10];

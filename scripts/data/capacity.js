@@ -9,8 +9,8 @@
  * Everything here is pure (no Foundry calls) so it can be unit tested. Items are read as documents
  * or plain data with { id|_id, name, type, img, system, flags }.
  */
-import { int, idOf, isLifestyle } from "./util.js";
-import { ARMOR_CLASSES, ACCEPT_TAGS, normalizeItemFlag, itemFlag } from "./item-flag.js";
+import { int, idOf, isLifestyle, countsAs } from "./util.js";
+import { ARMOR_CLASSES, ACCEPT_TAGS, normalizeItemFlag, itemFlag, ARMORED_COAT, COAT_UPGRADE } from "./item-flag.js";
 
 /** The spreadsheet's numbers; the GM can change them in the module settings. */
 export const DEFAULT_CARRY_RULES = {
@@ -170,6 +170,8 @@ export function itemTags(item, category) {
     tags.add("weapon");
     if (PISTOLS.includes(s.weaponType)) tags.add("pistol");
     if (int(s.handsReq, 0, 9) >= 2) tags.add("twoHands");
+    // one a coat can hide: a weapon that isn't concealable
+    if (!s.concealable?.concealable) tags.add("hidden");
   }
   if (item.type === "ammo" && PISTOL_AMMO.includes(s.variety)) tags.add("pistolAmmo");
   return tags;
@@ -288,6 +290,11 @@ export function computeLoadout(items, rules, moduleId, { actorInstalled = [] } =
       groupsTaken.add(d.flag.carry.group);
     }
     d.flag.carry.pools.forEach((p, i) => addPool(p, d, `${d.id}-${i}`));
+    // a coat: the weapons it hides (that aren't concealable) take no slots; an Armored Trench Coat with its Upgrade hides one more
+    if (d.flag.carry.conceals > 0) {
+      const more = ARMORED_COAT.test(countsAs(byId.get(d.id))) && items.some((i) => COAT_UPGRADE.test(countsAs(i))) ? 1 : 0;
+      addPool({ slots: d.flag.carry.conceals + more, accepts: "hidden", label: "", one: true }, d, `${d.id}-hidden`);
+    }
   }
   // Worn armor upgrades with pools (Ammo bag, Gear bag).
   for (const a of armors) {

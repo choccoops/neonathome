@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.25.0
+
+The Deep Dive held to what Chapter 10 and the Item Compendium's Chapter 06 already say.
+
+- **Pathfinder sees past a bottom floor.** In a Data Fortress, whatever the roll has left after an architecture's depth
+  maps the floors of the architecture below, kept for when the runner goes down (Core Rules, Chapter 10, Data
+  Fortresses).
+- **An Ice Bath reaches past its own district.** A rig's Range is how far it dives cleanly, not a limit: a tub of ice
+  (Range 0) now dives any band at −1 Interface for each one out, and a Long Distance Link gives it Range 1 (Core
+  Rules, Chapter 10, corrected against the Deep Diving supplement).
+- **A Virus at the bottom of a fortress reaches all of it.** It reached only the architectures the runner had come
+  down through, so a branch not taken was left out, and a runner who came in through a portal reached nothing past
+  the one architecture. Now it's every architecture of every fortress the bottom one is part of.
+- **A fortress's limits are checked whichever member is edited.** Two to six architectures and 60 floors were only
+  counted from the edited architecture down, and not at all for one with nothing below it, so adding floors to the
+  bottom architecture, or chaining something under a middle one, went past the limits unseen. Each save now counts
+  from the top of every fortress the architecture is part of.
+- **Going back down finds an architecture as it was left.** Up into the architecture above and down again rebuilt
+  the lower one fresh: Passwords locked again, Black ICE and the Demon back at full REZ, Files unread. It's kept for
+  the rest of the dive; only Jacking Out resets it.
+- **The GM's edits reach the architectures above.** The copies a dive keeps of the architectures above it (for the
+  unsafe Jack Out) didn't follow the GM's changes. They do now, and an unsafe Jack Out reads the architectures as
+  they are; Black ICE the GM took off its floor doesn't hit on the way out.
+- **Coming up for air.** After a dive a chair cycles for as long as the dive was under, an hour at most, before its
+  safe time starts again (Dive Time). Jack back in sooner and the Rounds already spent still count, as the jack-in
+  card says; with none left, Burnout from the first Turn. Measured in world time. An Ice Bath is refilled each dive
+  instead.
+- **Burnout with no rig starts with the first Turn.** A dive the GM sends in with no rig burned from the second Turn.
+- **Decks.** A Kirama Training Deck can't dive from afar (it works within 2m of the access point), and it and the
+  Zetatech MicroMate double the brain damage their runner takes. A Microtech Scout's first Pathfinder in the first
+  Turn costs no NET Action; a Microtech Warrior Rezzes an Armor and a Raven Microcyb Kestrel 2 up to two Speedy
+  Gonzalvez for nothing at the door; a Raven Microcyb Phoenix restores the Programs a run destroyed on a safe Jack
+  Out (not an unsafe one).
+- **A passkey the GM sells opens its portal.** A Bulletin Board's passkey offer into an architecture only counted
+  as its address. It now opens a portal onto the floor the offer names (a new Floor column in the Architect; blank:
+  the bottom floor), from afar too. Closing the passkey with `closePortal` shuts it.
+- **Two chair bays.** A tier 2 Deep Dive Suite offered every chair the runner owned. It offers as many as it has bays
+  (two), less the ones crewmates are diving from now.
+- **The Armored Trench Coat** follows Neon Hub 1.41.6 (Item Compendium, Chapter 03): the compendium's is body armor,
+  SP11 with no armor penalty, 500eb, no longer SP4 with −2 REF, DEX and MOVE. A worn coat hides one weapon that
+  isn't concealable for no carry slots (it didn't before: the coat only said so), the Armored Trench Coat two with
+  an Armored Trench Coat Upgrade on the character. Neon Hub's coats of those names count the same. The plain Trench
+  Coat is as it was.
+- A dive already under keeps working: what it didn't keep (architectures gone back up out of, Programs destroyed,
+  the rig's bay and spent Rounds) starts empty.
+
 ## 1.24.7
 
 The downtime actions held to the Core Rules' Role Tweaks and their follow-up rulings (Chapters 04, 08, 12 and 13).

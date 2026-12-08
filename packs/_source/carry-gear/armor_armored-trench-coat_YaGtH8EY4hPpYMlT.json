@@ -1,0 +1,74 @@
+{
+  "_id": "YaGtH8EY4hPpYMlT",
+  "_key": "!items!YaGtH8EY4hPpYMlT",
+  "name": "Armored Trench Coat",
+  "type": "armor",
+  "img": "icons/svg/shield.svg",
+  "folder": null,
+  "sort": 300,
+  "system": {
+    "description": {
+      "value": "<p>Body armor: SP11 and no armor penalty, the class of Light Armorjack. Only your highest SP counts.</p><p>Hides one weapon that isn't concealable. That weapon takes no carry slots, and you draw it without taking the coat off. An Armored Trench Coat Upgrade (a Tech Upgrade) hides a second.</p><p>Searched, the hidden weapon is found at once, with any armor under the coat. A weapon scanner sees it, and a long coat can stand out in a crowd.</p><p><small>Item Compendium, Chapter 03</small></p>"
+    },
+    "favorite": false,
+    "source": {
+      "book": "Item Compendium (2070)",
+      "page": 0
+    },
+    "revealed": true,
+    "usage": "equipped",
+    "isElectronic": false,
+    "equipped": "owned",
+    "concealable": {
+      "concealable": false,
+      "isConcealed": false
+    },
+    "brand": "",
+    "price": {
+      "market": 500
+    },
+    "penalty": 0,
+    "isShield": false,
+    "shieldHitPoints": {
+      "value": 0,
+      "max": 0
+    },
+    "isBodyLocation": true,
+    "isHeadLocation": false,
+    "bodyLocation": {
+      "sp": 11,
+      "ablation": 0
+    },
+    "headLocation": {
+      "sp": 0,
+      "ablation": 0
+    },
+    "installedItems": {
+      "allowed": true,
+      "allowedTypes": [
+        "itemUpgrade"
+      ],
+      "list": [],
+      "usedSlots": 0,
+      "slots": 3
+    }
+  },
+  "effects": [],
+  "flags": {
+    "cpr-neon-at-home": {
+      "item": {
+        "carry": {
+          "conceals": 1
+        }
+      }
+    }
+  },
+  "ownership": {
+    "default": 0
+  },
+  "_stats": {
+    "systemId": "cyberpunk-red-core",
+    "systemVersion": "0.92.4",
+    "coreVersion": "12.331"
+  }
+}

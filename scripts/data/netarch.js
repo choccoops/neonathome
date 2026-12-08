@@ -235,6 +235,8 @@ export function normalizeBoard(raw) {
       // an address or a passkey: the architecture it's for; a passkey: the key itself; a file: the item (a datashard) it holds
       arch: text(o.arch, 120),
       passkey: text(o.passkey, 24).trim().toUpperCase(),
+      // a passkey into an architecture: the floor its portal opens on (a key or a depth; "": the bottom floor)
+      floor: text(o.floor, 8).trim().toLowerCase(),
       shard: text(o.shard, 160),
       taken: list(o.taken).map((t) => ({ actor: text(t.actor, 120), name: text(t.name, 80), at: Number(t.at) || 0 }))
     })).slice(0, 60)
@@ -393,6 +395,52 @@ export function fortress(top, get) {
   if (!error && archs.length > FORTRESS.max) error = "many";
   if (!error && floors > FORTRESS.floors) error = "deep";
   return { archs, floors, error };
+}
+
+/**
+ * The tops of every Data Fortress an architecture is part of: the architectures no other one has
+ * under its bottom floor whose chain reaches it (itself, when it's a top with something below).
+ * @param {string} uuid
+ * @param {object[]} all - every architecture, normalized, each with its uuid
+ * @returns {object[]} the tops, as given
+ */
+export function fortressRoots(uuid, all) {
+  const byUuid = new Map(all.map((a) => [a.uuid, a]));
+  const reaches = (a, seen = new Set()) => {
+    if (!a || seen.has(a.uuid)) return false;
+    if (a.uuid === uuid) return true;
+    seen.add(a.uuid);
+    return (a.below ?? []).some((u) => reaches(byUuid.get(u), seen));
+  };
+  return all.filter((a) => a.below?.length && !all.some((b) => b.below?.includes(a.uuid)) && reaches(a));
+}
+
+/**
+ * Every architecture of every Data Fortress this one is part of, tops first, each once (the
+ * branches not taken too). Empty when it's in no fortress.
+ * @returns {string[]} uuids
+ */
+export function fortressMembers(uuid, all) {
+  const byUuid = new Map(all.map((a) => [a.uuid, a]));
+  const out = [];
+  for (const top of fortressRoots(uuid, all)) {
+    for (const u of fortress(top, (x) => byUuid.get(x) ?? null).archs) if (!out.includes(u)) out.push(u);
+  }
+  return out;
+}
+
+/**
+ * A floor of an architecture from what the GM wrote: its key ("b5"), or a depth on the trunk ("5");
+ * anything else (or nothing) is its bottom floor.
+ */
+export function floorFor(arch, ref) {
+  const r = String(ref ?? "").trim().toLowerCase();
+  if (r && floorOf(arch, r)) return r;
+  if (/^\d+$/.test(r)) {
+    const f = arch.floors.find((x) => x.branch === "a" && x.depth === Number(r)) ?? arch.floors.find((x) => x.depth === Number(r));
+    if (f) return f.key;
+  }
+  return arch.virus ?? arch.floors.at(-1)?.key ?? null;
 }
 
 /** The floors right below one (the next on its branch, and the first of any branch hanging from it); the top's are the first floor. */

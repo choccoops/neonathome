@@ -279,6 +279,37 @@ test("a Magnetic Back Holster holds one two-handed weapon at no carry cost", () 
   assert.equal(computeLoadout([hub, rifle], rules, M).used, 0, "a variant counts as one");
 });
 
+test("an Armored Trench Coat: SP11 body armor hiding one weapon that isn't concealable for no slots, two with its Upgrade", async () => {
+  const { readFileSync } = await import("node:fs");
+  // Neon At Home's own, as its compendium carries it
+  const ours = JSON.parse(readFileSync(new URL("../packs/_source/carry-gear/armor_armored-trench-coat_YaGtH8EY4hPpYMlT.json", import.meta.url), "utf8"));
+  assert.deepEqual([ours.type, ours.system.bodyLocation.sp, ours.system.penalty, ours.system.price.market, ours.flags[M].item.carry.conceals], ["armor", 11, 0, 500, 1]);
+  const plain = JSON.parse(readFileSync(new URL("../packs/_source/carry-gear/clothing_trench-coat_q42L7EduJ5MWVFTz.json", import.meta.url), "utf8"));
+  assert.deepEqual([plain.type, plain.system.price.market, plain.flags[M].item.carry.conceals], ["clothing", 100, 1], "the plain Trench Coat is as it was");
+  const rifle = () => ({ ...weapon("Rifle", { weaponType: "assaultRifle", handsReq: 2 }), system: { equipped: "carried", weaponType: "assaultRifle", handsReq: 2, weaponSkill: "Shoulder Arms", installedItems: { list: [] }, concealable: { concealable: false } } });
+  const pistol = { ...weapon("Pistol"), system: { equipped: "carried", weaponType: "heavyPistol", handsReq: 1, weaponSkill: "Handgun", installedItems: { list: [] }, concealable: { concealable: true } } };
+  const [r1, r2] = [rifle(), rifle()];
+  const mine = { ...ours, _id: "ours", system: { ...ours.system, equipped: "equipped" } };
+  let l = computeLoadout([mine, r1, pistol], rules, M);
+  assert.equal(l.armorClass, "light", "SP11: Light Armorjack's class");
+  assert.equal(l.used, 2, "the rifle is hidden for nothing; the pistol (concealable anyway) is carried");
+  assert.deepEqual(l.pools.map((p) => [p.accepts, p.used, p.slots]), [["hidden", 1, 1]]);
+  // Neon Hub's: an armor item of that name, with no Neon At Home data
+  const hub = armor("Armored Trench Coat", { sp: 11 });
+  l = computeLoadout([hub, r1, r2], rules, M);
+  assert.equal(l.used, 3, "one hidden, one carried");
+  // its Tech Upgrade: a second one hidden (the upgrade itself is sewn in: no slot)
+  const tup = { _id: "tup", name: "Armored Trench Coat Upgrade", type: "gear", system: { equipped: "carried" }, flags: {} };
+  l = computeLoadout([hub, tup, r1, r2], rules, M);
+  assert.equal(l.used, 0, "both hidden");
+  assert.deepEqual(l.pools.map((p) => [p.accepts, p.used, p.slots]), [["hidden", 2, 2]]);
+  // the upgrade is for the armored coat only
+  const coat = { _id: "tc", name: "Trench Coat", type: "gear", system: { equipped: "equipped" }, flags: {} };
+  l = computeLoadout([coat, tup, r1, r2], rules, M);
+  assert.equal(l.used, 3, "Neon Hub's plain Trench Coat hides one");
+  assert.equal(computeLoadout([{ ...hub, system: { ...hub.system, equipped: "carried" } }, r1], rules, M).pools.length, 0, "only worn");
+});
+
 test("Neon Hub's shield upgrades only fit a shield, and its worn-armor upgrades never do", () => {
   const hubUp = (name, madeFor) => ({ ...upgrade(name, {}), flags: { "cpr-neon-hub": { upgradeFor: madeFor } } });
   const [hide, carbon] = [hubUp("Armored Hide", "shield"), hubUp("Carbon Plated", "armor")];

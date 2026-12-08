@@ -136,6 +136,9 @@ The **Neon At Home: Carry Gear** compendium has the External Gear sheet's items:
 **Shoulder Holster** (4 slots for pistols and 2 for pistol ammo, no armor), **Carryall Bag** (+10 slots),
 and the **Trench Coat** and **Armored Trench Coat**. Only one holster counts at a time. Neon Hub's
 **Magnetic Back Holster** took the Weapon Sling's place: worn, it carries one two-handed weapon for nothing.
+A worn coat hides one weapon that isn't concealable for no slots. The **Armored Trench Coat** is
+body armor (SP11, no penalty, 500eb); with an **Armored Trench Coat Upgrade** on the character it
+hides two. Neon Hub's coats of those names count the same.
 
 Each **Subdermal Pocket** installed as cyberware adds 2 bonus slots for gear or a one-handed
 weapon, shown like a Gear bag; two pockets give two. No other cyberware gives slots. The GM can
@@ -603,7 +606,10 @@ GM's in the Actors sidebar.
   out where they stand: an unsafe Jack Out. The window shows the Rounds of safe time and of
   downtime left, and warns at the last of each. **Run live** (a tick when jacking in; the GM's
   toggle after) for a dive alongside a fight: Rounds cost no downtime, only the rig's safe time.
-  Without Neon Hub's timed downtime only the rig's safe time counts.
+  Without Neon Hub's timed downtime only the rig's safe time counts. **Coming up for air:** after a
+  dive a chair cycles for as long as it was under (an hour at most, world time) before its safe
+  time starts again; jack back in sooner and the Rounds already spent still count. An Ice Bath is
+  refilled each dive. With no rig at all (the GM's say-so), Burnout starts with the first Turn.
 - **The Wider NET.** On site (any Interface), or **remote** to a range band 0–5 (Interface 3+):
   each band past the rig's Range is −1 Interface (fewer NET Actions, a smaller number on every
   Check), and every hit to HP is +1 a band. A Long Distance Link in the deck adds 1 Range; the
@@ -619,6 +625,14 @@ GM's in the Actors sidebar.
   NET Action), Immersion Cradle (no Burnout, +1 Interface Checks). The rest is shown as text; a
   **Turbo Magnum Mobility Chair** is also a Mercurius Cyberchair, so its rig line says the dive
   needn't be stationary (nothing else of that is automated).
+- **Decks, by name.** Kirama Training Deck (on site only, within 2m of the access point; brain
+  damage doubled), Zetatech MicroMate (brain damage doubled), Kirama Entry and Advanced (an unsafe
+  Jack Out counts as safe), Microtech Scout (a free Pathfinder in the first Turn), Microtech Warrior
+  (an Armor Rezzed free at the door), Raven Microcyb Kestrel 2 (two Speedy Gonzalvez Rezzed free at
+  the door), Raven Microcyb Phoenix (a safe Jack Out restores the Programs the run destroyed),
+  Raven Microcyb Hummingbird (+1 NET Action).
+- **The Headquarters' chair bays.** A tier 2 Deep Dive Suite has bays for two chairs: only that
+  many of the runner's chairs are offered there, fewer while crewmates dive from the bays.
 - **Gear, by item name.** Microtech Hydra (a natural 1 on a dive doesn't implode), Hyperfocus
   (Rezzed: +2 Inscribe), Biomon Support (a card when it fires at Seriously and Mortally Wounded),
   Biolock (shown), Satellite Uplink (a Professional Link built in; −3 to hits at band 5).
@@ -627,11 +641,15 @@ GM's in the Actors sidebar.
   locks that runner out for 24 hours. **Inscribe** on the bottom floor (or one the GM marked as an
   access point) cuts a portal with a passkey, against the GM's DV; a failure locks Inscribing there
   for 24 hours. Type a passkey when jacking in to step straight onto its floor. Both cards go to
-  the runner and the GM only.
+  the runner and the GM only. A passkey the GM sells on a Bulletin Board opens a portal too, onto
+  the floor its offer names (the bottom floor if none).
 - **Data Fortresses.** In the Architect, chain architectures under one's bottom floor (two to six,
   60 floors top to bottom). A runner on the bottom floor goes **down into** the next: free, but
-  seen unless they make a new Quiet Jack In there. A Virus on the deepest floor reaches every
-  architecture in the fortress. An unsafe Jack Out runs through the ICE left up in all of them.
+  seen unless they make a new Quiet Jack In there. Gone back up, an architecture already run this
+  dive is found as it was left when they come down again. A Virus on the deepest floor reaches every
+  architecture in the fortress, every branch, however the runner got there (portals included). The
+  limits are checked from the top of every fortress an edited architecture is part of. An unsafe
+  Jack Out runs through the ICE left up in the architectures above, as the GM has them now.
 - **Data Caches.** A floor kind of its own, beside Password, File and Control Node (a dashed
   orange tile). **Eye-Dee** cracks it against its DV: the architecture's difficulty (Basic 6,
   Standard 8, Uncommon 10, Advanced 12) unless the GM types one on its row. A failure leaves it
