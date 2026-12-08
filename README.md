@@ -666,6 +666,16 @@ GM's in the Actors sidebar.
   architecture" / "Known in the whole fortress"), and nothing of Watchers they haven't met. On the
   GM's side of the runner's screen, each Watcher there (the overseer included) can **Search** once
   a Turn or **Zap**, as the Demon does. Every runner's run is their own.
+- **Control Nodes kept after Jack Out.** An architecture's root node is its bottom-most Control Node
+  (the deepest Control Node floor). A runner who holds it can plant a Virus there; when it lands,
+  the Control Nodes they hold in that architecture stay theirs after they Jack Out (in a fortress's
+  root architecture: the ones they hold anywhere in the fortress). The Virus's total is the DV to
+  beat to take one back, a tie isn't enough. Another runner's Control has to beat it (or the node's
+  DV, if higher). In the Architect, **Control Nodes kept after Jack Out** lists them; the GM has the
+  sysadmin (or another Watcher on duty, or in the fortress view the overseer) roll Interface + 1d10
+  against it, or takes them back **without a roll**. Before jacking in, the runner's screen lists
+  what they still hold, with the security on each (Neon Combat Manager); diving back in, those
+  floors start taken.
 - **Getting into a fortress.** Its front door is the top architecture. A player can't jack in
   straight to one under it, on site or from afar, address or private flag or not: they come down
   from above, or in through a portal with its passkey (the refusal names the top). The GM can

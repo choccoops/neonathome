@@ -1538,6 +1538,11 @@
 .neon-home .nah-dive-tag { position: absolute; top: 3px; right: 6px; font-size: 11px; color: var(--nah-green); }
 .neon-home .nah-dive-tag.is-demon { right: 20px; color: var(--nah-orange); }
 .neon-home .nah-dive-tag.is-watcher { right: 34px; color: var(--nah-yellow); }
+/* Control Nodes kept after Jack Out: the root node, a node held, the lists */
+.neon-home .nah-dive-tag.is-root-node { top: auto; bottom: 3px; right: 6px; color: var(--nah-cyan, #05d9e8); }
+.neon-home .nah-dive-tag.is-held { top: auto; bottom: 3px; right: 20px; color: var(--nah-pink); }
+.neon-home .nah-dive-held { display: grid; gap: 4px; margin-top: 6px; }
+.neon-home .nah-dive-held .nah-dive-acts { align-items: center; }
 /* Watchers: what the runner knows of them, and the GM's list of them */
 .neon-home .nah-dive-reach { color: var(--nah-pink); }
 .neon-home .nah-dive-reach.is-fortress { color: var(--nah-red); text-shadow: 0 0 6px var(--nah-red); font-weight: 600; }

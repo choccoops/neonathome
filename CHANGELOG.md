@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.30.0
+
+Control Nodes kept after Jacking Out (Core Rules, Chapter 10, Data Fortresses: Control Nodes; the
+GM's ruling for this table: a Virus is what keeps them).
+
+- **The root node.** An architecture's root node is its bottom-most Control Node: the Control Node
+  floor deepest down, whether or not it's the bottom floor. An architecture with no Control Node
+  has none, and nothing in it can be held past Jacking Out. The Architect's map marks it for the GM.
+- **A Virus there keeps your nodes.** A runner who holds the root node can plant a Virus on it, as
+  well as on the bottom floor as before (on the root node without holding it, they're told to take
+  it first). It's the same Virus: one roll, the runner's own text. When it lands, the Control Nodes
+  they hold in that architecture stay theirs after they Jack Out, safely or not. Left in the root
+  node of a fortress's root architecture (its deepest), it keeps the ones they hold in every
+  architecture of the fortress. Only nodes they hold are kept, and the card says so. The Virus card
+  and the screen beside its button say what it keeps. A Virus on a bottom floor that isn't the root
+  node works as before and keeps nothing. With no Virus, everything is let go at Jack Out, as before.
+- **Its total is the DV.** Whatever the Virus rolled is what has to be beaten to take one of those
+  nodes back (a tie isn't enough).
+- **The record.** Kept on the architecture's item, written by the GM's client: who holds which
+  node, since when, the Virus's total, and whether the Virus was in this architecture's root node
+  or the fortress's (and which architecture). One holder a node.
+- **Taking them back (GM).** Under the map in the Architect, **Control Nodes kept after Jack Out**
+  lists who holds what, through which Virus, at what DV and for how long. **Take back** one node, or
+  all of them here: a Watcher rolls Interface + 1d10 against each hold's Virus total, one roll an
+  architecture, shown on a card with both numbers, whispered to the GM and the holders. The sysadmin
+  rolls unless the GM picks another Watcher on duty. In the fortress view the overseer rolls for
+  the whole fortress, once an architecture. **Without a roll** is the GM's override. With no Watcher
+  (or no overseer) on duty only the override is offered, and the hint says to add one. When the
+  sysadmins act is the GM's call: nothing is taken back on its own. A former holder's players and
+  the GM get a whispered card, and a runner under in that architecture loses the node in their dive.
+- **Another runner** taking a held node with Control has to beat the higher of the node's DV and
+  the Virus's total. Win, and it's no longer the first runner's: it's theirs live, and they keep it
+  past their own Jack Out only by a Virus of their own. The former holder and the GM are told.
+- **From outside.** Before jacking in, the Deep Dive screen lists **Control Nodes you still hold**:
+  the architecture, the floor, the Virus's DV, and what Neon Combat Manager has on each node (look,
+  switch, reprogram). Diving back in, the floors they hold start taken.
+- **API.** `nodeHolder(archUuid, floor)` reads, synchronously, who holds a floor now:
+  `{ actorId, via: "dive" | "virus", dv }` or null. `heldNodes(actor?)` lists the record;
+  `takeBackNodes(scope, { by, force })` for the GM. The hook `cpr-neon-at-home.heldChanged` fires on
+  every client when an architecture's record changes. Neon Combat Manager 1.86 reads it.
+- **Existing worlds:** nothing changes unless a runner lands a Virus in a root node they hold. A
+  Virus on a bottom floor that is also a held root node now keeps those nodes.
+
 ## 1.29.0
 
 Sysadmins, Watchers and the overseer (Core Rules, Chapter 10, Data Fortresses: Sysadmins, Each

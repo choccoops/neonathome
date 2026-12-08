@@ -2132,7 +2132,7 @@
         "node": "There's no Control Node to take here.",
         "controlled": "Take Control of the Node first.",
         "slide": "There's no Black ICE to Slide away from (or you've Slid this Turn).",
-        "bottom": "A Virus goes in on the architecture's bottom floor.",
+        "bottom": "A Virus goes in on the architecture's bottom floor, or in its root node (its bottom-most Control Node).",
         "target": "Pick a target that's still Rezzed.",
         "eyed": "Eye-Dee the file first.",
         "untaken": "You already have this file.",
@@ -2143,7 +2143,8 @@
         "deckSwitch": "Switching decks is a Meat Action, and under the only one is Jack Out (a Messiah Black makes it a NET Action).",
         "cache": "There's no sealed Data Cache here.",
         "cracked": "Crack the Data Cache with Eye-Dee first.",
-        "cacheFull": "This Data Cache has already been emptied."
+        "cacheFull": "This Data Cache has already been emptied.",
+        "rootHeld": "Take Control of this node first: a Virus that keeps your Control Nodes goes in the root node you hold."
       },
       "Meet": {
         "unseen": "<b>{name}</b> stays hidden from <b>{ice}</b> ({me} vs {them}).",
@@ -2745,6 +2746,57 @@
         "NodeWatchers": "{n} Watcher(s)",
         "NodeSysadmin": "sysadmin {name}",
         "Saved": "Watchers saved."
+      },
+      "Held": {
+        "restored": "Still theirs from before, by a Virus: the Control Nodes on floors {floors} start taken.",
+        "tookOver": "The node was {from}'s: their hold on it is over.",
+        "heldNote": "{name} holds it through a Virus: Control has to beat the higher of the node's DV and the Virus's {dv}.",
+        "virusKeeps": "Left in the root node they hold, it also keeps the Control Nodes they hold in this architecture after they Jack Out, until someone beats {total} (Chapter 10, Data Fortresses).",
+        "virusKeepsFortress": "Left in the root node of the fortress's root architecture, it also keeps the Control Nodes they hold anywhere in the fortress after they Jack Out, until someone beats {total} (Chapter 10, Data Fortresses).",
+        "VirusHint": "Left in this architecture's root node (its bottom-most Control Node) while you hold it, a Virus that lands also keeps the Control Nodes you hold here after you Jack Out (in the fortress's root architecture: across the whole fortress). Its total is what anyone has to beat to take them back.",
+        "kept": {
+          "arch": "<b>{name}</b>'s Virus keeps the Control Nodes they held in <b>{arch}</b> (floors {floors}): still theirs after Jacking Out, until someone beats {dv}.",
+          "fortress": "<b>{name}</b>'s Virus in the root node of {fortress} keeps the Control Nodes they held in <b>{arch}</b> (floors {floors}): still theirs after Jacking Out, until someone beats {dv}."
+        },
+        "noRoller": "No Watcher on duty in {arch} to roll: add a sysadmin, or take them back without a roll.",
+        "noOverseer": "No overseer on duty to roll for {arch}: set one on the fortress's top, or take them back without a roll.",
+        "VirusDv": "Virus {dv}",
+        "rolled": "<b>{who}</b> rolls {total} to take back the Control Nodes held in <b>{arch}</b>.",
+        "rollTook": "Beaten, taken back: {list}.",
+        "rollKept": "Not beaten (a tie isn't enough), still held: {list}.",
+        "forced": "The sysadmins take back the Control Nodes held in <b>{arch}</b> (the GM's call, no roll): {list}.",
+        "takenBack": "The sysadmins took back {n} Control Node(s) from <b>{name}</b>: {list}.",
+        "Sysadmins": "Sysadmins",
+        "lostTo": "<b>{by}</b> took the Control Node on floor {floor} of <b>{arch}</b>: <b>{name}</b> no longer holds it.",
+        "Via": {
+          "arch": "Virus in its root node",
+          "fortress": "Virus in the fortress's root node"
+        },
+        "Title": "Control Nodes kept after Jack Out",
+        "GmHint": "A runner whose Virus landed in an architecture's root node (its bottom-most Control Node, held) keeps the Control Nodes they held where it reaches. When the sysadmins act is your call: a Watcher rolls Interface + 1d10 against the Virus's total and has to beat it (one roll an architecture). Or take them back without a roll.",
+        "Holder": "Holder",
+        "How": "Kept by",
+        "Since": "For",
+        "WhoRolls": "Who rolls",
+        "TakeBack": "Take back (roll)",
+        "TakeBackAll": "Take back all here (roll)",
+        "TakeBackFortress": "Take back the fortress (the overseer rolls)",
+        "Force": "Without a roll",
+        "ForceTip": "The GM's override: the sysadmins take them back, no roll.",
+        "SysadminPrompt": "Sysadmin on duty: {name}",
+        "OverseerPrompt": "Overseer on duty: {name}",
+        "NoRollerHint": "No Watcher on duty here to roll: add a sysadmin under Watchers and sysadmin to roll, or take them back without one.",
+        "NoOverseerHint": "No overseer on duty to roll for the fortress: set one on its top to roll, or take them back without one.",
+        "FortressTitle": "Control Nodes kept in this fortress",
+        "Mine": "Control Nodes you still hold",
+        "MineHint": "Kept by a Virus of yours in a root node after Jacking Out, until someone beats its total. Dive back in and they start taken; the security on them works from here (Neon Combat Manager).",
+        "Line": "floor {floor} · {via} · Virus {dv} · for {ago}",
+        "Ago": "for {time}",
+        "None": "Nobody holds a Control Node here after Jacking Out.",
+        "RootIs": "Its root node is floor {floor}.",
+        "NoRoot": "It has no Control Node: nothing here can be held after Jacking Out.",
+        "RootNodeTip": "Root node: the bottom-most Control Node. A Virus left here while holding it keeps the runner's Control Nodes after Jack Out.",
+        "HeldByTip": "Held after Jack Out by {name}"
       }
     },
     "Medtech": {
