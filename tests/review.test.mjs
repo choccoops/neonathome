@@ -124,7 +124,45 @@ test("Self Sourcing: a week; reach by Rank; Media and Rockerboys roll the Sourci
   rolls(10);
   assert.deepEqual(await LifeOps.source(media, { item: rifle.uuid }), { ok: false, cost: 0 });
   const runner = character("Wire", [["Netrunner", 9]]);
-  await assert.rejects(LifeOps.source(runner, { item: rifle.uuid }), /quickhacks, deck gear/);
+  await assert.rejects(LifeOps.source(runner, { item: rifle.uuid }), /cyberdecks, deck Hardware and Programs/);
+});
+
+test("Netrunner sourcing (Chapters 04 and 12): Expensive decks, deck Hardware and Programs at double, no Check; never another item's upgrade", async () => {
+  asUser(true);
+  const program = await Item.create({ name: "Vrizzbolt", type: "program", system: { price: { market: 500 } } });
+  const hardware = await Item.create({ name: "Hardened Circuitry", type: "itemUpgrade", system: { type: "cyberdeck", price: { market: 500 } } });
+  const scope = await Item.create({ name: "Smartgun Scope", type: "itemUpgrade", system: { type: "weapon", price: { market: 500 } } });
+  const deck = await Item.create({ name: "Kirama Advanced Deck", type: "cyberdeck", system: { price: { market: 1000 } } });
+  const low = character("Kid", [["Netrunner", 2]]);
+  await assert.rejects(LifeOps.source(low, { item: program.uuid }), /past Kid's reach/, "from Interface 3");
+  const runner = character("Wire", [["Netrunner", 3]]);
+  rolled.length = 0;
+  assert.deepEqual(await LifeOps.source(runner, { item: program.uuid }), { ok: true, cost: 1000 }, "double");
+  assert.deepEqual(await LifeOps.source(runner, { item: hardware.uuid }), { ok: true, cost: 1000 }, "deck Hardware");
+  assert.equal(rolled.length, 0, "no Check");
+  await assert.rejects(LifeOps.source(runner, { item: scope.uuid }), /cyberdecks, deck Hardware and Programs/, "a weapon's upgrade isn't deck Hardware");
+  await assert.rejects(LifeOps.source(character("Ace", [["Netrunner", 10]]), { item: deck.uuid }), /past Ace's reach/, "Very Expensive never opens");
+  // a Nomad's upgrades are a vehicle's
+  assert.equal(living.sourceable("nomad", { type: "itemUpgrade", system: { type: "vehicle" } }), true);
+  assert.equal(living.sourceable("nomad", { type: "itemUpgrade", system: { type: "cyberdeck" } }), false);
+  assert.equal(living.sourceable("fixer", { type: "weapon" }), true);
+  assert.deepEqual(living.reachable("netrunner"), ["expensive"]);
+});
+
+test("the Source panel: a Netrunner's reach stops at Expensive, the price is double with no Check, and a weapon upgrade is refused", async () => {
+  const { DowntimeTab } = await import("../scripts/apps/downtime.js");
+  const runner = character("Wire", [["Netrunner", 4]]);
+  const app = { uiState: { downtime: { action: "source", params: { source: { itemInfo: { name: "Smartgun Scope", price: 500, type: "itemUpgrade", upgradeFor: "weapon" } } } } } };
+  let ctx = await DowntimeTab.prepare(app, runner);
+  const facts = Object.fromEntries(ctx.dt.selected.facts.map((f) => [f.label, f.value]));
+  assert.equal(facts["Reach by Rank"], "Expensive 3", "no Infinity for the categories that never open");
+  assert.equal(facts.Price, "Double (×2), no Check");
+  assert.match(ctx.dt.selected.blocked, /cyberdecks, deck Hardware and Programs/);
+  assert.equal(ctx.dt.selected.noRoll, true);
+  app.uiState.downtime.params.source.itemInfo = { name: "Hardened Circuitry", price: 500, type: "itemUpgrade", upgradeFor: "cyberdeck" };
+  ctx = await DowntimeTab.prepare(app, runner);
+  assert.equal(ctx.dt.selected.blocked, "");
+  assert.ok(ctx.dt.selected.facts.some((f) => f.value === "1,000eb"));
 });
 
 test("art: the quality's materials, time and DV; a finished piece adds Humanity a month", async () => {

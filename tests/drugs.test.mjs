@@ -276,3 +276,63 @@ test("a Ripperdoc's roll: TECH + Cybertech + 1d10; the Surgery Skill only from a
   await ProjectOps.roll(old, res.id);
   assert.deepEqual(rolled[0].mods, []);
 });
+
+/* ------------------------------------------ */
+/*  The 2070 downtime pass                    */
+/* ------------------------------------------ */
+
+test("Cryosystem invents and fabricates cryo gear but doesn't upgrade it; a Ripperdoc does all three (the Medtech Maker table)", async () => {
+  assert.deepEqual(drugs.MEDTECH_MAKER.cryo.kinds, ["fabricate", "invent"]);
+  assert.deepEqual(drugs.MEDTECH_MAKER.ripperdoc.kinds, ["fabricate", "upgrade", "invent"]);
+  const frost = character("Frost", [medtech({ "Medical Tech (Cryosystem Operation)": 4, "Medical Tech Skill": 4 })], [{ _id: "pump", name: "Cryopump", type: "gear", system: { price: { market: 500 } } }]);
+  assert.deepEqual(makerDomains(frost, "fabricate"), ["cryo"]);
+  assert.deepEqual(makerDomains(frost, "upgrade"), []);
+  await assert.rejects(ProjectOps.start(frost, "upgrade", { item: "pump", upgrade: "slot" }), /doesn't upgrade it/);
+  // the Downtime tab offers Fabricate and Invent, no Upgrade
+  const ctx = await DowntimeTab.prepare({ uiState: { downtime: { action: "hustle", params: {} } } }, frost);
+  const med = ctx.dt.groups.find((g) => g.key === "medtech").actions.map((a) => a.id);
+  assert.ok(med.includes("fabricate") && med.includes("invent") && !med.includes("upgrade"));
+  // a Ripperdoc at 4 still upgrades cyberware
+  assert.deepEqual(makerDomains(character("Stitch", [medtech({ Surgery: 4 })]), "upgrade"), ["ripperdoc"]);
+});
+
+test("Mixing Drugs and Poisoning Minds: 4 points in Pharmaceuticals, not a Medicine Rank; the Medbay's cook at any points, with Medical Tech added", async () => {
+  // Medicine 9, but only 3 of it in Pharmaceuticals: no cooking, and no other Specialty at 4 either
+  const surgeon = character("Vik", [["Medtech", 9, [{ name: "Surgery", rank: 3 }, { name: "Medical Tech (Cryosystem Operation)", rank: 3 }, { name: "Medical Tech (Pharmaceuticals)", rank: 3 }, { name: "Medical Tech Skill", rank: 6 }]]], [drugItem("Smash", 10, "smash"), mats("cheap", 1)]);
+  assert.ok(!makerDomains(surgeon).includes("chem"));
+  await assert.rejects(ProjectOps.start(surgeon, "fabricate", { item: surgeon.items.get("smash").uuid }), /4 points/);
+  // the same Medtech in a crew's upgraded Medbay: INT + Science (Chemistry) + Medical Tech 4
+  await withHQ({ status: "active", crew: [surgeon.uuid], improvements: { medbay: room(true, 1) } }, async () => {
+    const ctx = await DowntimeTab.prepare({ uiState: { downtime: { action: "invent", params: { invent: { domain: "chem" } } } } }, surgeon);
+    assert.ok(ctx.dt.selected.facts.some((f) => f.value === "INT + Science (Chemistry) + Medical Tech (Medbay) 6 + 1d10"));
+    rolled.length = 0;
+    rolls(9);
+    await ProjectOps.start(surgeon, "fabricate", { item: surgeon.items.get("smash").uuid, domain: "chem" }, { minutes: "all" });
+    assert.deepEqual([rolled[0].skill, rolled[0].stat, rolled[0].mods], ["Science (Chemistry)", "int", [6]]);
+  });
+  // a Medbay that isn't upgraded opens nothing
+  await withHQ({ status: "active", crew: [surgeon.uuid], improvements: { medbay: room(true, 0) } }, () => {
+    assert.ok(!makerDomains(surgeon).includes("chem"));
+  });
+  // without Neon Hub at all, the 4 points still open it
+  const cook = character("Mags", [medtech({ "Medical Tech (Pharmaceuticals)": 4 })]);
+  assert.equal(game.modules.get("cpr-neon-hub"), undefined);
+  assert.deepEqual(makerDomains(cook), ["chem"]);
+  assert.equal(drugs.RANK_MAKER.chem.ability, drugs.PHARMA_ABILITY);
+  // the Fabricate blurb says so, not the old Medicine Rank
+  const blurb = game.i18n.localize("NEONHOME.Downtime.Blurb.fabricate");
+  assert.ok(!/Medicine 5/.test(blurb) && /4 points in Pharmaceuticals/.test(blurb));
+});
+
+test("the pharmaceuticals panel: blocked without a point in Pharmaceuticals, open with one", async () => {
+  const frost = character("Frost", [medtech({ "Medical Tech (Cryosystem Operation)": 3, "Medical Tech Skill": 3 })]);
+  const app = { uiState: { downtime: { action: "pharma", params: {} } } };
+  let ctx = await DowntimeTab.prepare(app, frost);
+  assert.match(ctx.dt.selected.blocked, /no points in Medical Tech \(Pharmaceuticals\)/);
+  render("downtime.hbs", ctx);
+  const nurse = character("Nurse", [medtech({ "Medical Tech (Pharmaceuticals)": 1, "Medical Tech Skill": 1 })]);
+  ctx = await DowntimeTab.prepare({ uiState: { downtime: { action: "pharma", params: {} } } }, nurse);
+  assert.equal(ctx.dt.selected.blocked, "");
+  assert.ok(ctx.dt.selected.facts.some((f) => /Points in Pharmaceuticals: 1/.test(f.value)));
+  assert.deepEqual([...missingKeys].filter((k) => /NEONHOME\.(Downtime|Medtech|Source)/.test(k)), []);
+});

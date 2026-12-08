@@ -189,7 +189,7 @@ test("treating a critical injury: not on yourself, the injury's DV, gone on a su
 });
 
 test("pharmaceuticals: DV13 Medical Tech, 200eb either way, doses equal to the skill", async () => {
-  const doc = character("Doc", [["Medtech", 4, [{ name: "Medical Tech Skill", rank: 3 }]]]);
+  const doc = character("Doc", [["Medtech", 4, [{ name: "Medical Tech Skill", rank: 3 }, { name: "Medical Tech (Pharmaceuticals)", rank: 2 }]]]);
   rolls(10);
   const fail = await DowntimeOps.perform(doc, "pharma", { drug: "speedheal" });
   assert.equal(fail.ok, false);
@@ -199,7 +199,22 @@ test("pharmaceuticals: DV13 Medical Tech, 200eb either way, doses equal to the s
   assert.equal(ok.doses, 3);
   assert.equal(doc.items.find((i) => i.name === "Speedheal").system.amount, 3);
   assert.equal(rolled.at(-1).stat, "tech");
-  await assert.rejects(DowntimeOps.perform(character("Nurse", [["Medtech", 1]]), "pharma", { drug: "stim" }), /no Medical Tech/);
+  await assert.rejects(DowntimeOps.perform(character("Nurse", [["Medtech", 1]]), "pharma", { drug: "stim" }), /no points in Medical Tech \(Pharmaceuticals\)/);
+});
+
+test("pharmaceuticals need a point in Pharmaceuticals: a Medical Tech Skill that's all Cryosystem unlocks none (Chapter 04)", async () => {
+  // Medical Tech Skill 4, every point of it in Cryosystem Operation
+  const cryo = character("Frost", [["Medtech", 4, [{ name: "Medical Tech Skill", rank: 4 }, { name: "Medical Tech (Cryosystem Operation)", rank: 4 }]]]);
+  rolls(30);
+  rolled.length = 0;
+  await assert.rejects(DowntimeOps.perform(cryo, "pharma", { drug: "speedheal" }), /Cryosystem points unlock none/);
+  assert.equal(rolled.length, 0, "nothing rolled");
+  assert.equal(cryo.system.wealth.value, 1000, "nothing paid");
+  // one point in Pharmaceuticals: the doses still go by the whole Medical Tech Skill (3 + 1)
+  const both = character("Mags", [["Medtech", 4, [{ name: "Medical Tech Skill", rank: 4 }, { name: "Medical Tech (Cryosystem Operation)", rank: 3 }, { name: "Medical Tech (Pharmaceuticals)", rank: 1 }]]]);
+  assert.deepEqual(await DowntimeOps.perform(both, "pharma", { drug: "stim" }), { ok: true, doses: 4 });
+  assert.equal(data.pharmaJob("stim", 4).points, 1);
+  assert.equal(data.pharmaJob("immunosuppressant", 4).points, 1, "the Immunosuppressant is a pharmaceutical too");
 });
 
 test("therapy restores Humanity to the patient, never to yourself", async () => {
@@ -220,7 +235,7 @@ test("therapy restores Humanity to the patient, never to yourself", async () => 
 
 test("the Immunosuppressant: Medicine 6+, DV15 and 500eb for one dose; 1d6 Humanity for two weeks; +2 to therapy until a Check fails", async () => {
   asUser(true);
-  const mt = [{ name: "Medical Tech Skill", rank: 4 }];
+  const mt = [{ name: "Medical Tech Skill", rank: 4 }, { name: "Medical Tech (Pharmaceuticals)", rank: 4 }];
   rolls(15);
   await assert.rejects(DowntimeOps.perform(character("Junior", [["Medtech", 5, mt]]), "pharma", { drug: "immunosuppressant" }), /Medicine Rank 6/);
   const doc = character("Mags", [["Medtech", 6, mt]]);

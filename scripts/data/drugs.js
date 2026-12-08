@@ -18,12 +18,18 @@ export const MEDTECH_MAKER_POINTS = 4;
  * ability: Cyberpunk RED's Medtech ability name; skill: a skill, or "Medical Tech" (TECH + the
  * Medical Tech Skill). The Specialty's points open the work and add nothing to the roll: a
  * Ripperdoc's is TECH + Cybertech + 1d10 and no more (the user's ruling), until a Headquarters'
- * upgraded Medbay adds the Surgery Skill. The Pharmaceuticals row is gone: drugs are Mixing Drugs and Poisoning Minds, below.
+ * upgraded Medbay adds the Surgery Skill. A Ripperdoc repairs, upgrades, invents and fabricates
+ * cyberware; Cryosystem only invents and fabricates (the Medtech Maker table). The table's
+ * Pharmaceuticals row (INT + Science (Chemistry)) is RANK_MAKER.chem below, as a Medbay opens it
+ * at any number of points.
  */
 export const MEDTECH_MAKER = {
   ripperdoc: { ability: "Surgery", skill: "Cybertech", kinds: ["fabricate", "upgrade", "invent"] },
-  cryo: { ability: "Medical Tech (Cryosystem Operation)", skill: "Medical Tech", kinds: ["fabricate", "upgrade", "invent"] }
+  cryo: { ability: "Medical Tech (Cryosystem Operation)", skill: "Medical Tech", kinds: ["fabricate", "invent"] }
 };
+
+/** The Medtech ability whose points unlock the pharmaceuticals, one each (Chapter 04). */
+export const PHARMA_ABILITY = "Medical Tech (Pharmaceuticals)";
 
 /** Cryotank and Cryopump gear (what a Cryosystem Medtech makes): by name. */
 export const isCryoGear = (item) => /cryo/i.test(String(item?.name ?? ""));
@@ -45,7 +51,7 @@ export const isCryoGear = (item) => /cryo/i.test(String(item?.name ?? ""));
  */
 export const RANK_MAKER = {
   // Like the other Medtech Specialties: 4 points in Pharmaceuticals, not a Medicine Rank.
-  chem: { role: "medtech", ability: "Medical Tech (Pharmaceuticals)", points: MEDTECH_MAKER_POINTS, skill: "Science (Chemistry)", stat: "int", room: "medbay", expertise: "Medical Tech Skill", kinds: ["fabricate", "upgrade", "invent"] },
+  chem: { role: "medtech", ability: PHARMA_ABILITY, points: MEDTECH_MAKER_POINTS, skill: "Science (Chemistry)", stat: "int", room: "medbay", expertise: "Medical Tech Skill", kinds: ["fabricate", "upgrade", "invent"] },
   net: { role: "netrunner", rank: 5, skill: "Electronics/Security Tech", stat: "tech", room: "serverRoom", expertise: "", kinds: ["fabricate", "upgrade", "invent"] }
 };
 

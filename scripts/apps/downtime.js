@@ -21,10 +21,10 @@ import { TRAINING, PERKS } from "../data/perks.js";
 import { PerkOps } from "../home/perk-ops.js";
 import { DnD } from "./home-app.js";
 import { MakerOps, makerDomains, roomExpertise } from "../home/maker-ops.js";
-import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
+import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, PHARMA_ABILITY, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
 import { LifeOps } from "../home/life-ops.js";
 import {
-  TEACHERS, crewTeacher, trainingWeek, levelCost, ACADEMIC, NCU, SOURCING_DV, SOURCERS, canReach, ART, ART_SKILLS, artJob,
+  TEACHERS, crewTeacher, trainingWeek, levelCost, ACADEMIC, NCU, SOURCING_DV, SOURCE_CATEGORIES, SOURCERS, canReach, sourceable, reachable, ART, ART_SKILLS, artJob,
   BODYSCULPT, BODYSCULPT_MINUTES, REST_PLACES, restDay, MARKET_FIND, MARKET_CATEGORIES
 } from "../data/living.js";
 
@@ -499,8 +499,9 @@ function panel(actor, id, p, { roles, state }) {
       fields.push(field("item", "NEONHOME.Source.Field.item", { drop: true, value: p.itemInfo ?? null }));
       time = MIN.week;
       const s = SOURCERS[who.role];
-      fact("NEONHOME.Source.Fact.reach", ["expensive", "veryExpensive", "luxury", "superLuxury"].map((c, i) => `${L(`NEONHOME.Maint.Price.${c}`)} ${s.reach[i]}`).join(" · "));
-      fact("NEONHOME.Source.Fact.price", L(s.mult > 1 ? "NEONHOME.Source.Double" : "NEONHOME.Source.Market"));
+      // only the categories the Role ever reaches (a Netrunner's stop at Expensive)
+      fact("NEONHOME.Source.Fact.reach", reachable(who.role).map((c) => `${L(`NEONHOME.Maint.Price.${c}`)} ${s.reach[SOURCE_CATEGORIES.indexOf(c)]}`).join(" · "));
+      fact("NEONHOME.Source.Fact.price", L(s.mult > 1 ? (s.check ? "NEONHOME.Source.Double" : "NEONHOME.Source.DoubleNoCheck") : "NEONHOME.Source.Market"));
       if (s.goods) fact("NEONHOME.Downtime.Fact.note", L(`NEONHOME.Source.Goods.${who.role}`));
       fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Source.KnowIt"));
       if (!p.itemInfo) {
@@ -512,7 +513,7 @@ function panel(actor, id, p, { roles, state }) {
       fact("NEONHOME.Source.Fact.cost", eb(p.itemInfo.price * s.mult));
       if (!SOURCING_DV[cat]) blocked = L("NEONHOME.Source.OffTheShelf", { item: p.itemInfo.name });
       else if (!canReach(who.role, who.rank, cat)) blocked = L("NEONHOME.Source.OutOfReach", { name: actor.name, item: p.itemInfo.name, category: L(`NEONHOME.Maint.Price.${cat}`) });
-      else if (s.goods && !s.goods.includes(p.itemInfo.type)) blocked = L(`NEONHOME.Source.Goods.${who.role}`);
+      else if (!sourceable(who.role, { type: p.itemInfo.type, system: { type: p.itemInfo.upgradeFor } })) blocked = L(`NEONHOME.Source.Goods.${who.role}`);
       else if (p.itemInfo.price * s.mult > CPR.wealth(actor)) blocked = L("NEONHOME.Downtime.NoEb", { name: actor.name, eb: eb(p.itemInfo.price * s.mult) });
       break;
     }
@@ -571,7 +572,9 @@ function panel(actor, id, p, { roles, state }) {
       fact("NEONHOME.Downtime.Fact.materials", eb(job.materials));
       fact("NEONHOME.Downtime.Fact.makes", L("NEONHOME.Downtime.Doses", { n: job.doses }));
       fact("NEONHOME.Downtime.Fact.effect", PHARMA[drug]);
-      if (!skill) blocked = L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name });
+      fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.Downtime.PharmaPoints", { n: CPR.abilityRank(actor, PHARMA_ABILITY) }));
+      if (CPR.abilityRank(actor, PHARMA_ABILITY) < job.points) blocked = L("NEONHOME.Downtime.NeedsPharma", { name: actor.name });
+      else if (!skill) blocked = L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name });
       else if ((roles.medtech ?? 0) < job.medicine) blocked = L("NEONHOME.Downtime.NeedsMedicine", { name: actor.name, n: job.medicine });
       else if (job.materials > CPR.wealth(actor)) blocked = L("NEONHOME.Downtime.NoEb", { name: actor.name, eb: eb(job.materials) });
       break;
@@ -1018,7 +1021,9 @@ export const DowntimeTab = {
         name: made.data.name, img: made.data.img || item.img, price: made.price, skill: made.skill, stat: made.stat, dose: made.dose,
         net: isNetGear(made.data) || (!!made.blueprint && made.skill === RANK_MAKER.net.skill),
         category: L(`NEONHOME.Maint.Price.${PRICE_CATEGORIES[Math.max(0, priceCategory(made.price))].key}`),
-        blueprint: made.blueprint, linked: made.linked, held: item.parent === app.actor, type: made.data.type, id: item.id
+        blueprint: made.blueprint, linked: made.linked, held: item.parent === app.actor, type: made.data.type, id: item.id,
+        // what an item upgrade fits (a Netrunner sources deck Hardware, a Nomad vehicle upgrades)
+        upgradeFor: made.data.type === "itemUpgrade" ? String(made.data.system?.type ?? "") : ""
       };
       app.render();
     });

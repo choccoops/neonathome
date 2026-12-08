@@ -9,7 +9,7 @@ import { makerJob, UPGRADES, inventPrice, HEAT, PACE, pacedMinutes } from "../da
 import { fabricationNeeds, upgradeNeeds, tierEb, needsLabel } from "../data/materials.js";
 import { SalvageOps } from "./salvage-ops.js";
 import { normalizeProject, stage, plan, needed, halfway, remaining } from "../data/projects.js";
-import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, DOSE_STAT, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
+import { MEDTECH_MAKER, MEDTECH_MAKER_POINTS, RANK_MAKER, DOSE_SKILL, DOSE_STAT, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
 import { makerDomains, roomExpertise } from "./maker-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -224,7 +224,12 @@ export const ProjectOps = {
     const list = makerDomains(actor, kind);
     if (!list.length) {
       const roles = CPR.roles(actor);
-      if (roles.medtech !== undefined) throw new RuleBlock(L("NEONHOME.Medtech.NeedPoints", { name: actor.name }));
+      if (roles.medtech !== undefined) {
+        // Cryosystem invents and fabricates cryo gear, but doesn't upgrade it (the Medtech Maker table)
+        const cryo = MEDTECH_MAKER.cryo;
+        if (kind && !cryo.kinds.includes(kind) && CPR.abilityRank(actor, cryo.ability) >= MEDTECH_MAKER_POINTS) throw new RuleBlock(L("NEONHOME.Medtech.CryoNoUpgrade", { name: actor.name }));
+        throw new RuleBlock(L("NEONHOME.Medtech.NeedPoints", { name: actor.name }));
+      }
       if (roles.netrunner !== undefined) throw new RuleBlock(L("NEONHOME.Maker.NeedInterface", { name: actor.name }));
       DowntimeOps._requireRole(actor, "tech");
     }

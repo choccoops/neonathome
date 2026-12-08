@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.24.7
+
+The downtime actions held to the Core Rules' Role Tweaks and their follow-up rulings (Chapters 04, 08, 12 and 13).
+
+- **Pharmaceuticals need a point in Pharmaceuticals.** Synthesize pharmaceuticals asked only for a Medical Tech
+  Skill, so a Medtech whose points were all in Cryosystem Operation could make them. Each point in Medical Tech
+  (Pharmaceuticals) unlocks one; with none, the action is refused before anything is rolled or paid. The doses
+  still go by the whole Medical Tech Skill, and the Immunosuppressant still needs Medicine 6. The panel shows the
+  points held; which pharmaceuticals they unlocked is the player's to keep with the GM.
+- **Cryosystem invents and fabricates; it doesn't upgrade.** A Medtech's Cryosystem Maker work no longer offers
+  the Upgrade panel, as the Medtech Maker table has it. A Ripperdoc still repairs, upgrades, invents and
+  fabricates cyberware.
+- **Netrunner sourcing is decks, Hardware and Programs only.** A Netrunner could source any item upgrade
+  (a weapon's scope, say); now only deck Hardware, with cyberdecks and Programs, quickhacks included. A Nomad's
+  upgrades are a vehicle's. The Source panel says a Netrunner's price is double with no Check (it said "on a passed
+  Check"), and shows only the categories a Role ever reaches (a Netrunner's reach read "Very Expensive Infinity").
+- **Wording.** The Fabricate panel said a Medtech at Medicine 5 cooks drugs: it's 4 points in Pharmaceuticals, or
+  any Medtech in a crew's upgraded Medbay, and a Netrunner below Interface 5 in an upgraded Server Room. The Source
+  panel said Netrunners pay market and source NET Architectures; they pay double for Expensive decks, Hardware and
+  Programs. The pharmaceuticals panel says street drugs, poisons and new pharmaceuticals are Maker work. Spend IP's
+  notes on the Pharmaceuticals and Cryosystem Specialties say what 4 points open. The README's downtime table and
+  Headquarters notes follow.
+
 ## 1.24.6
 
 - **Armor Upgrades are Armor Enhancements.** The compendium is now *Neon At Home: Armor Enhancements*, and the bench

@@ -8,6 +8,7 @@ import { KINDS, kindOf } from "../data/maintenance.js";
 import { TRAINING, PERK_BY_ID } from "../data/perks.js";
 import { PerkOps } from "./perk-ops.js";
 import { restDay, REST_PLACES } from "../data/living.js";
+import { PHARMA_ABILITY } from "../data/drugs.js";
 import {
   MIN, hustle, HUSTLES, interesting, INTERESTING, INTERESTING_EXAMPLES, PHARMA, pharmaJob, IMMUNO, immunoState, THERAPY, RUMORS, believability, TREATMENT_MINUTES, treatments,
   NIGHT_MARKET_RANK
@@ -237,21 +238,23 @@ export const DowntimeOps = {
   },
 
   /* ---------------------------------------- */
-  /*  Medtech: Medicine (pp.149-150, 229-230) */
+  /*  Medtech: Medicine (Chapters 04, 08)     */
   /* ---------------------------------------- */
 
   /**
-   * Synthesize Pharmaceuticals: an hour, DV13 Medical Tech, 200eb of materials (lost on a failure)
-   * for as many doses as the Medtech's Medical Tech Skill. The Immunosuppressant (Medicine 6+): DV15,
-   * 500eb, one dose.
+   * Synthesize Pharmaceuticals (Core Rules, Chapter 04): an hour, DV13 Medical Tech, 200eb of
+   * materials (lost on a failure) for as many doses as the Medtech's Medical Tech Skill. Only with a
+   * point in Medical Tech (Pharmaceuticals): Cryosystem points add to the skill but unlock none. The
+   * Immunosuppressant (Medicine 6+): DV15, 500eb, one dose.
    * @param {object} p - { drug: a key of PHARMA }
    */
   async _pharma(actor, { drug = "speedheal" } = {}, event) {
     this._requireRole(actor, "medtech");
     if (!PHARMA[drug]) throw new RuleBlock(L("NEONHOME.Downtime.PickDrug"));
     const skill = CPR.abilityRank(actor, "Medical Tech Skill");
-    if (!skill) throw new RuleBlock(L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name }));
     const job = pharmaJob(drug, skill);
+    if (CPR.abilityRank(actor, PHARMA_ABILITY) < job.points) throw new RuleBlock(L("NEONHOME.Downtime.NeedsPharma", { name: actor.name }));
+    if (!skill) throw new RuleBlock(L("NEONHOME.Downtime.NeedsMedTech", { name: actor.name }));
     if ((CPR.roles(actor).medtech ?? 0) < job.medicine) throw new RuleBlock(L("NEONHOME.Downtime.NeedsMedicine", { name: actor.name, n: job.medicine }));
     this._canAfford(actor, job.materials);
     const name = L(`NEONHOME.Downtime.Drug.${drug}`);
