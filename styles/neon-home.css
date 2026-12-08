@@ -1555,6 +1555,10 @@
 .neon-home .nah-dive-watchers li small { color: var(--nah-dim); font-size: 10px; }
 .neon-home .nah-dive-watchers li.is-seen { border-left-color: var(--nah-pink); }
 .neon-home .nah-dive-watchers li.is-off { opacity: 0.5; }
+.neon-home .nah-dive-watchers.is-known li { border-left-color: var(--nah-pink); }
+.neon-home .nah-dive-watchers.is-known li.is-off { border-left-color: var(--nah-dim); }
+.neon-home .nah-dive-out { color: var(--nah-red); font-weight: 600; }
+.neon-home .nah-dive-watch select[multiple] { min-width: 120px; font-size: 11px; }
 .neon-home .nah-dive-fort-watch { color: var(--nah-yellow); }
 
 /* the runner's side */

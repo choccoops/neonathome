@@ -7,7 +7,8 @@ import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
   fortressRoots, fortressMembers, fortressTree, floorFor, rootNode, fortressProblem, linkProblem, buildFortress, FORTRESS,
-  archDoor, fortressPlace, newPasskey, watchersOf, slipsPast, normalizeWatchers, normalizeOverseer
+  archDoor, fortressPlace, newPasskey, watchersOf, slipsPast, normalizeWatchers, normalizeOverseer,
+  NET_PROGRAMS, programKey, watcherKit, watcherActions
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 import { HeldOps } from "./held-ops.js";
@@ -21,6 +22,14 @@ export const DIVE_FLAG = "dive";
 export const ARCH_FLAG = "arch";
 /** ActiveEffect flag: when a Black ICE effect wears off (world time, seconds). */
 export const DIVE_EXPIRES = "diveExpires";
+/**
+ * ChatMessage flags of a fight with a Watcher: the runner's hit (its damage still to roll), damage
+ * or an Effect on a Watcher (the GM's to apply), and a Watcher's Attacker that hit a runner (the
+ * GM's to apply).
+ */
+export const WATCH_HIT = "watchHit";
+export const WATCH_DAMAGE = "watchDamage";
+export const WATCH_STRIKE = "watchStrike";
 /** Decks whose unsafe Jack Out counts as safe: a Kirama Entry or Advanced Deck. */
 const SAFE_EXIT = /\bkirama\s+(?:entry|advanced)\b/i;
 /** Decks that double the brain damage their runner takes: a Kirama Training Deck, a Zetatech MicroMate (Item Compendium, Chapter 06). */
@@ -95,9 +104,28 @@ function normalizeLevel(raw) {
     seenBy: (Array.isArray(raw.seenBy) ? raw.seenBy : []).filter((w) => w && typeof w === "object" && w.key)
       .map((w) => ({ key: String(w.key), name: String(w.name ?? ""), kind: ["demon", "watcher", "overseer"].includes(w.kind) ? w.kind : "watcher" })),
     met: Array.isArray(raw.met) ? [...new Set(raw.met.map(String))] : [],
+    // the Watchers they've come face to face with while seen (on its floor, or in a fight): known, no contest
+    faced: Array.isArray(raw.faced) ? [...new Set(raw.faced.map(String))] : [],
     // the architecture as it was when they jacked in (a player can't always read the GM's item)
     layout: raw.layout && typeof raw.layout === "object" ? normalizeArch(raw.layout) : null
   };
+}
+
+/** { [key]: n } with whole numbers above 0. */
+function normalizeCounts(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) if (Math.floor(Number(v) || 0) > 0) out[String(k)] = Math.floor(Number(v));
+  return out;
+}
+
+/** A Turn's Watcher actions: { [key]: { used: NET Actions spent, ran: Attackers run (each once a Round) } }. */
+function normalizeWatchTurn(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    if (!v || typeof v !== "object") continue;
+    out[String(k)] = { used: Math.max(0, Math.floor(Number(v.used) || 0)), ran: Array.isArray(v.ran) ? [...new Set(v.ran.map(String))] : [] };
+  }
+  return out;
 }
 
 /** Fill in a stored dive (one from before Dive Rounds, range bands and fortresses too). */
@@ -119,8 +147,16 @@ export function normalizeDive(raw) {
       // a chair's once-a-Round tricks, used
       soul: !!raw.turn?.soul, ronin: !!raw.turn?.ronin, admin: raw.turn?.admin === "free" || raw.turn?.admin === "used" ? raw.turn.admin : "",
       // the Watchers that have searched for them this Turn (keys): once a Turn each
-      searched: Array.isArray(raw.turn?.searched) ? raw.turn.searched.map(String) : []
+      searched: Array.isArray(raw.turn?.searched) ? raw.turn.searched.map(String) : [],
+      // what each Watcher has spent of its NET Actions this Turn, and the Attackers it has run ({ [key]: { used, ran } })
+      watch: normalizeWatchTurn(raw.turn?.watch),
+      // the Watchers a Vrizzbolt slowed: one NET Action less this Turn ({ [key]: n })
+      watchSlow: normalizeCounts(raw.turn?.watchSlow)
     },
+    // Watchers a Vrizzbolt has hit this Turn: slowed next Turn ({ [key]: n })
+    watchSlowed: normalizeCounts(raw.watchSlowed),
+    // a Superglue's hold: Turns still to come with no going deeper or safe Jack Out
+    glued: Math.max(0, Math.floor(Number(raw.glued) || 0)),
     cloak: raw.cloak === null || raw.cloak === undefined ? null : Number(raw.cloak),
     virus: raw.virus ?? null,
     // each Virus that landed this dive: the Control Nodes held where it reaches are kept at Jack Out
@@ -253,16 +289,27 @@ export const DiveOps = {
   /**
    * GM: an architecture's Watchers (its NPC Netrunners, one perhaps its sysadmin) and, on the top
    * of a Data Fortress, its overseer (null or no name: none). Rows with no name are dropped.
-   * @param {object} opts - { watchers: [{ id, name, iface, cloak, pathfinder, at, duty, sysadmin }], overseer }
+   * A row for a Watcher already there keeps whatever it doesn't give (how it's faring: its HP now,
+   * out of the NET, defenders spent, Programs lost); a new HP maximum heals an unhurt one to it.
+   * @param {object} opts - { watchers: [{ id, name, iface, cloak, pathfinder, at, duty, sysadmin, hp: { max }, programs, actor }], overseer }
    */
   async setWatchers(item, { watchers = undefined, overseer = undefined } = {}) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const arch = this.arch(item);
     if (!arch || arch.kind === "board") throw new RuleBlock(L("NEONHOME.Dive.NoArch"));
+    const keep = (row, was) => {
+      if (!row || typeof row !== "object" || !was) return row;
+      const out = { ...was };
+      for (const [k, v] of Object.entries(row)) if (v !== undefined) out[k] = v;
+      // HP: the new maximum, and the HP now kept (an unhurt one stays unhurt)
+      const max = Number(row.hp?.max ?? was.hp.max) || was.hp.max;
+      out.hp = { max, value: row.hp?.value ?? (was.hp.value >= was.hp.max ? max : Math.min(was.hp.value, max)) };
+      return out;
+    };
     const next = {
       ...arch,
-      watchers: watchers === undefined ? arch.watchers : normalizeWatchers(watchers, arch.floors, arch.virus),
-      overseer: overseer === undefined ? arch.overseer : normalizeOverseer(overseer)
+      watchers: watchers === undefined ? arch.watchers : normalizeWatchers(watchers.map((w) => keep(w, arch.watchers.find((x) => x.id === w?.id))), arch.floors, arch.virus),
+      overseer: overseer === undefined ? arch.overseer : normalizeOverseer(keep(overseer, arch.overseer && arch.overseer.id === overseer?.id ? arch.overseer : null))
     };
     await this.save(item, next, { check: false });
     return this.arch(item);
@@ -712,6 +759,7 @@ export const DiveOps = {
     dive.stealth = "unseen";
     dive.seenBy = [];
     dive.met = [];
+    dive.faced = [];
     const watchers = this._watchers(dive, arch);
     if (!watchers.length) return { html: "", check: "", verdict: L("NEONHOME.Dive.Quiet.unseen", { name: esc(actor.name), arch: esc(arch.name), me: "—", them: "—" }), rolls: [] };
     const me = await this._roll(actor, dive, { ability: "cloak", event });
@@ -744,9 +792,65 @@ export const DiveOps = {
     return L(`NEONHOME.Dive.Watch.named.${w.kind === "overseer" ? "overseer" : w.sysadmin ? "sysadmin" : "watcher"}`, { name: w.name });
   },
 
-  /** The Watchers in the architecture a dive is in (see watchersOf): its Demon while it's up, those on duty, the overseer. */
-  _watchers(dive, arch, { offDuty = false } = {}) {
-    return watchersOf(arch, this._fortressArchs(dive, arch), { demon: dive.demon, offDuty });
+  /**
+   * The Watchers in the architecture a dive is in (see watchersOf): its Demon while it's up, those
+   * on duty, the overseer; each with its body (see _body). One out of the NET only when asked for.
+   */
+  _watchers(dive, arch, { offDuty = false, out = false } = {}) {
+    return watchersOf(arch, this._fortressArchs(dive, arch), { demon: dive.demon, offDuty, out: true }).map((w) => this._body(w)).filter((w) => out || !w.out);
+  },
+
+  /** The actor a Watcher is played from, or null (gone from the world: none). */
+  _linked(w) {
+    if (!w?.actor) return null;
+    try {
+      const a = fromUuidSync(w.actor);
+      return a?.documentName === "Actor" ? a : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * A Watcher as it fights (the Demon as it is): its Interface, HP and Programs (an actor-linked
+   * one's from its actor: its Netrunner Rank, its HP, the Programs on its deck that Neon At Home
+   * knows, each falling back to the Architect's when the actor has none), less the Programs it has
+   * lost; what they add up to (kit: see watcherKit); its Cloak and Pathfinder with its boosters in;
+   * and out of the NET if its actor has no HP left. Done once: a body passed in comes back as it is.
+   */
+  _body(w) {
+    if (!w || w.kind === "demon" || w.bodied) return w;
+    const actor = this._linked(w);
+    let iface = w.iface;
+    let hp = { ...(w.hp ?? { value: 0, max: 0 }) };
+    let programs = w.programs ?? [];
+    if (actor) {
+      const rank = CPR.netrunning(actor).rank;
+      if (rank > 0) iface = rank;
+      const h = CPR.hp(actor);
+      if (h.max > 0) hp = h;
+      const list = CPR.netrunning(actor).deck ? this.programs(actor) : (actor.items?.filter?.((i) => i.type === "program") ?? []);
+      const keys = [...new Set(list.map((i) => programKey(i.name)).filter(Boolean))];
+      if (keys.length) programs = keys;
+    }
+    programs = programs.filter((k) => !(w.lost ?? []).includes(k));
+    const kit = watcherKit(programs, w.spent ?? []);
+    return {
+      ...w, bodied: true, iface, hp, programs, kit, linked: actor?.uuid ?? "", linkedName: actor?.name ?? "",
+      cloak: (w.cloak ?? 0) + kit.cloak, pathfinder: (w.pathfinder ?? 0) + kit.pathfinder,
+      out: !!w.out || (!!actor && hp.max > 0 && hp.value <= 0)
+    };
+  },
+
+  /** Does the runner know of this Watcher here: met on its floor, seen by it, or face to face with it? */
+  _knows(dive, w) {
+    return dive.met.includes(w.key) || dive.seenBy.some((x) => x.key === w.key) || dive.faced.includes(w.key);
+  },
+
+  /** A Watcher's NET Actions this runner's Turn: { used, total, ran } (the Demon keeps none: as before). */
+  watcherBudget(dive, w) {
+    const t = dive.turn.watch[w.key] ?? { used: 0, ran: [] };
+    return { used: t.used, total: watcherActions(w.iface, dive.turn.watchSlow[w.key] ?? 0), ran: t.ran };
   },
 
   /**
@@ -788,7 +892,15 @@ export const DiveOps = {
    */
   async _passHere(actor, { event = null } = {}) {
     const dive = this.dive(actor);
-    if (!dive?.at || dive.stealth !== "unseen") return;
+    if (!dive?.at) return;
+    // seen: no contest, but they come face to face with whoever sits here, and know of them
+    if (dive.stealth !== "unseen") {
+      const here = this._watchers(dive, await this._arch(dive)).filter((x) => x.kind !== "demon" && x.at === dive.at && !this._knows(dive, x));
+      if (!here.length) return;
+      dive.faced = [...dive.faced, ...here.map((x) => x.key)];
+      await this._save(actor, dive);
+      return;
+    }
     const arch = await this._arch(dive);
     for (const w of this._watchers(dive, arch).filter((x) => x.at === dive.at && !dive.met.includes(x.key))) {
       if (dive.stealth !== "unseen") break;
@@ -1476,25 +1588,31 @@ export const DiveOps = {
    * GM: a Watcher where the runner is acts (Chapter 10, Stealth Netrunning; NET Combat): the
    * Demon, one of the architecture's Watchers on duty, or the fortress's overseer, who's in every
    * architecture of it. Search: once a Turn (the Demon as before, whenever the GM says), its
-   * Interface + Pathfinder + 1d10 against the runner's Interface + Cloak + 1d10; if it wins, it
-   * has found them. Zap: its Interface + 1d10 against the runner's Interface + 1d10, 1d6 brain
-   * damage on a hit. Each posts its card, the runner's roll as Cyberpunk RED's card above it.
+   * Interface + Pathfinder (its See Ya in) + 1d10 against the runner's Interface + Cloak + 1d10; if
+   * it wins, it has found them. Zap: its Interface + 1d10 against the runner's Interface + 1d10, 1d6
+   * brain damage on a hit (a Rezzed Shield of theirs stops it). An Attacker it runs: see
+   * _watcherProgram. A Watcher (not the Demon) spends its NET Actions for each (see watcherBudget),
+   * and one that has attacked the runner has found them. Each posts its card, the runner's roll as
+   * Cyberpunk RED's card above it. A Watcher out of the NET does nothing.
    * @param {string} key - "demon", "w:<id>", "o:<top's uuid>" (see watchersOf)
-   * @param {"zap"|"search"} what
+   * @param {"zap"|"search"|"program"} what
+   * @param {object} [opts] - { program: the Attacker it runs (a key of NET_PROGRAMS) }
    */
-  async watcherActs(actor, key, what = "zap") {
+  async watcherActs(actor, key, what = "zap", { program = null } = {}) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const dive = this.dive(actor);
     if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
     const arch = await this._arch(dive);
-    const w = this._watchers(dive, arch, { offDuty: true }).find((x) => x.key === key);
+    const w = this._watchers(dive, arch, { offDuty: true, out: true }).find((x) => x.key === key);
     if (!w) throw new RuleBlock(L("NEONHOME.Dive.Watch.notHere"));
+    if (w.out) throw new RuleBlock(L("NEONHOME.Dive.Watch.isOut", { who: this._watcherName(w) }));
     if (!w.duty) throw new RuleBlock(L("NEONHOME.Dive.Watch.offDuty", { who: w.name }));
+    if (what === "program") return this._watcherProgram(actor, dive, w, program);
     const search = what === "search";
-    if (search && w.kind !== "demon") {
-      if (dive.turn.searched.includes(key)) throw new RuleBlock(L("NEONHOME.Dive.Watch.searched", { who: w.name }));
-      dive.turn.searched.push(key);
-    }
+    if (search && w.kind !== "demon" && dive.turn.searched.includes(key)) throw new RuleBlock(L("NEONHOME.Dive.Watch.searched", { who: w.name }));
+    // a Watcher's NET Action (the Demon keeps no count, as before)
+    if (w.kind !== "demon") this._watcherSpend(dive, w, 1);
+    if (search && w.kind !== "demon") dive.turn.searched.push(key);
     const them = await roll(`1d10 + ${w.iface + (search ? w.pathfinder : 0)}`);
     const me = await this._roll(actor, dive, { ability: search ? "cloak" : "defense", event: { ctrlKey: true } });
     const won = them.total > (me?.total ?? 0);
@@ -1513,10 +1631,368 @@ export const DiveOps = {
       await this._save(actor, dive);
     } else {
       text = L(`${keys}.${won ? "zapHit" : "zapMiss"}`, data);
-      if (won) text += ` ${await this.brain(actor, "1d6", rolls)}`;
+      if (w.kind !== "demon") text += this._faceOff(dive, w, actor);
+      this._log(dive, text);
+      await this._save(actor, dive);
+      if (won) text += ` ${await this._brainFrom(actor, "1d6", rolls)}`;
     }
     await this._card(actor, text, w.kind === "demon" ? "fa-solid fa-ghost" : "fa-solid fa-user-ninja", rolls, me?.html ?? "");
     return { won };
+  },
+
+  /** A Watcher spends NET Actions this runner's Turn (an Attacker run is kept: each once a Round). None left: refused. */
+  _watcherSpend(dive, w, n, ran = null) {
+    const b = this.watcherBudget(dive, w);
+    if (b.used + n > b.total) throw new RuleBlock(L("NEONHOME.Dive.Watch.noActions", { who: this._watcherName(w), used: b.used, total: b.total, n }));
+    dive.turn.watch[w.key] = { used: b.used + n, ran: ran ? [...b.ran, ran] : b.ran };
+  },
+
+  /**
+   * A Watcher has gone for the runner, or the runner for it: face to face, the runner knows of it,
+   * and it has found them (their stealth here is gone; the overseer's: in the whole fortress).
+   * Returns what to say of it on the card.
+   */
+  _faceOff(dive, w, actor) {
+    if (!dive.faced.includes(w.key)) dive.faced.push(w.key);
+    const hidden = dive.stealth === "unseen";
+    const spotted = this._spotted(dive, w, actor);
+    return (hidden ? ` ${L(`NEONHOME.Dive.Watch.broke.${w.kind === "overseer" ? "fortress" : "arch"}`, { name: esc(actor.name) })}` : "") + spotted;
+  },
+
+  /** Brain damage from something that isn't Black ICE: a Rezzed Shield stops the first, and Derezzes. */
+  async _brainFrom(actor, formula, rolls = []) {
+    const shield = this.programs(actor).find((p) => p.system?.isRezzed && /^shield$/i.test(p.name ?? ""));
+    if (shield) {
+      await shield.update({ "system.isRezzed": false });
+      return L("NEONHOME.Dive.Watch.shieldStops", { program: esc(shield.name) });
+    }
+    return this.brain(actor, formula, rolls);
+  },
+
+  /**
+   * GM: a Watcher runs one of its Attackers at the runner (NET Combat): Rezzing it and running it,
+   * two of its NET Actions, each Attacker once a Round. Anti-Personnel: its Interface + the
+   * Program's ATK + 1d10 against the runner's Interface + 1d10 (their roll as Cyberpunk RED's card;
+   * a Rezzed Flak of theirs makes the ATK 0). Anti-Program: against a random Rezzed Program's DEF
+   * + 1d10. A hit puts its Effect on the card for the GM to apply (see applyStrike).
+   */
+  async _watcherProgram(actor, dive, w, program) {
+    const def = NET_PROGRAMS[program];
+    const who = this._watcherName(w);
+    if (!def || !w.kit.attackers.includes(program)) throw new RuleBlock(L("NEONHOME.Dive.Watch.noProgram", { who, program: def?.name ?? String(program ?? "") }));
+    if (this.watcherBudget(dive, w).ran.includes(program)) throw new RuleBlock(L("NEONHOME.Dive.Watch.ranProgram", { who, program: def.name }));
+    this._watcherSpend(dive, w, 2, program);
+    const flak = def.cls === "antiPersonnel" && this.programs(actor).some((p) => p.system?.isRezzed && /^flak$/i.test(p.name ?? ""));
+    const them = await roll(`1d10 + ${w.iface + (flak ? 0 : def.atk)}`);
+    const rolls = [them];
+    let me = null;
+    let mine = "";
+    let target = null;
+    if (def.cls === "antiProgram") {
+      const rezzed = this.programs(actor).filter((p) => p.system?.isRezzed);
+      target = rezzed.length ? rezzed[Math.floor(Math.random() * rezzed.length)] : null;
+      if (target) {
+        me = await roll(`1d10 + ${Number(target.system?.def) || 0}`);
+        rolls.push(me);
+      }
+    } else {
+      const r = await this._roll(actor, dive, { ability: "defense", event: { ctrlKey: true } });
+      me = { total: r?.total ?? 0 };
+      mine = r?.html ?? "";
+    }
+    const hit = !!me && them.total > me.total;
+    let text = !me ? L("NEONHOME.Dive.Watch.program.nothing", { who: esc(who), program: def.name, name: esc(actor.name) })
+      : L(`NEONHOME.Dive.Watch.program.${hit ? "hit" : "miss"}`, { who: esc(who), program: def.name, target: esc(target?.name ?? actor.name), them: shown(them), me: shown(me) });
+    if (flak) text += ` ${L("NEONHOME.Dive.Watch.flakRunner")}`;
+    text += this._faceOff(dive, w, actor);
+    this._log(dive, text);
+    await this._save(actor, dive);
+    const button = hit ? `<p class="nah-card-actions"><button type="button" data-nah-watch="strike"><i class="fa-solid fa-skull-crossbones"></i> ${esc(L("NEONHOME.Dive.Watch.ApplyStrike", { program: def.name }))}</button></p>` : "";
+    await ChatMessage.create({
+      content: `${mine}${HomeOps._card("fa-solid fa-user-ninja", text)}${button}`,
+      speaker: ChatMessage.getSpeaker({ actor }), rolls,
+      flags: hit ? { [MODULE_ID]: { [WATCH_STRIKE]: { actor: actor.uuid, key: w.key, who, program, target: target?.id ?? "", done: false } } } : {}
+    });
+    return { won: hit };
+  },
+
+  /**
+   * GM: a Watcher's Attacker that hit, applied from its card: its Effect on the runner (brain
+   * damage, a Shield of theirs stopping the first; a Program hit, Derezzed at REZ 0, or one
+   * Destroyed; INT, REF and DEX down for an hour; no going deeper or safe Jack Out for 1d6 Rounds;
+   * one NET Action less next Turn; On Fire; an unsafe Jack Out).
+   */
+  async applyStrike(message) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const s = message?.getFlag?.(MODULE_ID, WATCH_STRIKE);
+    if (!s || s.done) return null;
+    const actor = await fromUuid(s.actor);
+    const def = NET_PROGRAMS[s.program];
+    if (!actor || !def || !this.dive(actor)) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor?.name ?? "" }));
+    await message.setFlag(MODULE_ID, WATCH_STRIKE, { ...s, done: true });
+    const lines = [];
+    const rolls = [];
+    const shield = this.dive(actor) ? this._shielded(actor, this.dive(actor)) : null;
+    if (def.program) {
+      const target = s.target ? actor.items.get(s.target) : null;
+      if (target && target.id === shield?.id) lines.push(L("NEONHOME.Dive.Special.paladinHolds", { program: esc(target.name) }));
+      else if (target) {
+        const dmg = await roll(def.program);
+        rolls.push(dmg);
+        const rez = Math.max(0, (Number(target.system?.rez?.value) || 0) - dmg.total);
+        await target.update({ "system.rez.value": rez, ...(rez ? {} : { "system.isRezzed": false }) });
+        lines.push(L(`NEONHOME.Dive.Watch.Effect.program${rez ? "" : "Down"}`, { program: esc(target.name), n: dmg.total }));
+      } else lines.push(L("NEONHOME.Dive.Effect.noProgram"));
+    }
+    if (def.brain) lines.push(await this._brainFrom(actor, def.brain, rolls));
+    if (def.destroyProgram) {
+      const pool = this.programs(actor).filter((p) => p.id !== shield?.id && !/blackice/i.test(p.system?.class ?? ""));
+      if (pool.length) {
+        const victim = pool[Math.floor(Math.random() * pool.length)];
+        await this._destroyProgram(actor, victim);
+        lines.push(L("NEONHOME.Dive.Effect.destroyed", { program: esc(victim.name) }));
+      } else lines.push(L("NEONHOME.Dive.Watch.Effect.noneToDestroy"));
+    }
+    if (def.stats) {
+      const n = await roll("1d6");
+      rolls.push(n);
+      await this._statPenalty(actor, def, n.total);
+      lines.push(L("NEONHOME.Dive.Effect.stats", { stats: def.stats.map((x) => x.toUpperCase()).join(", "), n: n.total }));
+    }
+    const d2 = this.dive(actor);
+    if (d2 && def.locks) {
+      const n = await roll(def.glue ?? "1");
+      rolls.push(n);
+      d2.turn.locked = true;
+      d2.glued = Math.max(d2.glued, Math.max(0, n.total - 1));
+      lines.push(L("NEONHOME.Dive.Watch.Effect.glued", { n: n.total }));
+    }
+    if (d2 && def.slows) {
+      d2.turn.slowed += 1;
+      lines.push(L("NEONHOME.Dive.Effect.slowed"));
+    }
+    if (def.fire) lines.push(L("NEONHOME.Dive.Effect.fire"));
+    if (def.ejects) lines.push(L("NEONHOME.Dive.Watch.Effect.krash"));
+    if (d2) {
+      this._log(d2, `${s.who} · ${def.name}: ${lines.join(" ").replace(/<[^>]+>/g, "")}`);
+      await this._save(actor, d2);
+    }
+    await this._card(actor, `<b>${esc(s.who)} · ${def.name}</b>: ${lines.join(" ")}`, "fa-solid fa-skull-crossbones", rolls);
+    if (def.ejects) await this.jackOut(actor, { unsafe: true });
+    return { applied: true };
+  },
+
+  /* ---------------------------------------- */
+  /*  The runner against a Watcher            */
+  /* ---------------------------------------- */
+
+  /** A Program's own damage formula when Neon At Home doesn't know it: its standard damage, if it rolls dice. */
+  _damageFormula(p) {
+    const f = String(p?.system?.damage?.standard ?? "").trim();
+    return /\d*d\d+/i.test(f) ? f : null;
+  },
+
+  /**
+   * Go for a Watcher (NET Combat; the NET Actions' Zap): one the runner knows of here (met on its
+   * floor, seen by it, or face to face), on their floor (the overseer, with no floor of its own,
+   * anywhere in its fortress), and not out of the NET. A Zap, or a Rezzed Anti-Personnel Attacker
+   * (an Anti-Program one only hits Programs): a NET Action, the runner's roll as Cyberpunk RED's card
+   * (Interface + 1d10, or Interface + the Program's ATK + 1d10, its ATK 0 against a Watcher's Flak)
+   * against the Watcher's Interface + 1d10. Hit or miss, the Watcher has found them: their stealth
+   * goes, in this architecture (the overseer's: the whole fortress). A hit puts a card up: the damage
+   * to roll (the runner's), or for an Effect with no damage, the GM's to apply.
+   * @param {string} key - "w:<id>" or "o:<top's uuid>"
+   * @param {object} [opts] - { program: a Rezzed Program's id (none: Zap), event }
+   */
+  async attackWatcher(actor, key, { program = null, event = null } = {}) {
+    const dive = this.dive(actor);
+    if (!dive) throw new RuleBlock(L("NEONHOME.Dive.NotIn", { name: actor.name }));
+    const arch = await this._arch(dive);
+    const w = this._watchers(dive, arch, { out: true }).find((x) => x.key === key && x.kind !== "demon");
+    if (!w || !this._knows(dive, w)) throw new RuleBlock(L("NEONHOME.Dive.Watch.unknown"));
+    const who = this._watcherName(w);
+    if (w.out) throw new RuleBlock(L("NEONHOME.Dive.Watch.isOut", { who }));
+    if (w.at && w.at !== dive.at) throw new RuleBlock(L("NEONHOME.Dive.Watch.notOnFloor", { who, floor: floorOf(arch, w.at)?.depth ?? "?" }));
+    const p = program ? actor.items.get(program) : null;
+    if (program && p?.type !== "program") throw new RuleBlock(L("NEONHOME.Error.NotFound"));
+    if (p && !p.system?.isRezzed) throw new RuleBlock(L("NEONHOME.Dive.NotRezzed", { program: p.name }));
+    if (p && !/antipersonnel/i.test(p.system?.class ?? "")) throw new RuleBlock(L("NEONHOME.Dive.Watch.notAntiPersonnel", { program: p.name }));
+    this._spend(dive, 1);
+    const atk = p ? Number(p.system?.atk) || 0 : 0;
+    const flak = !!p && w.kit.flak;
+    const me = await this._roll(actor, dive, p ? { program: p, executionType: "atk", event, mods: flak && atk ? [{ value: -atk, source: NET_PROGRAMS.flak.name }] : [] } : { ability: "zap", event });
+    if (!me) {
+      dive.turn.used -= 1;
+      return null;
+    }
+    const them = await roll(`1d10 + ${w.iface}`);
+    const ok = me.total > them.total;
+    const what = p ? p.name : this._ability("zap");
+    const effect = p ? programKey(p.name) ?? "" : "";
+    const def = NET_PROGRAMS[effect] ?? null;
+    const formula = p ? (def ? def.brain ?? null : this._damageFormula(p)) : "1d6";
+    let verdict = L(`NEONHOME.Dive.Watch.attack.${ok ? "hit" : "miss"}`, { name: esc(actor.name), who: esc(who), what: esc(what) });
+    if (flak) verdict += ` ${L("NEONHOME.Dive.Watch.flak", { who: esc(who) })}`;
+    verdict += this._faceOff(dive, w, actor);
+    if (p && /attacker/.test(p.system?.class ?? "")) await p.update({ "system.isRezzed": false });
+    this._log(dive, verdict);
+    await this._save(actor, dive);
+    const check = this._check(what, me.total, L("NEONHOME.Dive.Check.their", { who: esc(who), total: shown(them) }), ok);
+    const base = { attacker: actor.uuid, home: w.home, key: w.key, who, what, effect, done: false };
+    let button = "";
+    let flags = {};
+    if (ok && formula) {
+      button = `<p class="nah-card-actions"><button type="button" data-nah-watch="damage"><i class="fa-solid fa-burst"></i> ${esc(L("NEONHOME.Dive.Board.Fight.RollDamage", { formula }))}</button></p>`;
+      flags = { [MODULE_ID]: { [WATCH_HIT]: { ...base, program: p?.id ?? "", formula } } };
+    } else if (ok) {
+      button = `<p class="nah-card-actions"><button type="button" data-nah-watch="apply"><i class="fa-solid fa-heart-crack"></i> ${esc(L("NEONHOME.Dive.Watch.ApplyEffect", { what, who }))}</button></p>`;
+      flags = { [MODULE_ID]: { [WATCH_DAMAGE]: { ...base, n: 0 } } };
+    }
+    await ChatMessage.create({ content: `${me.html ?? ""}${HomeOps._card("fa-solid fa-bolt", check + verdict)}${button}`, speaker: ChatMessage.getSpeaker({ actor }), rolls: [them], flags });
+    return { ok, total: me.total, against: them.total };
+  },
+
+  /** The attacker rolls a hit's damage on a Watcher (a Program's as Cyberpunk RED's damage card; a Zap's 1d6 in chat), for the GM to apply. */
+  async damageWatcher(message) {
+    const hit = message?.getFlag?.(MODULE_ID, WATCH_HIT);
+    if (!hit || hit.done) return null;
+    const actor = await fromUuid(hit.attacker);
+    if (!actor || !(game.user.isGM || actor.isOwner)) throw new RuleBlock(L("NEONHOME.Dive.Board.Fight.NotYours"));
+    const p = hit.program ? actor.items.get(hit.program) : null;
+    const { deck, role } = CPR.netrunning(actor);
+    const rolls = [];
+    let n = 0;
+    let html = "";
+    const viaSystem = p && deck && role && typeof deck.createRoll === "function" ? await CPR.netCheck(actor, { program: p, executionType: "damage", event: { ctrlKey: true } }).catch(() => null) : null;
+    if (viaSystem) {
+      n = viaSystem.total;
+      html = viaSystem.html || "";
+      if (viaSystem.roll) rolls.push(viaSystem.roll);
+    } else {
+      const r = await roll(hit.formula || "1d6");
+      n = r.total;
+      rolls.push(r);
+    }
+    await message.setFlag(MODULE_ID, WATCH_HIT, { ...hit, done: true });
+    const text = L("NEONHOME.Dive.Watch.damage", { name: esc(actor.name), who: esc(hit.who), what: esc(hit.what), n: rolls[0] && !html ? shown(rolls[0]) : n });
+    const button = `<p class="nah-card-actions"><button type="button" data-nah-watch="apply"><i class="fa-solid fa-heart-crack"></i> ${esc(L("NEONHOME.Dive.Board.Fight.Apply", { n, target: hit.who }))}</button></p>`;
+    await ChatMessage.create({
+      content: `${html}${HomeOps._card("fa-solid fa-burst", text)}${button}`,
+      speaker: ChatMessage.getSpeaker({ actor }), rolls,
+      flags: { [MODULE_ID]: { [WATCH_DAMAGE]: { attacker: hit.attacker, home: hit.home, key: hit.key, who: hit.who, what: hit.what, effect: hit.effect, n, done: false } } }
+    });
+    return { n };
+  },
+
+  /** GM: a hit on a Watcher, applied from its card (see hurtWatcher). */
+  async applyToWatcher(message) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const dmg = message?.getFlag?.(MODULE_ID, WATCH_DAMAGE);
+    if (!dmg || dmg.done) return null;
+    await message.setFlag(MODULE_ID, WATCH_DAMAGE, { ...dmg, done: true });
+    return this.hurtWatcher(dmg.home, dmg.key, { n: dmg.n, effect: dmg.effect, by: dmg.attacker, what: dmg.what });
+  },
+
+  /** A Watcher as stored on its architecture's item, and that item's layout: { item, arch, raw, overseer } (null: gone). */
+  async _stored(home, key) {
+    const item = typeof home === "string" ? await Promise.resolve(fromUuid(home)).catch(() => null) : home;
+    const arch = this.arch(item);
+    if (!arch || arch.kind === "board") return null;
+    const overseer = String(key).startsWith("o:");
+    const raw = overseer ? arch.overseer : arch.watchers.find((x) => `w:${x.id}` === key);
+    return raw ? { item, arch, raw, overseer } : null;
+  },
+
+  /** Write a Watcher back onto its architecture's item (and the dives of everyone in it). */
+  async _restore(s, next) {
+    const arch = s.overseer ? { ...s.arch, overseer: next } : { ...s.arch, watchers: s.arch.watchers.map((x) => (x.id === next.id ? next : x)) };
+    await this._write(s.item, normalizeArch(arch));
+  },
+
+  /**
+   * GM: what a runner's hit does to a Watcher (Chapter 10: brain damage goes straight to HP). Its
+   * defenders first: a Shield stops the first brain damage and is spent, an Armor takes 4 off. Then
+   * the Effect: DeckKRASH throws it out of the NET; Poison Flatline Destroys one of its Programs at
+   * random; a Vrizzbolt costs it a NET Action on the attacker's next Turn; Nervescrub and Superglue
+   * are the GM's to play. At 0 HP it's out of the NET: it counts for no runner until the GM brings
+   * it back (see reviveWatcher). An actor-linked Watcher's HP is its actor's, and is written there.
+   * The card says all of it.
+   * @param {string|object} home - the item (or its uuid) the Watcher is stored on: its architecture, the fortress's top for the overseer
+   * @param {string} key - "w:<id>" or "o:<top's uuid>"
+   * @param {object} [opts] - { n: damage, effect: a key of NET_PROGRAMS, by: the attacker's uuid, what: what hit it }
+   */
+  async hurtWatcher(home, key, { n = 0, effect = "", by = "", what = "" } = {}) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const s = await this._stored(home, key);
+    if (!s) throw new RuleBlock(L("NEONHOME.Dive.Watch.notHere"));
+    const kind = s.overseer ? "overseer" : "watcher";
+    const w = this._body({ ...s.raw, key, kind, sysadmin: !s.overseer && s.raw.sysadmin });
+    const who = this._watcherName(w);
+    const def = NET_PROGRAMS[effect] ?? null;
+    const next = { ...s.raw, spent: [...s.raw.spent], lost: [...s.raw.lost] };
+    const lines = [];
+    let hp = w.hp.value;
+    const dmg = Math.max(0, Math.floor(Number(n) || 0));
+    if (dmg > 0 || def?.brain) {
+      if (w.kit.shield) {
+        next.spent.push("shield");
+        lines.push(L("NEONHOME.Dive.Watch.shieldHolds", { who: esc(who) }));
+      } else {
+        const taken = Math.max(0, dmg - w.kit.armor);
+        hp = Math.max(0, hp - taken);
+        lines.push(L(`NEONHOME.Dive.Watch.hurt${w.kit.armor ? "Armor" : ""}`, { who: esc(who), n: taken, hp, max: w.hp.max }));
+      }
+    }
+    if (def?.ejects) {
+      next.out = true;
+      lines.push(L("NEONHOME.Dive.Watch.krashed", { who: esc(who) }));
+    }
+    if (def?.destroyProgram) {
+      const pool = w.programs;
+      if (pool.length) {
+        const k = pool[Math.floor(Math.random() * pool.length)];
+        next.lost.push(k);
+        lines.push(L("NEONHOME.Dive.Watch.lostProgram", { who: esc(who), program: NET_PROGRAMS[k].name }));
+      } else lines.push(L("NEONHOME.Dive.Watch.Effect.noneToDestroy"));
+    }
+    if (def?.slows && by) {
+      const attacker = await Promise.resolve(fromUuid(by)).catch(() => null);
+      const d = attacker ? this.dive(attacker) : null;
+      if (d) {
+        d.watchSlowed[key] = (d.watchSlowed[key] ?? 0) + 1;
+        await this._save(attacker, d);
+        lines.push(L("NEONHOME.Dive.Watch.slowed", { who: esc(who), name: esc(attacker.name) }));
+      }
+    }
+    if (def?.stats || def?.locks || (!def && !dmg)) lines.push(L("NEONHOME.Dive.Watch.gmPlays", { what: esc(what || def?.name || "") }));
+    if (hp <= 0) next.out = true;
+    const actor = this._linked(w);
+    if (actor) {
+      if (hp !== w.hp.value) await actor.update({ "system.derivedStats.hp.value": hp });
+    } else next.hp = { ...s.raw.hp, value: hp };
+    const down = next.out && !s.raw.out;
+    if (down) lines.push(L(`NEONHOME.Dive.Watch.down.${kind}`, { who: esc(who), arch: esc(s.arch.name) }));
+    await this._restore(s, next);
+    await ChatMessage.create({ content: HomeOps._card(down ? "fa-solid fa-user-slash" : "fa-solid fa-heart-crack", lines.join(" ")), speaker: { alias: w.name } });
+    return { hp, out: !!next.out };
+  },
+
+  /**
+   * GM: a Watcher out of the NET comes back (the Architect's button, or the runner's screen): out no
+   * longer, its HP full (an actor-linked one's actor healed to its maximum), its Shield and lost
+   * Programs back. It counts for every runner again from now; who it saw before stays seen.
+   */
+  async reviveWatcher(home, key) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    const s = await this._stored(home, key);
+    if (!s) throw new RuleBlock(L("NEONHOME.Dive.Watch.notHere"));
+    const kind = s.overseer ? "overseer" : "watcher";
+    const w = this._body({ ...s.raw, key, kind });
+    const actor = this._linked(w);
+    if (actor) await actor.update({ "system.derivedStats.hp.value": CPR.hp(actor).max });
+    await this._restore(s, { ...s.raw, out: false, spent: [], lost: [], hp: { ...s.raw.hp, value: s.raw.hp.max } });
+    await ChatMessage.create({ content: HomeOps._card("fa-solid fa-user-check", L(`NEONHOME.Dive.Watch.back.${kind}`, { who: esc(this._watcherName({ ...w, sysadmin: !s.overseer && s.raw.sysadmin })), arch: esc(s.arch.name) })), speaker: { alias: w.name } });
+    return this._body({ ...((await this._stored(home, key))?.raw ?? s.raw), key, kind });
   },
 
   /* ---------------------------------------- */
@@ -1545,7 +2021,10 @@ export const DiveOps = {
       await Downtime.spend(actor, DIVE_ROUND_MINUTES, { label: L("NEONHOME.Dive.TimeLabel", { arch: dive.name }), data: { action: "dive", arch: dive.arch, round: dive.round + 1 } });
     }
     dive.round += 1;
-    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: false, slid: false, rezzed: [], soul: false, ronin: false, admin: "", searched: [] };
+    // the Watchers' NET Actions come back too, less one for each a Vrizzbolt hit last Turn; a Superglue holds on
+    dive.turn = { used: 0, total: this.actions(actor, dive), slowed: 0, locked: dive.glued > 0, slid: false, rezzed: [], soul: false, ronin: false, admin: "", searched: [], watch: {}, watchSlow: dive.watchSlowed };
+    dive.watchSlowed = {};
+    dive.glued = Math.max(0, dive.glued - 1);
     await this._save(actor, dive);
     const clock = this.clock(actor, dive);
     // past the rig's safe time (or diving with no rig at all, on the GM's say-so): Burnout

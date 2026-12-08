@@ -1,5 +1,62 @@
 # Changelog
 
+## 1.31.0
+
+The defender's side: Watchers and the overseer you can fight, and who fight back (Core Rules,
+Chapter 10: NET Combat, the NET Actions' Zap, Stealth Netrunning; Item Compendium, Programs).
+
+- **A Watcher's body.** Each Watcher and the overseer now has HP, its brain (20, the overseer 30,
+  until the GM sets it), and the Programs it runs, picked in the Architect's **Watchers and
+  sysadmin** from the Item Compendium's list: Eraser and See Ya (added to its Cloak and Pathfinder,
+  on top of the columns, which are now anything else it has), Armor, Flak and Shield, and the
+  Attackers (Hellbolt, Vrizzbolt, Nervescrub, DeckKRASH, Poison Flatline, Superglue, Sword,
+  Banhammer). Speed, Backdoor and Inscribe boosters do nothing for a Watcher and aren't offered.
+- **Played from an actor.** A Watcher (or the overseer) can be linked to an actor in the world, a
+  mook or a player's Netrunner: its Interface is the actor's Netrunner Rank, its HP the actor's, its
+  Programs those on the actor's deck that the list knows (each falling back to the Architect's when
+  the actor has none), and damage is written to the actor. The GM still drives it. A row with only
+  an actor picked takes the actor's name.
+- **Going for a Watcher.** The runner's screen has **Watchers you know of**: met on their floor,
+  seen by them, or face to face (a runner who's seen and comes onto a Watcher's floor now knows of
+  it, with no contest; so does one a Watcher has gone for, or who has gone for it). Each with where
+  it sits and whether it's out. On its floor (the overseer, with no floor of its own: anywhere in its
+  fortress) the runner can **Zap** it or run a Rezzed **Anti-Personnel** Attacker at it. A NET
+  Action, the runner's roll as Cyberpunk RED's card against the Watcher's Interface + 1d10; a
+  Watcher's Flak makes the Program's ATK 0. An Anti-Program Attacker is refused: it only hits
+  Programs. One they don't know of, or out of the NET, or with no NET Actions left: refused.
+- **It gives you away.** Hit or miss, the Watcher has found them: a hidden runner is seen in that
+  architecture, and going for the overseer makes them known in the whole fortress for the rest of
+  the dive.
+- **Damage from the card.** A hit puts a **Roll damage** button on the card for the runner (a Zap's
+  1d6, a Program's as Cyberpunk RED's damage card), then an **Apply** button for the GM. An Effect
+  with no damage (DeckKRASH, Poison Flatline, Nervescrub, Superglue) goes straight to the GM's
+  **Apply**. Applied: its Shield stops the first brain damage and is spent; its Armor takes 4 off;
+  DeckKRASH throws it out of the NET; Poison Flatline Destroys one of its Programs at random; a
+  Vrizzbolt costs it a NET Action on the attacker's next Turn; Nervescrub and Superglue are the GM's
+  to play. The card says what happened and the HP left.
+- **Out of the NET.** At 0 HP (or crashed) a Watcher is out: it counts for no runner (no Quiet Jack
+  In contest, no passing, no Search, no Zap, no taking held Control Nodes back) until the GM brings
+  it back with **Bring back**, in the Architect or on the runner's screen: HP full (an actor-linked
+  one's actor healed), its Shield and lost Programs back. An overseer that's out makes the fortress
+  know no one new; whoever it has already seen stays known. A card says each.
+- **Watchers fight back.** On the GM's side of the runner's screen each Watcher now shows its HP,
+  Programs and **NET Actions** for this runner's Turn: the runners' table by Interface (2 / 3 / 4 /
+  5), with no immersion bonus. Search (still once a Turn) and Zap cost one each, an Attacker two
+  (Rez and run, as for a runner) and each Attacker runs once a Round. An Attacker is its Interface
+  + ATK + 1d10 against the runner's Interface + 1d10 (their Cyberpunk RED card; their Flak makes
+  the ATK 0), or for Sword and Banhammer a random Rezzed Program's DEF + 1d10. A hit puts **Apply**
+  on the card for the GM: brain damage (the runner's Shield stops the first, and Derezzes; Armor as
+  ever), a Program hit and Derezzed at REZ 0, one Destroyed, INT/REF/DEX down for an hour, stuck for
+  1d6 Rounds, a NET Action less next Turn, On Fire, an unsafe Jack Out. A Watcher's Zap or Attacker
+  also finds the runner, as going for one does. See Ya counts in its Search and in Passing a
+  Watcher. The Demon keeps no count, as before.
+- **API.** `attackWatcher(actor, key, { program })`; for the GM `watcherActs(actor, key, what,
+  { program })`, `hurtWatcher(item, key, { n, effect })`, `reviveWatcher(item, key)`.
+- **Existing worlds:** Watchers without the new fields get 20 HP (the overseer 30), no Programs, no
+  actor, and otherwise roll as in 1.30.0, except that runners can now go for them and that their
+  Search and Zap now spend their NET Actions (Interface 4 to 6: three a Turn), and a Watcher's Zap
+  finds a hidden runner.
+
 ## 1.30.0
 
 Control Nodes kept after Jacking Out (Core Rules, Chapter 10, Data Fortresses: Control Nodes; the

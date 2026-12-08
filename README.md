@@ -666,6 +666,25 @@ GM's in the Actors sidebar.
   architecture" / "Known in the whole fortress"), and nothing of Watchers they haven't met. On the
   GM's side of the runner's screen, each Watcher there (the overseer included) can **Search** once
   a Turn or **Zap**, as the Demon does. Every runner's run is their own.
+- **Fighting Watchers.** Each Watcher and the overseer has HP (20, the overseer 30, unless the GM
+  sets it) and the Programs it runs, picked in the Architect from the Item Compendium's list:
+  boosters (Eraser, See Ya: on top of its Cloak and Pathfinder), defenders (Armor, Flak, Shield) and
+  Attackers. Or it's **played from an actor** (a mook, or a player's Netrunner): its Interface, HP
+  and Programs are the actor's, and damage goes to the actor; the GM still drives it. The runner's
+  screen lists **Watchers you know of** (met on their floor, seen by them, or face to face: in loud
+  on their floor, or in a fight), where each sits and whether it's out. On its floor (the overseer:
+  anywhere in its fortress) the runner can **Zap** it or run a Rezzed **Anti-Personnel** Attacker
+  at it: a NET Action, their roll as Cyberpunk RED's card against its Interface + 1d10 (its Flak
+  makes the Program's ATK 0). Going for one, hit or miss, gives a hidden runner away (here; for the
+  overseer, in the whole fortress). A hit puts the damage up for the runner to roll and the GM to
+  apply (its Shield stops the first, its Armor takes 4 off); DeckKRASH throws it out, Poison
+  Flatline Destroys one of its Programs, a Vrizzbolt costs it a NET Action next Turn. At 0 HP a
+  Watcher is **out of the NET**: no contest, Search, Zap or taking nodes back, for any runner, until
+  the GM's **Bring back** (in the Architect, or on the runner's screen). A downed overseer makes the
+  fortress know no one new; whoever it saw stays known. Watchers fight back: each has **NET
+  Actions** every runner's Turn by the runners' table (no immersion bonus), shown to the GM: Search
+  and Zap one each, an Attacker two (Rez and run), each Attacker once a Round, its hit applied from
+  the card's button (the runner's Flak and Shield count).
 - **Control Nodes kept after Jack Out.** An architecture's root node is its bottom-most Control Node
   (the deepest Control Node floor). A runner who holds it can plant a Virus there; when it lands,
   the Control Nodes they hold in that architecture stay theirs after they Jack Out (in a fortress's

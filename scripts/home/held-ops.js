@@ -89,7 +89,7 @@ export const HeldOps = {
 
   /** The on-duty sysadmin of an architecture, or "" (a prompt for the GM, nothing more). */
   sysadmin(arch) {
-    return (arch?.watchers ?? []).find((w) => w.sysadmin && w.duty)?.name ?? "";
+    return (arch?.watchers ?? []).find((w) => w.sysadmin && w.duty && !w.out)?.name ?? "";
   },
 
   /** How long ago, said short ("2d 3h"). */
@@ -176,14 +176,15 @@ export const HeldOps = {
    */
   rollers(arch) {
     if (!arch || arch.kind === "board") return [];
-    const list = watchersOf(arch, DiveOps._allArchs()).filter((w) => w.kind !== "demon");
+    // one out of the NET (an actor-linked one with no HP left too) rolls for nothing; an actor-linked one's Interface is its actor's
+    const list = watchersOf(arch, DiveOps._allArchs()).filter((w) => w.kind !== "demon").map((w) => DiveOps._body(w)).filter((w) => !w.out);
     return list.sort((a, b) => Number(b.sysadmin) - Number(a.sysadmin)).map((w) => ({ key: w.key, name: DiveOps._watcherName(w), iface: w.iface, kind: w.kind, sysadmin: !!w.sysadmin }));
   },
 
   /** The overseer on duty of a fortress (from its top), as a roller, or null. */
   overseer(top) {
-    const o = top?.overseer;
-    return o && o.duty ? { key: `o:${top.uuid}`, name: DiveOps._watcherName({ ...o, kind: "overseer" }), iface: o.iface, kind: "overseer", sysadmin: false } : null;
+    const o = top?.overseer ? DiveOps._body({ ...top.overseer, key: `o:${top.uuid}`, kind: "overseer" }) : null;
+    return o && o.duty && !o.out ? { key: `o:${top.uuid}`, name: DiveOps._watcherName({ ...o, kind: "overseer" }), iface: o.iface, kind: "overseer", sysadmin: false } : null;
   },
 
   /**

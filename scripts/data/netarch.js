@@ -392,8 +392,91 @@ export function normalizeArch(raw = {}) {
 /** The most Watchers an architecture keeps (besides its Demon). */
 export const MAX_WATCHERS = 8;
 
-/** One NPC Netrunner's numbers: its Interface Rank, and what its programs add to Cloak and to Pathfinder. */
-function watcherStats(w) {
+/**
+ * A Watcher's HP when the GM gives none (and every Watcher from before 1.31.0): the book gives NPC
+ * Netrunners in the NET no number of their own, so a small one; the overseer a little more.
+ */
+export const WATCHER_HP = 20;
+export const OVERSEER_HP = 30;
+
+/** The most Programs a Watcher runs: a Standard deck's slots and some. */
+export const MAX_WATCHER_PROGRAMS = 9;
+
+/**
+ * The Programs a Watcher can run (Item Compendium, Programs; CORE p.200), with what each does in a
+ * fight between Netrunners, in the shape BLACK_ICE's Effects use: brain (damage to the target's
+ * brain), program (damage to one of their Rezzed Programs' REZ), ejects (an unsafe Jack Out),
+ * destroyProgram (one of theirs Destroyed; nonIce: not Black ICE), stats, slows, locks (glue: for
+ * so many Rounds), fire. Boosters add to a Watcher's rolls (cloak, pathfinder); defenders stand
+ * between it and an attack (armor: brain damage less 4; flak: a non-Black ICE Attacker's ATK counts
+ * 0; shield: the first brain damage stopped, then it Derezzes). Speed, Backdoor and Inscribe
+ * boosters do nothing for a Watcher and aren't offered.
+ */
+export const NET_PROGRAMS = {
+  eraser: { name: "Eraser", cls: "booster", cloak: 2 },
+  seeYa: { name: "See Ya", cls: "booster", pathfinder: 2 },
+  armor: { name: "Armor", cls: "defender", armor: 4 },
+  flak: { name: "Flak", cls: "defender", flak: true },
+  shield: { name: "Shield", cls: "defender", shield: true },
+  hellbolt: { name: "Hellbolt", cls: "antiPersonnel", atk: 2, brain: "2d6", fire: true },
+  vrizzbolt: { name: "Vrizzbolt", cls: "antiPersonnel", atk: 1, brain: "1d6", slows: true },
+  nervescrub: { name: "Nervescrub", cls: "antiPersonnel", atk: 0, stats: ["int", "ref", "dex"] },
+  deckkrash: { name: "DeckKRASH", cls: "antiPersonnel", atk: 0, ejects: true },
+  poisonFlatline: { name: "Poison Flatline", cls: "antiPersonnel", atk: 0, destroyProgram: true, nonIce: true },
+  superglue: { name: "Superglue", cls: "antiPersonnel", atk: 2, locks: true, glue: "1d6" },
+  sword: { name: "Sword", cls: "antiProgram", atk: 1, program: "2d6" },
+  banhammer: { name: "Banhammer", cls: "antiProgram", atk: 1, program: "3d6" }
+};
+export const NET_PROGRAM_KEYS = Object.keys(NET_PROGRAMS);
+
+/** The key in NET_PROGRAMS of a Program by its name ("See Ya", "DeckKRASH", "poison flatline"), or null. */
+export function programKey(name) {
+  const want = slugOf(name);
+  return want ? NET_PROGRAM_KEYS.find((k) => slugOf(NET_PROGRAMS[k].name) === want) ?? null : null;
+}
+
+/**
+ * What a Watcher's Programs add up to: Cloak and Pathfinder from its boosters, its defenders (a
+ * Shield already spent stops nothing more), and its Attackers.
+ * @param {string[]} programs - keys of NET_PROGRAMS
+ * @param {string[]} [spent] - defenders used up this run (a Shield that has stopped a hit)
+ */
+export function watcherKit(programs = [], spent = []) {
+  const has = (k) => programs.includes(k);
+  const kit = { cloak: 0, pathfinder: 0, armor: 0, flak: false, shield: false, attackers: [] };
+  for (const k of programs) {
+    const p = NET_PROGRAMS[k];
+    if (!p) continue;
+    if (p.cls === "booster") {
+      kit.cloak = Math.max(kit.cloak, p.cloak ?? 0);
+      kit.pathfinder = Math.max(kit.pathfinder, p.pathfinder ?? 0);
+    }
+    if (p.cls === "antiPersonnel" || p.cls === "antiProgram") kit.attackers.push(k);
+  }
+  kit.armor = has("armor") ? NET_PROGRAMS.armor.armor : 0;
+  kit.flak = has("flak");
+  kit.shield = has("shield") && !spent.includes("shield");
+  return kit;
+}
+
+/**
+ * NET Actions a Watcher has each of a runner's Turns: the runners' table by Interface (2 / 3 / 4 /
+ * 5), with no immersion bonus (it isn't diving from a rig), less a Vrizzbolt's one (never below 2).
+ */
+export function watcherActions(iface, slowed = 0) {
+  const base = netActions(int(iface, 0, 10), { immersed: false });
+  if (!base) return 0;
+  return Math.max(Math.min(2, base), base - int(slowed, 0));
+}
+
+/**
+ * One NPC Netrunner's numbers: its Interface Rank, what its programs add to Cloak and to Pathfinder
+ * besides the Programs it runs, its HP, its Programs, the actor it's played from (if any), and how
+ * it's faring: out of the NET, the defenders it has used up, the Programs it has lost.
+ */
+function watcherStats(w, hpDefault = WATCHER_HP) {
+  const max = int(w.hp?.max ?? hpDefault, 1, 200);
+  const keys = (v, ok) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(ok))];
   return {
     id: text(w.id || rid(), 24),
     name: text(w.name, 80).trim(),
@@ -401,7 +484,16 @@ function watcherStats(w) {
     cloak: int(w.cloak ?? 0, 0, 10),
     pathfinder: int(w.pathfinder ?? 0, 0, 10),
     // on duty: one off duty is in no contest and takes no action
-    duty: w.duty === undefined ? true : !!w.duty
+    duty: w.duty === undefined ? true : !!w.duty,
+    // its brain: HP now and at most (an actor-linked one's are the actor's, read live)
+    hp: { value: w.hp?.value === undefined || w.hp?.value === null ? max : int(w.hp.value, 0, max), max },
+    programs: keys(w.programs, (k) => !!NET_PROGRAMS[k]).slice(0, MAX_WATCHER_PROGRAMS),
+    // an actor in the world it's played from: Interface, HP and Programs read from it, damage written to it
+    actor: text(w.actor, 160),
+    // out of the NET (brought to 0 HP, or thrown out): in no contest and takes no action until the GM brings it back
+    out: !!w.out,
+    spent: keys(w.spent, (k) => NET_PROGRAMS[k]?.cls === "defender"),
+    lost: keys(w.lost, (k) => !!NET_PROGRAMS[k])
   };
 }
 
@@ -431,7 +523,7 @@ export function normalizeWatchers(raw, floors = [], bottom = null) {
 /** A Data Fortress's overseer as stored on its top architecture (null: none). No floor: it's in all of them. */
 export function normalizeOverseer(raw) {
   if (!raw || typeof raw !== "object") return null;
-  const s = watcherStats(raw);
+  const s = watcherStats(raw, OVERSEER_HP);
   return s.name ? s : null;
 }
 
@@ -443,9 +535,10 @@ export function normalizeOverseer(raw) {
  * far its word goes when it spots a runner ("arch": this architecture; "fortress": all of it).
  * @param {object} arch - normalized, with its uuid
  * @param {object[]} all - every architecture known, normalized, each with its uuid
- * @param {object} [opts] - { demon: the dive's Demon state (a Derezzed one watches nothing), offDuty: list those too }
+ * A Watcher that's out of the NET counts for no one until the GM brings it back.
+ * @param {object} [opts] - { demon: the dive's Demon state (a Derezzed one watches nothing), offDuty: list those too, out: and those out of the NET }
  */
-export function watchersOf(arch, all = [], { demon = undefined, offDuty = false } = {}) {
+export function watchersOf(arch, all = [], { demon = undefined, offDuty = false, out: downed = false } = {}) {
   if (!arch || arch.kind === "board") return [];
   const out = [];
   const dem = arch.demon ? DEMONS[arch.demon.type] : null;
@@ -453,14 +546,14 @@ export function watchersOf(arch, all = [], { demon = undefined, offDuty = false 
     out.push({ key: "demon", kind: "demon", name: dem.name, iface: dem.iface, pathfinder: 0, cloak: 0, at: arch.demon.at, scope: "arch", duty: true, sysadmin: false });
   }
   for (const w of arch.watchers ?? []) {
-    if (!w.duty && !offDuty) continue;
-    out.push({ ...w, key: `w:${w.id}`, kind: "watcher", scope: "arch" });
+    if ((!w.duty && !offDuty) || (w.out && !downed)) continue;
+    out.push({ ...w, key: `w:${w.id}`, kind: "watcher", scope: "arch", home: arch.uuid });
   }
   const list = all.some((a) => a.uuid === arch.uuid) ? all : [...all, arch];
   for (const top of fortressRoots(arch.uuid, list)) {
     const o = top.overseer;
-    if (!o || (!o.duty && !offDuty)) continue;
-    out.push({ ...o, key: `o:${top.uuid}`, kind: "overseer", at: null, scope: "fortress", top: top.uuid, topName: top.name, sysadmin: false });
+    if (!o || (!o.duty && !offDuty) || (o.out && !downed)) continue;
+    out.push({ ...o, key: `o:${top.uuid}`, kind: "overseer", at: null, scope: "fortress", top: top.uuid, topName: top.name, sysadmin: false, home: top.uuid });
   }
   return out;
 }

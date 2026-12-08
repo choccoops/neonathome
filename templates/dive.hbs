@@ -319,7 +319,7 @@
       <details class="nah-dive-edit nah-dive-watch" data-watch-edit {{#if rows.[1]}}open{{/if}}>
         <summary><i class="fa-solid fa-user-ninja"></i> {{localize "NEONHOME.Dive.Watch.Edit"}}</summary>
         <table>
-          <thead><tr><th>{{localize "NEONHOME.Dive.Watch.NameCol"}}</th><th>{{localize "NEONHOME.Deck.Interface"}}</th><th>{{localize "NEONHOME.Dive.Watch.CloakCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.PathfinderCol"}}</th><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.DutyCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.SysadminCol"}}</th><th><i class="fa-solid fa-trash" data-tooltip="{{localize 'NEONHOME.Dive.Board.Remove'}}"></i></th></tr></thead>
+          <thead><tr><th>{{localize "NEONHOME.Dive.Watch.NameCol"}}</th><th>{{localize "NEONHOME.Deck.Interface"}}</th><th>{{localize "NEONHOME.Dive.Watch.CloakCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.PathfinderCol"}}</th><th>{{localize "NEONHOME.Dive.FloorCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.DutyCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.SysadminCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.HpCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.ProgramsCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.ActorCol"}}</th><th>{{localize "NEONHOME.Dive.Watch.StateCol"}}</th><th><i class="fa-solid fa-trash" data-tooltip="{{localize 'NEONHOME.Dive.Board.Remove'}}"></i></th></tr></thead>
           <tbody>
           {{#each rows}}
           <tr data-watch-row="{{id}}">
@@ -330,6 +330,10 @@
             <td><select name="at">{{#each floors}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></td>
             <td><input type="checkbox" name="duty" {{checked duty}} aria-label="{{localize 'NEONHOME.Dive.Watch.DutyCol'}}"></td>
             <td><input type="radio" name="watchSysadmin" value="{{#if id}}{{id}}{{else}}new{{/if}}" {{checked sysadmin}} aria-label="{{localize 'NEONHOME.Dive.Watch.SysadminCol'}}"></td>
+            <td><input type="number" name="hp" value="{{this.hp}}" min="1" max="200" aria-label="{{localize 'NEONHOME.Dive.Watch.HpCol'}}"></td>
+            <td><select name="programs" multiple size="3" aria-label="{{localize 'NEONHOME.Dive.Watch.ProgramsCol'}}">{{#each this.programs}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></td>
+            <td><select name="actor" aria-label="{{localize 'NEONHOME.Dive.Watch.ActorCol'}}">{{#each actors}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></td>
+            <td>{{#if key}}<small class="nah-hint">{{localize "NEONHOME.Dive.Watch.HpNow" now=hpNow max=hpMax}}{{#if linkedName}} &middot; <i class="fa-solid fa-link"></i> {{linkedName}}{{/if}}</small>{{#if out}} <b class="nah-dive-out">{{localize "NEONHOME.Dive.Watch.OutTag"}}</b> <button type="button" class="nah-link" data-action="diveWatcherRevive" data-watcher="{{key}}" data-home="{{home}}">{{localize "NEONHOME.Dive.Watch.Revive"}}</button>{{/if}}{{/if}}</td>
             <td>{{#unless isNew}}<input type="checkbox" name="remove" aria-label="{{localize 'NEONHOME.Dive.Board.Remove'}}">{{/unless}}</td>
           </tr>
           {{/each}}
@@ -337,6 +341,7 @@
         </table>
         <label class="nah-check"><input type="radio" name="watchSysadmin" value="" {{checked noSysadmin}}> {{localize "NEONHOME.Dive.Watch.NoSysadmin"}}</label>
         <p class="nah-hint">{{localize "NEONHOME.Dive.Watch.EditHint"}}</p>
+        <p class="nah-hint">{{localize "NEONHOME.Dive.Watch.BodyHint"}}</p>
         {{#if isTop}}
         <h4 class="nah-kicker"><i class="fa-solid fa-user-shield"></i> {{localize "NEONHOME.Dive.Watch.Overseer"}}</h4>
         <div class="nah-board-fields" data-overseer="{{overseer.id}}">
@@ -345,6 +350,10 @@
           <label>{{localize "NEONHOME.Dive.Watch.CloakCol"}}<input type="number" name="cloak" value="{{overseer.cloak}}" min="0" max="10"></label>
           <label>{{localize "NEONHOME.Dive.Watch.PathfinderCol"}}<input type="number" name="pathfinder" value="{{overseer.pathfinder}}" min="0" max="10"></label>
           <label class="nah-check"><input type="checkbox" name="duty" {{checked overseer.duty}}> {{localize "NEONHOME.Dive.Watch.DutyCol"}}</label>
+          <label>{{localize "NEONHOME.Dive.Watch.HpCol"}}<input type="number" name="hp" value="{{overseer.hp}}" min="1" max="200"></label>
+          <label>{{localize "NEONHOME.Dive.Watch.ProgramsCol"}}<select name="programs" multiple size="3">{{#each overseer.programs}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select></label>
+          <label>{{localize "NEONHOME.Dive.Watch.ActorCol"}}<select name="actor">{{#each overseer.actors}}<option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+          {{#if overseer.key}}<small class="nah-hint">{{localize "NEONHOME.Dive.Watch.HpNow" now=overseer.hpNow max=overseer.hpMax}}{{#if overseer.linkedName}} &middot; <i class="fa-solid fa-link"></i> {{overseer.linkedName}}{{/if}}{{#if overseer.out}} &middot; <b class="nah-dive-out">{{localize "NEONHOME.Dive.Watch.OutTag"}}</b> <button type="button" class="nah-link" data-action="diveWatcherRevive" data-watcher="{{overseer.key}}" data-home="{{overseer.home}}">{{localize "NEONHOME.Dive.Watch.Revive"}}</button>{{/if}}</small>{{/if}}
         </div>
         <p class="nah-hint">{{localize "NEONHOME.Dive.Watch.OverseerHint"}}</p>
         {{/if}}
@@ -519,6 +528,18 @@
       {{/if}}
       {{#if watch.seenBy}}<p class="nah-maint-note nah-dive-watchnote"><i class="fa-solid fa-eye"></i> {{localize "NEONHOME.Dive.Watch.SeenBy"}}: {{watch.seenBy}}<small>{{watch.reachHint}}</small></p>{{/if}}
       {{#if watch.passed}}<p class="nah-hint"><i class="fa-solid fa-user-ninja"></i> {{localize "NEONHOME.Dive.Watch.Passed"}}: {{watch.passed}}</p>{{/if}}
+      {{#if knownWatchers.length}}
+      <h3 class="nah-kicker"><i class="fa-solid fa-user-ninja"></i> {{localize "NEONHOME.Dive.Watch.KnownTitle"}}</h3>
+      <ul class="nah-dive-watchers is-known">
+        {{#each knownWatchers}}
+        <li class="{{#if out}}is-off{{/if}}" data-watcher="{{key}}">
+          <div><b>{{name}}</b><small>{{where}}{{#if out}} &middot; {{localize "NEONHOME.Dive.Watch.OutTag"}}{{/if}}{{#if why}} &middot; {{why}}{{/if}}</small></div>
+          {{#if can}}<button type="button" class="nah-link" data-action="diveWatcherHit"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Dive.Act.zap"}}</button>{{#each attacks}}<button type="button" class="nah-link" data-action="diveWatcherHit" data-program="{{id}}"><i class="fa-solid fa-burst"></i> {{name}}</button>{{/each}}{{/if}}
+        </li>
+        {{/each}}
+      </ul>
+      <p class="nah-hint">{{localize "NEONHOME.Dive.Watch.KnownHint"}}</p>
+      {{/if}}
       {{#if demon}}
       <p class="nah-dive-demonbar {{#if demon.derezzed}}is-down{{/if}}"><i class="fa-solid fa-ghost"></i> {{demon.name}} &middot; REZ {{demon.rez}}/{{demon.max}}
         {{#if gm}}{{#unless demon.derezzed}}<button type="button" class="nah-link" data-action="diveDemon" data-what="zap">{{localize "NEONHOME.Dive.DemonZap"}}</button><button type="button" class="nah-link" data-action="diveDemon" data-what="search">{{localize "NEONHOME.Dive.DemonSearch"}}</button>{{/unless}}{{/if}}</p>
@@ -528,9 +549,11 @@
       <h3 class="nah-kicker"><i class="fa-solid fa-user-ninja"></i> {{localize "NEONHOME.Dive.Watch.GmTitle"}}</h3>
       <ul class="nah-dive-watchers">
         {{#each gmWatchers}}
-        <li class="{{#unless duty}}is-off{{/unless}} {{#if seen}}is-seen{{/if}}" data-watcher="{{key}}">
-          <div><b>{{name}}</b><small>{{where}} &middot; {{stats}}{{#unless duty}} &middot; {{localize "NEONHOME.Dive.Watch.OffDutyTag"}}{{/unless}}{{#if seen}} &middot; {{localize "NEONHOME.Dive.Watch.HasSeen"}}{{/if}}{{#if passed}} &middot; {{localize "NEONHOME.Dive.Watch.HasPassed"}}{{/if}}{{#if searched}} &middot; {{localize "NEONHOME.Dive.Watch.SearchedTag"}}{{/if}}</small></div>
-          {{#if duty}}<button type="button" class="nah-link" data-action="diveWatcher" data-what="zap">{{localize "NEONHOME.Dive.DemonZap"}}</button>{{#unless searched}}<button type="button" class="nah-link" data-action="diveWatcher" data-what="search">{{localize "NEONHOME.Dive.DemonSearch"}}</button>{{/unless}}{{/if}}
+        <li class="{{#unless duty}}is-off{{/unless}} {{#if out}}is-off{{/if}} {{#if seen}}is-seen{{/if}}" data-watcher="{{key}}">
+          <div><b>{{name}}</b><small>{{where}} &middot; {{stats}} &middot; {{localize "NEONHOME.Dive.Watch.HpShort" hp=this.hp}}{{#if linked}} &middot; <i class="fa-solid fa-link"></i> {{linked}}{{/if}}{{#unless duty}} &middot; {{localize "NEONHOME.Dive.Watch.OffDutyTag"}}{{/unless}}{{#if out}} &middot; {{localize "NEONHOME.Dive.Watch.OutTag"}}{{/if}}{{#if seen}} &middot; {{localize "NEONHOME.Dive.Watch.HasSeen"}}{{/if}}{{#if passed}} &middot; {{localize "NEONHOME.Dive.Watch.HasPassed"}}{{/if}}{{#if searched}} &middot; {{localize "NEONHOME.Dive.Watch.SearchedTag"}}{{/if}}</small>
+            <small>{{budget}}{{#if this.programs}} &middot; {{this.programs}}{{/if}}</small></div>
+          {{#if out}}<button type="button" class="nah-link" data-action="diveWatcherRevive" data-home="{{home}}">{{localize "NEONHOME.Dive.Watch.Revive"}}</button>
+          {{else if duty}}<button type="button" class="nah-link" data-action="diveWatcher" data-what="zap">{{localize "NEONHOME.Dive.DemonZap"}}</button>{{#unless searched}}<button type="button" class="nah-link" data-action="diveWatcher" data-what="search">{{localize "NEONHOME.Dive.DemonSearch"}}</button>{{/unless}}{{#each attacks}}{{#unless ran}}<button type="button" class="nah-link" data-action="diveWatcher" data-what="program" data-program="{{key}}">{{name}}</button>{{/unless}}{{/each}}{{/if}}
         </li>
         {{/each}}
       </ul>
