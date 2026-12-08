@@ -430,6 +430,177 @@ export function fortressMembers(uuid, all) {
 }
 
 /**
+ * What's wrong with the Data Fortresses an architecture is part of once it's changed (null:
+ * nothing): checked from the architecture itself and from the top of every fortress it's in,
+ * whichever member changed. The checks the GM's save makes.
+ * @param {object} edited - the changed architecture, normalized, with its uuid
+ * @param {object[]} all - every architecture, the changed one as it now is
+ * @param {(uuid: string) => object|null} [get] - an architecture not among them (default: none)
+ * @returns {null|{archs: string[], floors: number, error: "loop"|"many"|"deep"}}
+ */
+export function fortressProblem(edited, all, get = () => null) {
+  const find = (u) => all.find((a) => a.uuid === u) ?? get(u);
+  for (const top of [edited, ...fortressRoots(edited.uuid, all)]) {
+    if (!top.below?.length) continue;
+    const f = fortress(top, find);
+    if (f.error) return f;
+  }
+  return null;
+}
+
+/**
+ * Whether one architecture can go under another's bottom floor (null: it can). Refused: itself,
+ * one that isn't there, a Bulletin Board, one already there, and whatever would break a Data
+ * Fortress (a loop, a seventh architecture, more than 60 floors).
+ * @returns {null|{error: "self"|"missing"|"board"|"already"|"loop"|"many"|"deep", archs?: string[], floors?: number}}
+ */
+export function linkProblem(parentUuid, childUuid, all) {
+  if (!parentUuid || parentUuid === childUuid) return { error: "self" };
+  const parent = all.find((a) => a.uuid === parentUuid);
+  const child = all.find((a) => a.uuid === childUuid);
+  if (!parent || !child) return { error: "missing" };
+  if (parent.kind === "board" || child.kind === "board") return { error: "board" };
+  if (parent.below.includes(childUuid)) return { error: "already" };
+  // not normalized: a sixth link under one architecture is a seventh architecture, not dropped
+  const edited = { ...parent, below: [...parent.below, childUuid] };
+  return fortressProblem(edited, all.map((a) => (a.uuid === parentUuid ? edited : a)));
+}
+
+/** An architecture's own floors, top to bottom floor, as a fortress counts them. */
+const ownFloors = (a) => floorOf(a, a.virus)?.depth ?? deepest(a);
+
+/**
+ * A Data Fortress as a tree, from its top: each architecture once, with the row it sits on (one
+ * below the lowest of the ones above it, so a branch that joins again sits under both), the
+ * floor it starts after and ends on (the deepest way down to it), and which are its root: the
+ * bottom floor of the deepest architecture, every one that's as deep when two are.
+ * @param {object} top - a normalized architecture with its uuid
+ * @param {(uuid: string) => object|null} get
+ * @returns {{top: string, nodes: object[], rows: object[][], archs: number, floors: number, error: string|null, root: string[]}}
+ *   a node: { uuid, arch, level, start, own, end, below: uuids there, missing: uuids not found, parents: uuids, leaf, root }
+ */
+export function fortressTree(top, get) {
+  const f = fortress(top, get);
+  const nodes = new Map();
+  const order = [];
+  // breadth first: every architecture reached, each once
+  const queue = [top];
+  while (queue.length) {
+    const a = queue.shift();
+    if (!a || nodes.has(a.uuid)) continue;
+    const there = (a.below ?? []).filter((u) => get(u));
+    nodes.set(a.uuid, { uuid: a.uuid, arch: a, level: 0, start: 0, own: ownFloors(a), end: 0, below: there, missing: (a.below ?? []).filter((u) => !get(u)), parents: [], leaf: !there.length, root: false });
+    order.push(a.uuid);
+    for (const u of there) queue.push(get(u));
+  }
+  for (const n of nodes.values()) for (const u of n.below) nodes.get(u)?.parents.push(n.uuid);
+  if (f.error === "loop") {
+    // no longest way down in a circle: rows as first found
+    for (const u of order) {
+      const n = nodes.get(u);
+      for (const c of n.below) {
+        const k = nodes.get(c);
+        if (k.level === 0 && c !== top.uuid) {
+          k.level = n.level + 1;
+          k.start = n.start + n.own;
+        }
+      }
+    }
+  } else {
+    // the longest way down to each: an architecture is placed once everything above it is
+    const left = new Map(order.map((u) => [u, nodes.get(u).parents.length]));
+    const ready = [top.uuid];
+    while (ready.length) {
+      const n = nodes.get(ready.shift());
+      for (const c of n.below) {
+        const k = nodes.get(c);
+        k.level = Math.max(k.level, n.level + 1);
+        k.start = Math.max(k.start, n.start + n.own);
+        left.set(c, left.get(c) - 1);
+        if (!left.get(c)) ready.push(c);
+      }
+    }
+  }
+  for (const n of nodes.values()) n.end = n.start + n.own;
+  const list = order.map((u) => nodes.get(u));
+  const deepestEnd = Math.max(0, ...list.filter((n) => n.leaf).map((n) => n.end));
+  for (const n of list) n.root = list.length > 1 && n.leaf && n.end === deepestEnd;
+  const rows = [];
+  for (const n of list) (rows[n.level] ??= []).push(n);
+  return { top: top.uuid, nodes: list, rows: rows.filter(Boolean), archs: f.archs.length, floors: f.floors, error: f.error, root: list.filter((n) => n.root).map((n) => n.uuid) };
+}
+
+/** The fewest floors an architecture has by the book's roll (3d6). */
+export const MIN_ARCH_FLOORS = 3;
+
+/**
+ * An architecture cut down to so many floors at most: the trunk ends there, a branch stops a floor
+ * short of the trunk's bottom (the longest branch stays the trunk, where Viruses go), and a Demon
+ * whose floor went moves to a Control Node, else the top of the Body.
+ */
+export function trimArch(arch, max) {
+  const cap = Math.max(MIN_ARCH_FLOORS, int(max, MIN_ARCH_FLOORS));
+  if (arch.floors.filter((f) => f.branch === "a").length <= cap) return arch;
+  const floors = arch.floors.filter((f) => (f.branch === "a" ? f.depth <= cap : f.depth < cap));
+  const keys = new Set(floors.map((f) => f.key));
+  const kept = floors.filter((f) => !f.from || keys.has(f.from));
+  const at = kept.find((f) => f.key === arch.demon?.at) ?? kept.find((f) => f.kind === "node") ?? kept.find((f) => f.depth === 3) ?? kept[0];
+  return { ...arch, floors: kept, demon: arch.demon ? { ...arch.demon, at: at.key } : null, virus: floorKey("a", cap) };
+}
+
+/** The shapes the GM's "Build a fortress" makes: one under another, or a branch of two that joins again below. */
+export const FORTRESS_SHAPES = ["chain", "rejoin"];
+
+/**
+ * A fortress's shape before anything's rolled: each architecture's row, which side of a branch
+ * it's on ("" where there's no branch, "A" or "B"), and the ones under it (by index). A rejoining
+ * branch needs four architectures at least: the top, two side by side, and the one they join in.
+ * @param {number} count - 2 to 6
+ * @param {"chain"|"rejoin"} shape
+ * @returns {{level: number, side: string, below: number[]}[]}
+ */
+export function fortressShape(count, shape = "chain") {
+  const n = int(count, 2, FORTRESS.max);
+  if (shape === "rejoin" && n >= 4) {
+    const out = [{ level: 1, side: "", below: [1, 2] }, { level: 2, side: "A", below: [3] }, { level: 2, side: "B", below: [3] }];
+    for (let i = 3; i < n; i++) out.push({ level: i, side: "", below: i + 1 < n ? [i + 1] : [] });
+    return out;
+  }
+  return Array.from({ length: n }, (_, i) => ({ level: i + 1, side: "", below: i + 1 < n ? [i + 1] : [] }));
+}
+
+/**
+ * Roll a Data Fortress (the GM's "Build a fortress"): every architecture by the book's own steps
+ * (generate, with its own dice), in the shape asked for. When the deepest way down comes to more
+ * than 60 floors, the tallest architectures are cut down to one height, as tall as still fits
+ * (never under 3 floors), so no one layer is squeezed for the others.
+ * @param {object} opts - { count 2-6, shape: chain|rejoin, difficulty, demon }
+ * @param {(sides: number) => number} [roll] - a die, as generate takes
+ * @returns {{level: number, side: string, below: number[], arch: object}[]} the top first; below: indices
+ */
+export function buildFortress({ count = 3, shape = "chain", difficulty = "standard", demon = "" } = {}, roll = undefined) {
+  const plan = fortressShape(count, shape);
+  const archs = plan.map(() => generate({ difficulty, demon }, roll));
+  const own = archs.map(ownFloors);
+  // the deepest way down for these heights (every architecture's below comes after it in the plan)
+  const longest = (h) => {
+    const start = plan.map(() => 0);
+    plan.forEach((p, i) => p.below.forEach((c) => (start[c] = Math.max(start[c], start[i] + h[i]))));
+    return Math.max(...plan.map((p, i) => start[i] + h[i]));
+  };
+  let cap = Math.max(...own);
+  while (cap > MIN_ARCH_FLOORS && longest(own.map((h) => Math.min(h, cap))) > FORTRESS.floors) cap--;
+  const heights = own.map((h) => Math.min(h, cap));
+  // what room is left goes back a floor at a time, from the top down
+  heights.forEach((h, i) => {
+    if (own[i] <= h) return;
+    const more = heights.map((x, j) => (j === i ? x + 1 : x));
+    if (longest(more) <= FORTRESS.floors) heights[i] += 1;
+  });
+  return plan.map((p, i) => ({ ...p, arch: trimArch(archs[i], heights[i]) }));
+}
+
+/**
  * A floor of an architecture from what the GM wrote: its key ("b5"), or a depth on the trunk ("5");
  * anything else (or nothing) is its bottom floor.
  */

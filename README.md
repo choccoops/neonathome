@@ -650,6 +650,33 @@ GM's in the Actors sidebar.
   architecture in the fortress, every branch, however the runner got there (portals included). The
   limits are checked from the top of every fortress an edited architecture is part of. An unsafe
   Jack Out runs through the ICE left up in the architectures above, as the GM has them now.
+- **The fortress view (GM).** **Data Fortress** above the map in the Architect draws the whole
+  fortress the architecture is part of as a tree: each architecture with its name, floors,
+  difficulty, Demon and the floors of the fortress it spans, joined by its links, branches side by
+  side and a branch that joins again drawn under both. Above it, the totals against the limits
+  (architectures of 6; floors deep of 60, the longest way from the top's first floor to the
+  deepest bottom floor), the **root** (the bottom floor of the deepest architecture, marked with a
+  virus; both, when two are as deep), and the cost. Click a name to open its floors. Under each
+  architecture, attach another one under its bottom floor, or unlink it from the one above; a link
+  that would break a fortress (itself, a Bulletin Board, a loop, a seventh architecture, past 60
+  floors) is refused with the reason, the same checks a save makes. **Take the fortress apart**
+  unlinks every architecture in it, after asking; it deletes nothing. An architecture in no
+  fortress is shown alone, to start one from.
+- **What it costs (GM).** Each architecture's cost from its parts at the Item Compendium's prices
+  (Building an Architecture: its size by floors deep, 1,000 / 5,000 / 10,000eb for 3–6 / 7–12 /
+  13–18; Passwords, Files and Control Nodes at DV6 / 8 / 10 / 12, 500 / 1,000 / 5,000 / 10,000eb;
+  Demons 1,000 / 5,000 / 10,000eb; each Black ICE at its own price), in the Architect's HUD and
+  line by line under the map (**What it costs**). In a Data Fortress every architecture costs ten
+  times that, the whole price; the fortress view shows each and the total. A part the book has no
+  price for (a Data Cache, a DV off the table, an architecture under 3 floors deep or over 18) is
+  named as unpriced and left out of the sum.
+- **Build a fortress (GM).** In the Architect's left panel: a name, how many architectures (2 to
+  6), a shape (a chain, one under another, or a branch of two that joins again, which needs four),
+  a difficulty and a Demon. Each architecture is rolled with the architecture generator, named for
+  the fortress and its layer (*Arasaka Vault: Layer 2A*), saved and linked; the ones under the top
+  are private (no address of their own). When the deepest way down would pass 60 floors, the
+  tallest architectures are cut down to one height, as tall as fits (3 floors at least, branches
+  kept shorter than the trunk). It opens in the fortress view.
 - **Data Caches.** A floor kind of its own, beside Password, File and Control Node (a dashed
   orange tile). **Eye-Dee** cracks it against its DV: the architecture's difficulty (Basic 6,
   Standard 8, Uncommon 10, Advanced 12) unless the GM types one on its row. A failure leaves it
