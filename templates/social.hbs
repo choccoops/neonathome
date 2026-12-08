@@ -105,6 +105,7 @@
           {{#if topic}}<span class="nah-chip nah-social-topic">#{{topic}}</span>{{/if}}
           {{#if faction}}<span class="nah-chip">{{faction}}</span>{{/if}}
           {{#if pushed}}<span class="nah-badge nah-social-tier is-{{pushed.key}}" data-tooltip="{{localize "NEONHOME.Social.PushTotal" total=pushed.total}}">{{pushed.tier}}</span>{{/if}}
+          {{#if published}}<span class="nah-badge nah-social-pub is-{{published.key}}" data-tooltip="{{localize "NEONHOME.Social.Publish.BadgeHint" roll=published.roll target=published.target}}">{{published.label}}</span>{{/if}}
           <time>{{date}}</time>
         </header>
         {{#if headline}}<h3>{{headline}}</h3>{{/if}}
@@ -128,7 +129,9 @@
           <button type="button" class="nah-mini" data-action="socialReply" data-tooltip="{{localize "NEONHOME.Social.Reply"}}"><i class="fa-solid fa-reply"></i></button>
           {{/if}}
           {{#if canPush}}<button type="button" class="nah-social-push" data-action="socialPush" {{#if pushOff}}disabled{{/if}} data-tooltip="{{localize "NEONHOME.Social.PushHint"}}"><i class="fa-solid fa-bullhorn"></i> {{localize "NEONHOME.Social.PushIt"}}</button>{{/if}}
+          {{#if canPublish}}<button type="button" class="nah-social-push" data-action="socialPublish" data-tooltip="{{localize "NEONHOME.Social.Publish.ButtonHint"}}"><i class="fa-solid fa-newspaper"></i> {{localize "NEONHOME.Social.Publish.Do"}}</button>{{/if}}
           <span class="nah-social-mod">
+            {{#if canSet}}<button type="button" class="nah-mini" data-action="socialTraction" data-tooltip="{{localize "NEONHOME.Social.SetTractionHint"}}"><i class="fa-solid fa-arrow-trend-up"></i></button>{{/if}}
             {{#if ../gm}}
             <button type="button" class="nah-mini" data-action="socialModerate" data-how="pin" data-tooltip="{{localize "NEONHOME.Social.Pin"}}"><i class="fa-solid fa-thumbtack"></i></button>
             <button type="button" class="nah-mini" data-action="socialModerate" data-how="hide" data-tooltip="{{localize "NEONHOME.Social.Hide"}}"><i class="fa-solid fa-eye-slash"></i></button>
@@ -273,13 +276,16 @@
           {{#each tiers}}<tr><td>{{label}}</td><td><input type="number" name="dv.{{key}}" value="{{dv}}" min="2" max="60"></td><td><input type="number" name="gain.{{key}}" value="{{gain}}" min="0"></td></tr>{{/each}}
         </tbody>
       </table>
-      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.PushPerDay"}}</label><input type="number" name="pushPerDay" value="{{pushPerDay}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.PushPerWeek"}}</label><input type="number" name="pushPerWeek" value="{{pushPerWeek}}" min="0"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Ratio"}}</label><input type="number" name="ratio" value="{{ratio}}" min="0"></div>
       <div class="form-group"><label class="checkbox"><input type="checkbox" name="tips" {{checked tips}}> {{localize "NEONHOME.Social.Rules.Tips"}}</label><input type="number" name="tipMult" value="{{tipMult}}" min="0"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Rep"}}</label><input type="number" name="repEvery" value="{{repEvery}}" min="0"><input type="number" name="repMax" value="{{repMax}}" min="0"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Steps"}}</label><input type="text" name="followerSteps" value="{{followerSteps}}"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Topic"}}</label><input type="number" name="topicBonus" value="{{topicBonus}}" min="0"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Image"}}</label><input type="number" name="imageBonus" value="{{imageBonus}}" min="0"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.CompDv"}}</label><input type="number" name="compDv" value="{{compDv}}" min="0" max="40"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.FanBonus"}}</label><input type="number" name="fanBonusMax" value="{{fanBonusMax}}" min="0" max="10"></div>
+      <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.RockerPush"}}</label><input type="number" name="rockerPushEvery" value="{{rockerPushEvery}}" min="0" max="10"></div>
       <div class="form-group"><label>{{localize "NEONHOME.Social.Rules.Faction"}}</label><input type="number" name="factionBonus" value="{{factionBonus}}" min="0"><input type="number" name="factionAt" value="{{factionAt}}" min="1" max="10"></div>
 
       <h3 class="nah-kicker">{{localize "NEONHOME.Social.Rules.Accounts"}}</h3>

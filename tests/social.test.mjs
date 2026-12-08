@@ -35,7 +35,7 @@ let rolled = [];
 function rolls(total, { critFail = false } = {}) {
   rolled = [];
   CPR.skillCheck = async (actor, skill, opts = {}) => {
-    rolled.push({ actor: actor.name, skill, stat: opts.stat, mods: opts.mods ?? [] });
+    rolled.push({ actor: actor.name, skill, stat: opts.stat, mods: opts.mods ?? [], ...(opts.flat ? { flat: opts.flat } : {}) });
     return total === null ? null : { total, html: "<roll>", critFail, critSuccess: false };
   };
 }
@@ -62,7 +62,10 @@ const account = async (actor, handle) => (await SocialOps.createAccount(actor, {
 
 test("the rules: defaults, clamped and kept in order", () => {
   const r = S.normalizeRules({});
-  assert.deepEqual(r.dv, { noticed: 13, trending: 17, viral: 21, breaks: 25 });
+  assert.deepEqual(r.dv, { noticed: 17, trending: 21, viral: 24, breaks: 29 }, "Professional, Heroic, Incredible, Legendary");
+  assert.deepEqual(S.normalizeRules({ dv: { noticed: 13, trending: 17, viral: 21, breaks: 25 } }).dv, r.dv, "Rules saved with the first defaults move to the table's");
+  assert.deepEqual(S.normalizeRules({ dvRev: 2, dv: { noticed: 13, trending: 17, viral: 21, breaks: 25 } }).dv, { noticed: 13, trending: 17, viral: 21, breaks: 25 }, "saved since, they're the GM's own");
+  assert.deepEqual(S.normalizeRules({ dv: { noticed: 12, trending: 17, viral: 21, breaks: 25 } }).dv.noticed, 12, "a GM's own numbers were never the defaults");
   assert.equal(r.feedPrice, 50);
   assert.equal(r.autoPublish, false, "the module's stories wait for the GM by default");
   assert.ok(S.NEWS_SOURCES.every((k) => r.news[k] === true));
@@ -81,16 +84,33 @@ test("traction: the bonuses, the tier and what it's worth", () => {
   ]);
   assert.deepEqual(S.pushMods({ reputation: 2, followers: 10, standing: 3 }, r), [], "nothing under the thresholds");
   assert.equal(S.reputationBonus(10, r), 3, "capped");
-  assert.equal(S.tierFor(12, r), "");
-  assert.equal(S.tierFor(13, r), "noticed");
-  assert.equal(S.tierFor(20, r), "trending");
-  assert.equal(S.tierFor(21, r), "viral");
+  // a Rocker: the fans they've made share it, and Charismatic Impact buys more pushes a week
+  assert.deepEqual(S.pushMods({ fans: 2 }, r), [{ key: "fans", value: 2 }]);
+  assert.deepEqual(S.pushMods({ fans: 9 }, r), [{ key: "fans", value: 3 }], "capped");
+  assert.deepEqual([-1, 0, 4, 5, 9, 10].map((rank) => S.pushLimit(rank, r)), [1, 1, 1, 2, 2, 3]);
+  assert.equal(S.pushLimit(10, S.normalizeRules({ rockerPushEvery: 0 })), 1, "the GM can switch the extra pushes off");
+  // once a week, with the followers scaled to match; Rules saved with the daily numbers move over
+  assert.equal(r.pushPerWeek, 1);
+  assert.deepEqual([r.gain, r.ratio], [{ noticed: 50, trending: 500, viral: 5000, breaks: 10000 }, 50]);
+  const old = S.normalizeRules({ gain: { noticed: 10, trending: 100, viral: 1000, breaks: 1000 }, ratio: 10 });
+  assert.deepEqual([old.gain, old.ratio], [r.gain, 50]);
+  const kept = S.normalizeRules({ gainRev: 2, gain: { noticed: 10, trending: 100, viral: 1000, breaks: 1000 }, ratio: 10 });
+  assert.deepEqual([kept.gain.noticed, kept.ratio], [10, 10], "saved since, they're the GM's own");
+  // a week is Monday to Sunday by the calendar, or seven days of world time without one
+  assert.equal(S.clock({ year: 2070, month: 3, day: 9 }).week, S.clock({ year: 2070, month: 3, day: 3 }).week, "Monday 3 March to Sunday 9 March 2070");
+  assert.equal(S.clock({ year: 2070, month: 3, day: 10 }).week, S.clock({ year: 2070, month: 3, day: 3 }).week + 1);
+  assert.deepEqual([S.clock(null, 86400 * 6).week, S.clock(null, 86400 * 7).week], [0, 1]);
+  assert.equal(S.pushReward("viral", { d10: 1, d6: 1, rocker: true }, r).fans, 2, "a crowd");
+  assert.equal(S.tierFor(16, r), "");
+  assert.equal(S.tierFor(17, r), "noticed");
+  assert.equal(S.tierFor(23, r), "trending");
+  assert.equal(S.tierFor(24, r), "viral");
   assert.equal(S.tierFor(30, r), "breaks");
-  assert.deepEqual(S.pushReward("", { d6: 4, critFail: true }, r), { followers: -40, eb: 0, fans: 0, reputation: false, news: false });
+  assert.deepEqual(S.pushReward("", { d10: 4, critFail: true }, r), { followers: -200, eb: 0, fans: 0, reputation: false, news: false });
   assert.deepEqual(S.pushReward("", {}, r), { followers: 0, eb: 0, fans: 0, reputation: false, news: false });
-  assert.deepEqual(S.pushReward("noticed", { d10: 7, rocker: true }, r), { followers: 70, eb: 0, fans: 0, reputation: false, news: false });
-  assert.deepEqual(S.pushReward("trending", { d10: 3, rocker: true }, r), { followers: 300, eb: 0, fans: 1, reputation: false, news: false });
-  assert.deepEqual(S.pushReward("viral", { d10: 5, d6: 2 }, r), { followers: 5000, eb: 100, fans: 0, reputation: true, news: false });
+  assert.deepEqual(S.pushReward("noticed", { d10: 7, rocker: true }, r), { followers: 350, eb: 0, fans: 0, reputation: false, news: false });
+  assert.deepEqual(S.pushReward("trending", { d10: 3, rocker: true }, r), { followers: 1500, eb: 0, fans: 1, reputation: false, news: false });
+  assert.deepEqual(S.pushReward("viral", { d10: 5, d6: 2 }, r), { followers: 25000, eb: 100, fans: 0, reputation: true, news: false });
   assert.equal(S.pushReward("breaks", { d10: 1, d6: 1 }, r).news, true);
   assert.equal(S.pushReward("viral", { d10: 5, d6: 6 }, S.normalizeRules({ tips: false })).eb, 0, "tips are the GM's switch");
 });
@@ -211,32 +231,44 @@ test("pushing a Patch: a Rocker rolls Charismatic Impact, on the system's card, 
   await SocialOps.topic("NightCityRiots");
   const topic = SocialOps.state.topics[0].id;
   const post = await SocialOps.post(id, { text: "New single drops at midnight", image: "worlds/nc/cover.png", topic });
-  rolls(19);
+  rolls(22);
   dice.next = [4];
   const res = await SocialOps.push(a, post.id);
-  assert.deepEqual(rolled[0], { actor: "Kerry", skill: "__Charismatic Impact", stat: "cool", mods: [
+  assert.deepEqual(rolled[0], { actor: "Kerry", skill: "__Patchwork", stat: "cool", flat: "Patchwork push", mods: [
     { value: 6, source: "Charismatic Impact" }, { value: 2, source: "Reputation" }, { value: 2, source: "Trending topic" }, { value: 1, source: "Picture" }
-  ] });
-  assert.deepEqual(res, { ok: true, tier: "trending", followers: 400, eb: 0 });
+  ] }, "a straight roll: 1d10 and the bonuses, no STAT");
+  assert.deepEqual(res, { ok: true, tier: "trending", followers: 2000, eb: 0 });
   const s = SocialOps.state;
-  assert.equal(s.accounts[id].followers, 400);
+  assert.equal(s.accounts[id].followers, 2000);
   assert.equal(s.accounts[id].fans, 1, "a Rocker's trending Patch makes fans");
-  assert.deepEqual(s.posts[0].pushed, { total: 19, tier: "trending", followers: 400, eb: 0 });
+  assert.deepEqual(s.posts[0].pushed, { total: 22, tier: "trending", followers: 2000, eb: 0 });
   const card = chat.at(-1);
   assert.equal(chat.at(-2).content, "<roll>", "the system's roll card first, the roller's own message");
   assert.doesNotMatch(card.content, /<roll>/, "the GM's card carries none of the player's markup");
   assert.match(card.content, /trending/);
-  assert.match(card.content, /\+400 followers/);
+  assert.match(card.content, /\+2,000 followers/);
   assert.equal(card.rolls[0].formula, "1d10", "the followers die is in the message");
   assert.doesNotMatch(card.content, /data-nah-social="rep"/, "no Reputation button below viral");
   assert.match(card.content, /data-nah-social-you[^>]*>.*Your Patch is trending/, "the poster's notice is on the card");
-  assert.match(card.content, /data-nah-social-gm[^>]*>GM: pushed at 19\. Viral starts at 21\./, "and the GM's line");
+  assert.match(card.content, /data-nah-social-gm[^>]*>GM: pushed at 22\. Viral starts at 24\./, "and the GM's line");
   await assert.rejects(SocialOps.push(a, post.id), /already been pushed/);
+  // a Rocker at Rank 6 has a second push a week, and the fans the first one made share it
+  assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 1);
   const second = await SocialOps.post(id, { text: "encore" });
-  await assert.rejects(SocialOps.push(a, second.id), /used its pushes for today/);
+  rolls(25);
+  dice.next = [2, 3];
+  const viral = await SocialOps.push(a, second.id);
+  assert.deepEqual(rolled[0].mods, [{ value: 6, source: "Charismatic Impact" }, { value: 2, source: "Reputation" }, { value: 1, source: "Followers" }, { value: 1, source: "Fans sharing it" }]);
+  assert.equal(viral.tier, "viral");
+  assert.equal(SocialOps.state.accounts[id].fans, 3, "a Rocker's viral Patch makes a crowd of them");
+  assert.match(chat.at(-1).content, /A crowd of new fans/);
+  const third = await SocialOps.post(id, { text: "one more" });
+  await assert.rejects(SocialOps.push(a, third.id), /used its pushes for this week \(2 a week\)/);
   assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 0);
-  game.time.worldTime = 86400 * 2;
-  assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 1, "a new day, a new push");
+  game.time.worldTime = 86400 * 6;
+  assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 0, "still the same week");
+  game.time.worldTime = 86400 * 7;
+  assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 2, "a new week, new pushes");
 });
 
 test("pushing: a Media rolls Credibility, anyone else their best fitting Skill; a cancelled roll costs nothing", async () => {
@@ -244,22 +276,50 @@ test("pushing: a Media rolls Credibility, anyone else their best fitting Skill; 
   const media = character("Lyra", [["Media", 4]]);
   const solo = character("Vex", [["Solo", 5]], { skills: [["Composition", 2, "int"], ["Wardrobe & Style", 6, "cool"]] });
   const plain = character("Nobody");
-  assert.deepEqual(SocialOps.pushRoll(media), { skill: "__Credibility", stat: "cool", rank: 4, label: "Credibility", rocker: false });
-  assert.equal(SocialOps.pushRoll(solo).skill, "Wardrobe & Style");
-  assert.equal(SocialOps.pushRoll(plain).skill, "__Patchwork", "none of the Skills: COOL alone");
+  assert.deepEqual(SocialOps.pushKit(media), { role: { label: "Credibility", rank: 4, rocker: false }, media: true });
+  assert.deepEqual(SocialOps.pushKit(solo), { role: null, media: false }, "a Skill adds nothing to a push by itself");
+  assert.deepEqual(SocialOps.pushKit(plain), { role: null, media: false });
+  // the Skills on offer for a Complementary Check: the usual ones for a Patch first
+  assert.deepEqual(SocialOps.complementarySkills(solo), [{ name: "Composition", level: 2, usual: true }, { name: "Wardrobe & Style", level: 6, usual: true }]);
+  assert.deepEqual(SocialOps.complementarySkills(plain), []);
   const id = await account(solo, "vex");
   const post = await SocialOps.post(id, { text: "fit check" });
   rolls(null);
   assert.equal(await SocialOps.push(solo, post.id), null);
-  assert.equal(SocialOps.state.posts[0].pushed, null);
-  assert.equal(SocialOps.pushesLeft(SocialOps.state.accounts[id]), 1);
+  assert.deepEqual(rolled[0], { actor: "Vex", skill: "__Patchwork", stat: "cool", flat: "Patchwork push", mods: [] }, "no Skill, no STAT: the die alone");
+  // a Complementary Check: the relevant Skill is rolled first, as the system rolls it, and a good roll is +1
+  chat.length = 0;
+  rolls(16);
+  dice.next = [];
+  const helped = await SocialOps.push(solo, post.id, { complementary: "Wardrobe & Style" });
+  assert.deepEqual(rolled.map((r) => [r.skill, r.flat ?? "", r.mods.map((m) => m.source)]), [["Wardrobe & Style", "", []], ["__Patchwork", "Patchwork push", ["Complementary Check"]]]);
+  assert.equal(rolled[1].mods[0].value, 1);
+  assert.match(chat.map((m) => m.content).join("|"), /Complementary Check, Wardrobe &amp; Style: 16 against DV15\. \+1 to the push\./);
+  assert.equal(helped.tier, "", "16 still sinks");
+  // a poor one gives nothing, and the push still happens; one already made at the table is simply +1
+  const more = await SocialOps.post(id, { text: "second look" });
+  game.time.worldTime = 86400 * 7;
+  rolls(12);
+  await SocialOps.push(solo, more.id, { complementary: "Composition" });
+  assert.deepEqual(rolled[1].mods, [], "12 against DV15: no help");
+  assert.match(chat.map((m) => m.content).join("|"), /Composition: 12 against DV15\. No help to the push\./);
+  const third = await SocialOps.post(id, { text: "third look" });
+  game.time.worldTime = 86400 * 14;
+  rolls(null);
+  await SocialOps.push(solo, third.id, { complementary: true });
+  assert.deepEqual(rolled.map((r) => r.mods), [[{ value: 1, source: "Complementary Check" }]], "no first roll: the crew's help is taken as given");
+  await assert.rejects(SocialOps.push(solo, third.id, { complementary: "Surgery" }), /Surgery/, "a Skill the character doesn't have");
+  assert.equal(S.normalizeRules({}).compDv, 15);
+  const fresh = await SocialOps.post(id, { text: "fit check, again" });
+  const post2 = fresh;
   rolls(9, { critFail: true });
   dice.next = [3];
-  const res = await SocialOps.push(solo, post.id);
+  game.time.worldTime = 86400 * 21;
+  const res = await SocialOps.push(solo, post2.id);
   assert.equal(res.tier, "");
   assert.equal(SocialOps.state.accounts[id].followers, 0, "nobody to lose yet");
   assert.match(chat.at(-1).content, /ratioed/);
-  assert.equal(chat.at(-1).rolls[0].formula, "1d6");
+  assert.equal(chat.at(-1).rolls[0].formula, "1d10", "a ratio costs what a Noticed Patch gains: 1d10 × 10");
 });
 
 test("an alt's push doesn't say who is behind it: the roll goes to its owner and the GM, the card is signed with the handle", async () => {
@@ -269,7 +329,7 @@ test("an alt's push doesn't say who is behind it: the roll goes to its owner and
   const alt = await account(a, "ghost_in_watson");
   assert.equal(SocialOps.state.accounts[alt].alt, true);
   const post = await SocialOps.post(alt, { text: "you didn't hear this from me" });
-  rolls(14);
+  rolls(18);
   dice.next = [2];
   await SocialOps.push(a, post.id);
   const [roll, card] = chat.slice(-2);
@@ -285,10 +345,10 @@ test("a viral Patch: tips, a GM's +1 Reputation button (once), and the one that 
   const a = character("Star", [["Rockerboy", 8]], { rep: 4, eb: 100 });
   const id = await account(a, "star");
   const post = await SocialOps.post(id, { text: "I saw what Arasaka did" });
-  rolls(26);
+  rolls(30);
   dice.next = [5, 3];
   const res = await SocialOps.push(a, post.id);
-  assert.deepEqual(res, { ok: true, tier: "breaks", followers: 5000, eb: 150 });
+  assert.deepEqual(res, { ok: true, tier: "breaks", followers: 50000, eb: 150 });
   assert.equal(CPR.wealth(a), 250);
   const card = chat.find((m) => m.flags?.[M]?.[SOCIAL_PUSH]);
   assert.match(card.content, /data-nah-social="rep"/);
@@ -611,4 +671,168 @@ test("the window: a timeline, a locked story for who doesn't subscribe, the GM's
   callHook("getSceneControlButtons", tools);
   assert.ok(tools[0].tools.some((t) => t.name === "neonPatchwork"));
   assert.deepEqual([...missingKeys].filter((k) => k.includes("Social")), []);
+});
+
+test("the GM's push: an NPC account with no character rolls 1d10 + a base the GM names, and earns followers only", async () => {
+  await reset();
+  const npc = await SocialOps.createNpc({ handle: "N54_News", name: "N54", followers: 12_000 });
+  await SocialOps.topic("Riots");
+  const post = await SocialOps.post(npc.id, { text: "Live from Watson", image: "worlds/nc/riot.png", topic: SocialOps.state.topics[0].id });
+  dice.next = [7, 3, 4];  // the push's d10, then the followers' d10 and the tips' d6
+  const res = await SocialOps.pushNpc(post.id, 11);
+  // 7 + 11 + followers 2 (past 1,000 and 10,000) + topic 2 + picture 1 = 23: trending... and one short of viral
+  assert.deepEqual(res, { ok: true, tier: "trending", followers: 1500, eb: 0 });
+  const [roll, card] = chat.slice(-2);
+  assert.match(roll.content, /@N54_News<\/b> pushes a Patch: 1d10 \(7\) \+ Bonus 11 \+ Followers \+2 \+ Trending topic \+2 \+ Picture \+1 = <b>23<\/b>/);
+  assert.equal(roll.rolls[0].formula, "1d10");
+  assert.deepEqual(card.speaker, { alias: "@N54_News" });
+  assert.doesNotMatch(card.content, /data-nah-social="rep"/);
+  const s = SocialOps.state;
+  assert.equal(s.accounts[npc.id].followers, 13_500);
+  assert.equal(s.accounts[npc.id].pushes, 0, "an NPC's pushes aren't counted by the week");
+  const again = await SocialOps.post(npc.id, { text: "More at eleven" });
+  dice.next = [10, 2, 6];
+  const top = await SocialOps.pushNpc(again.id, 20);
+  assert.deepEqual(top, { ok: true, tier: "breaks", followers: 20000, eb: 0 }, "no wallet to tip");
+  assert.doesNotMatch(chat.find((m) => m.flags?.[M]?.[SOCIAL_PUSH]?.post === again.id).content, /data-nah-social="rep"/, "and no Reputation to give");
+  assert.equal(SocialOps.state.drafts.length, 1, "it still makes the City Wire");
+  await assert.rejects(SocialOps.pushNpc(again.id, 20), /already been pushed/);
+  // a character's Patch isn't pushed this way, and a player can't do either
+  const a = character("Kerry", [["Rockerboy", 6]]);
+  const mine = await SocialOps.post(await account(a, "kerry"), { text: "hi" });
+  await assert.rejects(SocialOps.pushNpc(mine.id, 10), /Only the character who posted/);
+  const third = await SocialOps.post(npc.id, { text: "weather" });
+  asUser(false);
+  try {
+    await assert.rejects(SocialOps.pushNpc(third.id, 10));
+    assert.throws(() => SocialOps.setTraction(third.id, "viral"));
+    await assert.rejects(withGM(() => SocialOps._ask({ op: "push", post: third.id, actor: "", total: 30, critFail: false })), "a player's own request for an NPC's Patch is refused");
+  } finally {
+    asUser(true);
+  }
+});
+
+test("the GM sets a Patch's traction by hand: the tier's rewards, no roll, and the day's push is kept", async () => {
+  await reset();
+  const a = character("Star", [["Rockerboy", 8]], { eb: 100 });
+  const id = await account(a, "star");
+  const post = await SocialOps.post(id, { text: "I saw what Arasaka did" });
+  dice.next = [4, 2];
+  const res = await SocialOps.setTraction(post.id, "viral");
+  assert.deepEqual(res, { ok: true, tier: "viral", followers: 20000, eb: 100 });
+  assert.equal(CPR.wealth(a), 200);
+  const s = SocialOps.state;
+  assert.deepEqual(s.posts[0].pushed, { total: 24, tier: "viral", followers: 20000, eb: 100 });
+  assert.equal(SocialOps.pushesLeft(s.accounts[id]), 2, "the character's pushes for the week are untouched (a Rank 8 Rocker has two)");
+  const card = chat.at(-1);
+  assert.match(card.content, /data-nah-social="rep"/, "the GM's Reputation button, as for a roll that high");
+  assert.match(card.content, /data-nah-social-gm[^>]*>GM: traction set by hand, with no roll\./);
+  await assert.rejects(SocialOps.setTraction(post.id, "breaks"), /already been pushed/);
+  const flop = await SocialOps.post(id, { text: "anyone?" });
+  assert.deepEqual(await SocialOps.setTraction(flop.id, ""), { ok: true, tier: "", followers: 0, eb: 0 }, "sunk");
+});
+
+test("the window: the GM sees Push it and Set traction on every Patch; a player only Push it on their own", async () => {
+  await reset();
+  const a = character("Kerry", [["Rockerboy", 6]]);
+  const id = await account(a, "kerry");
+  const npc = await SocialOps.createNpc({ handle: "N54_News" });
+  await SocialOps.post(id, { text: "mine" });
+  await SocialOps.post(npc.id, { text: "theirs" });
+  const app = new SocialApp();
+  const posts = async () => Object.fromEntries((await app._prepareContext()).posts.map((p) => [p.text, p]));
+  let p = await posts();
+  assert.equal(app.uiState.account, null, "the GM starts as a reader, with no account picked");
+  assert.deepEqual([p.mine.canPush, p.mine.canSet, p.theirs.canPush, p.theirs.canSet, p.theirs.pushOff], [true, true, true, true, false]);
+  const html = render("social.hbs", await app._prepareContext());
+  assert.equal((html.match(/data-action="socialPush"/g) ?? []).length, 2);
+  assert.equal((html.match(/data-action="socialTraction"/g) ?? []).length, 2);
+  asUser(false);
+  try {
+    a.isOwner = true;
+    p = await posts();
+    assert.deepEqual([p.mine.canPush, !!p.mine.canSet, p.theirs.canPush, !!p.theirs.canSet], [true, false, false, false]);
+  } finally {
+    asUser(true);
+  }
+});
+
+test("a Media on Patchwork: Credibility's Rank, evidence as Publishing counts it, and the City Wire at Viral", async () => {
+  await reset();
+  const media = character("Lyra", [["Media", 4]]);
+  const solo = character("Vex", [["Solo", 5]]);
+  assert.equal(SocialOps.pushKit(media).media, true);
+  assert.equal(SocialOps.pushKit(solo).media, false);
+  const id = await account(media, "lyra");
+  const post = await SocialOps.post(id, { text: "The ledger. Every page." });
+  rolls(null);
+  await SocialOps.push(media, post.id, { evidence: 2 });
+  assert.deepEqual(rolled[0].mods, [{ value: 4, source: "Credibility" }, { value: 3, source: "Evidence in the Patch" }], "more than four pieces: +1 and +2");
+  rolls(null);
+  await SocialOps.push(media, post.id, { evidence: 1 });
+  assert.deepEqual(rolled[0].mods, [{ value: 4, source: "Credibility" }, { value: 1, source: "Evidence in the Patch" }]);
+  // only a Media's Patch carries evidence
+  const other = await SocialOps.post(await account(solo, "vex"), { text: "trust me" });
+  rolls(null);
+  await SocialOps.push(solo, other.id, { evidence: 2 });
+  assert.deepEqual(rolled[0].mods, []);
+  // Viral, not yet breaking the Data Pool: a Media's is already a story for the City Wire
+  assert.equal(S.pushReward("viral", { d10: 1, d6: 1, media: true }).news, true);
+  assert.equal(S.pushReward("viral", { d10: 1, d6: 1 }).news, false);
+  assert.equal(S.pushReward("trending", { d10: 1, media: true }).news, false);
+  rolls(25);
+  dice.next = [2, 1];
+  const res = await SocialOps.push(media, post.id, { evidence: 2 });
+  assert.equal(res.tier, "viral");
+  assert.equal(SocialOps.state.drafts.length, 1, "held on the News Desk");
+  rolls(25);
+  dice.next = [2, 1];
+  await SocialOps.push(solo, other.id);
+  assert.equal(SocialOps.state.drafts.length, 1, "anyone else's viral Patch isn't news until it breaks the Data Pool");
+});
+
+test("a Media publishes a story: 1d10 against Believability, raised by evidence and by the Patch's traction, once", async () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(S.believability), [2, 2, 3, 3, 4, 4, 5, 5, 6, 7]);
+  assert.equal(S.publishTarget({ rank: 4 }), 3);
+  assert.equal(S.publishTarget({ rank: 4, evidence: 1, tier: "trending" }), 5);
+  assert.equal(S.publishTarget({ rank: 4, evidence: 2, tier: "breaks" }), 8);
+  assert.equal(S.publishTarget({ rank: 4, tier: "noticed" }), 3, "noticed isn't enough to matter");
+  assert.deepEqual([1, 4, 6, 8, 9, 10].map(S.credBand), ["r1", "r3", "r5", "r7", "r9", "r10"]);
+  await reset();
+  const media = character("Lyra", [["Media", 6]]);
+  const solo = character("Vex", [["Solo", 5]]);
+  const id = await account(media, "lyra");
+  const post = await SocialOps.post(id, { text: "The ledger. Every page." });
+  await SocialOps.setTraction(post.id, "trending");
+  chat.length = 0;
+  dice.next = [6];
+  const res = await SocialOps.publish(media, post.id, { evidence: 1 });
+  assert.deepEqual(res, { ok: true, believed: true, roll: 6, target: 6 }, "Believability 4, +1 evidence, +1 trending: 6 in 10");
+  assert.deepEqual(SocialOps.state.posts[0].published, { roll: 6, target: 6, believed: true });
+  const card = chat.at(-1);
+  assert.match(card.content, /it's believed<\/b>: 6 against 6 in 10\. Audience: citywide columns and feeds\./);
+  assert.match(card.content, /data-nah-social-gm[^>]*>GM: Believability 4, Evidence in the Patch \+1, Trending \+1, so 6 in 10\. What it can change: citywide change; local laws\./);
+  assert.equal(card.rolls[0].formula, "1d10", "the GM's client rolls it: no LUCK");
+  await assert.rejects(SocialOps.publish(media, post.id), /already been published/);
+  // not believed, with nothing behind it
+  const thin = await SocialOps.post(id, { text: "trust me" });
+  dice.next = [5];
+  const no = await SocialOps.publish(media, thin.id);
+  assert.deepEqual(no, { ok: true, believed: false, roll: 5, target: 4 });
+  assert.match(chat.at(-1).content, /nobody buys it/);
+  assert.doesNotMatch(chat.at(-1).content, /What it can change/);
+  // only a Media, and only their own
+  const other = await SocialOps.post(await account(solo, "vex"), { text: "scoop" });
+  await assert.rejects(SocialOps.publish(solo, other.id), /Only a Media/);
+  await assert.rejects(SocialOps.publish(media, other.id), /Only the character who posted/);
+  // the window: Publish on a Media's Patch, a badge once it's done
+  const app = new SocialApp();
+  const posts = Object.fromEntries((await app._prepareContext()).posts.map((p) => [p.text, p]));
+  assert.equal(posts.scoop.canPublish, false);
+  assert.equal(posts["The ledger. Every page."].canPublish, false, "already published");
+  assert.deepEqual(posts["The ledger. Every page."].published, { key: "believed", label: "Believed", roll: 6, target: 6 });
+  const fresh = await SocialOps.post(id, { text: "part two" });
+  const html = render("social.hbs", await app._prepareContext());
+  assert.equal((html.match(/data-action="socialPublish"/g) ?? []).length, 1, fresh.id);
+  assert.match(html, /nah-social-pub is-believed/);
 });
