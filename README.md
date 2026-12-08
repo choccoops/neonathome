@@ -910,34 +910,72 @@ turns that off, or post without one. Only image files are accepted (png, jpg, we
 bmp, svg), from the world's storage or an http(s) address.
 
 **Pushing a Patch** is the poster's roll for traction, once per Patch and once per account per
-in-game day, on the system's roll card:
+in-game week (Monday to Sunday), on the system's roll card. It is a **straight roll: 1d10 plus the bonuses below**,
+with no STAT and no Skill level in it. A player sees **Push it** on their own character's Patch.
+The GM sees it on every Patch: on a character's it is that character's roll, and on an NPC account
+with no character behind it the GM names the NPC's own bonus and it is 1d10 + that + the Patch's
+bonuses (an NPC's pushes aren't counted by the week, and it earns followers but no tips or
+Reputation). The GM also has **Set traction** on every Patch, to rule how far it goes with no roll
+at all.
 
-- a **Rocker**: COOL + Charismatic Impact + 1d10; a **Media**: COOL + Credibility + 1d10 (with
-  both, the higher Rank);
-- anyone else: the best of Composition, Photography/Film, Wardrobe & Style and Persuasion, rolled
-  as the system rolls that Skill (with none of them, COOL alone).
+- A **Rocker** adds their Charismatic Impact Rank, a **Media** their Credibility Rank (with both,
+  the higher).
+- **Skills add nothing by themselves.** One relevant, sensible Skill (Composition for the writing,
+  Photography/Film for the shot, Wardrobe & Style for the look, Persuasion for the pitch, or
+  whatever fits the Patch) can be rolled first as a **Complementary Check** (Core Rules, Chapter
+  02): pushing asks, the Skill is rolled as the system rolls it, and at DV15 it gives +1. A
+  Complementary Check a crewmate already made can be ticked instead. It doesn't stack, and a
+  failed one only costs the bonus.
 
 | Bonus | |
 | --- | --- |
+| Charismatic Impact or Credibility | + the Rank |
+| A Complementary Check with a relevant Skill (DV15) | +1 |
+| A Media's evidence in the Patch | +1 for one verifiable piece, +3 for more than four |
 | Reputation | +1 per 3 points, up to +3 |
 | Followers | +1 at 1,000, +2 at 10,000, +3 at 100,000 |
 | Rides a trending topic | +2 |
 | Has a picture | +1 |
+| A Rocker's fans share it | +1 per fan group the account has made, up to +3 |
 | Tags a faction the poster has Standing +4 or better, or −4 or worse, with | +1 (a hostile one sees it: the GM is told) |
 
 | Total | | Worth |
 | --- | --- | --- |
-| under 13 | Sinks | nothing; a critical failure is ratioed and loses 1d6 × 10 followers |
-| 13 | Noticed | +1d10 × 10 followers |
-| 17 | Trending | +1d10 × 100 followers; a Rocker makes a small group of fans |
-| 21 | Viral | +1d10 × 1,000 followers, 1d6 × 50eb in tips, and a **+1 Reputation** button on the card for the GM |
-| 25 | Breaks the Data Pool | as Viral, and it becomes a story on the City Wire |
+| under 17 | Sinks | nothing; a critical failure is ratioed and loses 1d10 × 50 followers, as many as a Noticed Patch gains |
+| 17 (Professional) | Noticed | +1d10 × 50 followers |
+| 21 (Heroic) | Trending | +1d10 × 500 followers |
+| 24 (Incredible) | Viral | +1d10 × 5,000 followers, 1d6 × 50eb in tips, and a **+1 Reputation** button on the card for the GM; a Media's also runs on the City Wire |
+| 29 (Legendary) | Breaks the Data Pool | +1d10 × 10,000 followers, the rest as Viral, and it becomes a story on the City Wire |
+
+**A Rocker on Patchwork.** Charismatic Impact adds its Rank to the roll, and does three more things:
+
+- **more pushes:** the account gets one more push a week for every 5 Ranks (two a week at Rank 5,
+  three at Rank 10);
+- **traction makes fans:** a Trending Patch wins a small group of fans and a Viral one or better
+  a crowd, counted on the account as fan groups (the chip beside its followers);
+- **fans share it:** each fan group adds +1 to the account's later pushes, up to +3.
+
+**A Media on Patchwork.** Credibility adds its Rank to the roll: that bonus stands for the
+Media's Audience, the readers the Rank already reaches (it is not a floor on the result). It does
+three more things:
+
+- **evidence:** pushing asks a Media what proof the Patch carries, counted as Publishing counts
+  it: +1 for one verifiable piece, +3 for more than four;
+- **the City Wire at Viral:** a Media's Patch becomes a story on the City Wire as soon as it goes
+  viral, where anyone else's has to break the Data Pool;
+- **Publish:** a Media has a **Publish** button on their own Patches (the GM on any Media's). It
+  is the rulebook's Publishing roll: the GM's client rolls 1d10, with no LUCK, and the story is
+  believed when the die doesn't beat the Media's Believability (2 in 10 at Rank 1-2, 3 at 3-4, 4
+  at 5-6, 5 at 7-8, 6 at 9, 7 at 10), plus the evidence (+1 or +3), plus the Patch's traction (+1
+  if it Trended, +2 if it went Viral or better), so push first. Once per Patch. The card names the
+  audience the Rank reaches, and gives the GM the sum and, for a believed story, what the book
+  says it can change. The Patch then wears a **Believed** or **Not believed** badge.
 
 The dice for followers and tips are rolled in the chat card. That one card reads two ways: the
 poster's player also sees Patchwork's notice to them ("Your Patch is trending"), and the GM sees
 the roll against the next DV and the Reputation button. Reputation is never given
-automatically. These numbers are the module's own, not the rulebook's, and every one of them can
-be changed in the **Rules** view.
+automatically. The rules are in the Core Rules (Chapter 14, *Patchwork: Pushing a Patch*), and
+every number can be changed in the **Rules** view.
 
 **Screamsheet feeds.** The GM makes feeds (a name, a blurb, a masthead picture, a price). The
 **City Wire** is free and everyone reads it. Any other feed shows its headlines to everyone and
@@ -1145,7 +1183,10 @@ home.registerFeature({ id, icon, label, template, prepare, actions }); // add a 
 home.patchwork(actor);              // open Patchwork (posting as that character's account)
 home.social.state();                // accounts, posts, feeds, subs, topics, friends, drafts
 home.social.post(accountId, { text, image, topic, faction });
-home.social.push(actor, postId);    // the traction roll
+home.social.push(actor, postId, { complementary: "Composition" });  // the traction roll; a Skill to roll first (or true: already made)
+home.social.publish(actor, postId, { evidence: 1 });  // a Media's Publishing roll (evidence 0, 1 or 2)
+home.social.pushNpc(postId, base);  // GM: an NPC account with no character: 1d10 + base + the Patch's bonuses
+home.social.setTraction(postId, "viral");  // GM: rule it, no roll ("" sinks it)
 home.social.news({ feed, headline, text, image, breaking }); // GM: publish a story now
 home.social.report("chase", { headline, text }); // GM: a story as the module writes them (held on the News Desk)
 home.social.saveFeed({ name, blurb, price, dv }); // GM: a Screamsheet feed

@@ -283,11 +283,18 @@ export const CPR = {
    * @returns {Promise<{total: number, html: string, critFail: boolean, critSuccess: boolean}|null>}
    *   null when the dialog was cancelled
    */
-  async skillCheck(actor, skillName, { event = null, stat = "tech", mods = [] } = {}) {
-    const skill = this.skill(actor, skillName);
+  async skillCheck(actor, skillName, { event = null, stat = "tech", mods = [], flat = "" } = {}) {
+    const skill = flat ? null : this.skill(actor, skillName);
     let roll = null;
     if (skill && typeof skill.createRoll === "function") roll = skill.createRoll("skill", actor);
     else if (typeof actor.createRoll === "function") roll = actor.createRoll("stat", stat);
+    // A straight roll (`flat` is its title): the system's STAT roll with the STAT taken out, so it is 1d10 and the
+    // bonuses given, on the system's card, still with LUCK and whatever the sheet applies to every Action (wounds).
+    if (roll && flat) {
+      roll.statValue = 0;
+      roll.statName = flat;
+      roll.rollTitle = flat;
+    }
     if (!roll) throw new Error(game.i18n.format("NEONHOME.Error.NoSkill", { skill: skillName }));
     // Extra bonuses (a Tech's Expertise, a Role Ability rank), shown in the roll dialog like any modifier.
     const extra = mods.filter((m) => Number(m?.value));

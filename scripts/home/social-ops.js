@@ -6,8 +6,8 @@ import { CPR } from "../cpr.js";
 import { RuleBlock } from "./rule-block.js";
 import { SocialMsg } from "./social-msg.js";
 import {
-  WIRE, LIMITS, TIERS, PUSH_SKILLS, normalizeSocial, normalizeRules, normalizePost, cleanHandle, handleKey, cleanImage,
-  accountsOf, friendship, clock, pushMods, tierFor, pushReward, pushDice, reads
+  WIRE, LIMITS, TIERS, PUSH_SKILLS, EVIDENCE, believability, credBand, publishTarget, normalizeSocial, normalizeRules, normalizePost, cleanHandle, handleKey, cleanImage,
+  accountsOf, friendship, clock, pushMods, tierFor, pushReward, pushDice, pushLimit, reads
 } from "../data/social.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -70,11 +70,17 @@ export const SocialOps = {
     return all.filter((a) => a.actor && owned.has(a.actor));
   },
 
-  /** How many pushes an account has left today. */
+  /** How many pushes an account has left this week. */
   pushesLeft(account, rules = this.rules) {
     if (!account) return 0;
-    const used = account.pushDay === this.clock().day ? account.pushes : 0;
-    return Math.max(0, rules.pushPerDay - used);
+    const used = account.pushWeek === this.clock().week ? account.pushes : 0;
+    return Math.max(0, this.pushLimit(account, rules) - used);
+  },
+
+  /** An account's pushes a week: a Rocker's Charismatic Impact adds to the rule's. */
+  pushLimit(account, rules = this.rules, actor = undefined) {
+    const who = actor === undefined ? (account?.actor ? fromUuidSync(account.actor) : null) : actor;
+    return pushLimit(who ? CPR.roles(who).rockerboy ?? -1 : -1, rules);
   },
 
   /** Neon Hub's factions a Patch can tag: [{ id, name }]. */
@@ -97,25 +103,34 @@ export const SocialOps = {
     }
   },
 
-  /** What a character pushes a Patch with: Charismatic Impact, Credibility, or their best fitting Skill. */
-  pushRoll(actor) {
+  /**
+   * What a character brings to a push, which is a straight 1d10 plus bonuses: a Rocker's Charismatic Impact or a
+   * Media's Credibility (the Rank, the higher with both). Skills add nothing by themselves: one relevant Skill can
+   * be rolled first as a Complementary Check (see push()).
+   * `media`: the character is a Media, whose Patch can carry evidence.
+   * @returns {{ role: {label: string, rank: number, rocker: boolean}|null, media: boolean }}
+   */
+  pushKit(actor) {
     const roles = CPR.roles(actor);
     const rocker = roles.rockerboy ?? -1;
     const media = roles.media ?? -1;
-    if (rocker >= 0 || media >= 0) {
-      return rocker >= media
-        ? { skill: "__Charismatic Impact", stat: "cool", rank: rocker, label: "Charismatic Impact", rocker: true }
-        : { skill: "__Credibility", stat: "cool", rank: media, label: "Credibility", rocker: false };
+    const role = rocker < 0 && media < 0 ? null
+      : rocker >= media ? { label: "Charismatic Impact", rank: rocker, rocker: true } : { label: "Credibility", rank: media, rocker: false };
+    return { role, media: media >= 0 };
+  },
+
+  /**
+   * The Skills a character could roll as a push's Complementary Check: every Skill they have a level in, the usual
+   * ones for a Patch first. Which one is relevant and sensible is the table's call.
+   * @returns {{ name: string, level: number, usual: boolean }[]}
+   */
+  complementarySkills(actor) {
+    const out = [];
+    for (const item of actor?.items ?? []) {
+      const level = Number(item.system?.level) || 0;
+      if (item.type === "skill" && level > 0) out.push({ name: item.name, level, usual: PUSH_SKILLS.includes(item.name) });
     }
-    let best = null;
-    for (const name of PUSH_SKILLS) {
-      const skill = CPR.skill(actor, name);
-      if (!skill) continue;
-      const stat = String(skill.system?.stat ?? "cool");
-      const base = (Number(skill.system?.level) || 0) + (Number(foundry.utils.getProperty(actor, `system.stats.${stat}.value`)) || 0);
-      if (!best || base > best.base) best = { skill: name, stat, base };
-    }
-    return { skill: best?.skill ?? "__Patchwork", stat: best?.stat ?? "cool", rank: 0, label: best?.skill ?? "", rocker: false };
+    return out.sort((a, b) => Number(b.usual) - Number(a.usual) || a.name.localeCompare(b.name));
   },
 
   /** The bonuses a character's push of a Patch gets: [{ key, value }]. */
@@ -125,7 +140,9 @@ export const SocialOps = {
       followers: account.followers,
       topic: !!post.topic && state.topics.some((t) => t.id === post.topic),
       image: !!post.image,
-      standing: this._standing(actor, post.faction)
+      standing: this._standing(actor, post.faction),
+      // the fans a Rocker has made share it
+      fans: (CPR.roles(actor).rockerboy ?? -1) >= 0 ? account.fans : 0
     }, rules);
   },
 
@@ -196,25 +213,101 @@ export const SocialOps = {
   },
 
   /**
-   * Push a Patch: the poster's roll for traction, on the system's roll card. Once per Patch.
+   * Push a Patch: a straight 1d10 plus the bonuses, on the system's roll card. Once per Patch.
+   * `complementary`: a Skill's name to roll first as a Complementary Check (+1 at the Rules' DV), or true for one
+   * already made; left out, none.
+   * `evidence`: a Media's proof in the Patch: 0 none, 1 one verifiable piece (+1), 2 more than four (+3).
    * @returns {Promise<object|null>} { tier, followers, eb } or null when the roll was cancelled
    */
-  async push(actor, postId, { event = null } = {}) {
+  async push(actor, postId, { event = null, complementary = "", evidence = 0 } = {}) {
     const state = this.state;
     const rules = this.rules;
     const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
     const account = state.accounts[post?.account];
     if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
     if (post.pushed) throw new RuleBlock(L("NEONHOME.Social.Error.Pushed"));
-    if (!this.pushesLeft(account, rules)) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: rules.pushPerDay }));
+    if (!account.npc && !this.pushesLeft(account, rules)) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: this.pushLimit(account, rules, actor) }));
     await this._signal();
-    const how = this.pushRoll(actor);
+    const kit = this.pushKit(actor);
     const mods = this.modsFor(actor, account, post, state, rules).map((m) => ({ value: m.value, source: L(`NEONHOME.Social.Mod.${m.key}`) }));
-    if (how.rank) mods.unshift({ value: how.rank, source: how.label });
-    const res = await CPR.skillCheck(actor, how.skill, { event, stat: how.stat, mods });
+    // A Complementary Check (Core Rules, Chapter 02): a relevant Skill rolled first, +1 on a good roll. `true`: one
+    // already made, by a crewmate or at the table. It doesn't stack, and a failed one only costs the bonus.
+    let help = complementary === true;
+    if (!help && complementary && rules.compDv > 0) {
+      const item = CPR.skill(actor, complementary);
+      if (!item) throw new RuleBlock(game.i18n.format("NEONHOME.Error.NoSkill", { skill: complementary }));
+      const first = await CPR.skillCheck(actor, item.name, { event, stat: String(item.system?.stat ?? "cool") });
+      if (!first) return null;
+      await this._rollCard(actor, first.html, { secret: account.alt });
+      help = first.total >= rules.compDv;
+      await ChatMessage.create({
+        content: this._card(L(help ? "NEONHOME.Social.Push.CompYes" : "NEONHOME.Social.Push.CompNo", { skill: esc(item.name), total: first.total, dv: rules.compDv })),
+        speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
+        ...(account.alt ? { whisper: this._whisperTo(actor) } : {})
+      });
+    }
+    if (help) mods.unshift({ value: 1, source: L("NEONHOME.Social.Mod.complementary") });
+    // a Media's evidence in the Patch, as Publishing counts it (0 none, 1 one piece, 2 more than four)
+    const proof = kit.media ? EVIDENCE[Math.floor(Number(evidence) || 0)] ?? 0 : 0;
+    if (proof) mods.unshift({ value: proof, source: L("NEONHOME.Social.Mod.evidence") });
+    if (kit.role?.rank) mods.unshift({ value: kit.role.rank, source: kit.role.label });
+    const res = await CPR.skillCheck(actor, "__Patchwork", { event, stat: "cool", flat: L("NEONHOME.Social.PushRoll"), mods });
     if (!res) return null;
     await this._rollCard(actor, res.html, { secret: account.alt });
     return this._ask({ op: "push", post: postId, actor: actor.uuid, total: res.total, critFail: !!res.critFail });
+  },
+
+  /**
+   * A Media publishes a Patch as a story (Core Rules, Chapter 04, Publishing): 1d10, rolled by the GM's client with no
+   * LUCK, believed when it doesn't beat their Believability plus the story's evidence and its Patch's traction.
+   * Once per Patch: the same story can't be published again.
+   * `evidence`: 0 none, 1 one verifiable piece (+1), 2 more than four (+3).
+   */
+  async publish(actor, postId, { evidence = 0 } = {}) {
+    const state = this.state;
+    const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = state.accounts[post?.account];
+    if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if ((CPR.roles(actor).media ?? -1) < 1) throw new RuleBlock(L("NEONHOME.Social.Error.NotMedia"));
+    if (post.published) throw new RuleBlock(L("NEONHOME.Social.Error.Published"));
+    await this._signal();
+    return this._ask({ op: "publish", post: postId, actor: actor.uuid, evidence: Math.floor(Number(evidence) || 0) });
+  },
+
+  /**
+   * GM: push the Patch of an NPC account with no character behind it. There is no sheet to roll from, so the GM
+   * gives the NPC's own bonus (a Role Ability's Rank, +1 for a Complementary Check) and it is 1d10 + that + the Patch's bonuses.
+   */
+  async pushNpc(postId, base = 0) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    const state = this.state;
+    const rules = this.rules;
+    const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = state.accounts[post?.account];
+    if (!post || !account || account.actor) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if (post.pushed) throw new RuleBlock(L("NEONHOME.Social.Error.Pushed"));
+    const mods = pushMods({ followers: account.followers, topic: !!post.topic && state.topics.some((t) => t.id === post.topic), image: !!post.image }, rules);
+    const b = Math.max(0, Math.floor(Number(base) || 0));
+    const roll = await new Roll("1d10").evaluate();
+    const d10 = Number(roll.total) || 0;
+    const total = d10 + b + mods.reduce((n, m) => n + m.value, 0);
+    const parts = [`1d10 (${d10})`, `${L("NEONHOME.Social.Push.Base")} ${b}`, ...mods.map((m) => `${L(`NEONHOME.Social.Mod.${m.key}`)} +${m.value}`)];
+    await ChatMessage.create({
+      content: this._card(L("NEONHOME.Social.Push.NpcRoll", { handle: esc(account.handle), parts: esc(parts.join(" + ")), total })),
+      speaker: { alias: `@${account.handle}` },
+      rolls: [roll]
+    });
+    return this._ask({ op: "push", post: postId, actor: "", total, critFail: d10 === 1 });
+  },
+
+  /** GM: rule how far a Patch travels, with no roll: a TIERS key, or "" to sink it. Any Patch, once. */
+  setTraction(postId, tier = "") {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    const post = this.state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = this.state.accounts[post?.account];
+    if (!post || !account) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    const t = TIERS.includes(tier) ? tier : "";
+    return this._ask({ op: "push", post: postId, actor: account.actor ?? "", total: t ? this.rules.dv[t] : 0, critFail: false, fiat: true });
   },
 
   /** Subscribe a character to a Screamsheet feed: the first month is paid now. A feed with a DV is a Library Search first. */
@@ -425,6 +518,8 @@ export const SocialOps = {
         }
         case "push":
           return this._push(state, rules, rest, user);
+        case "publish":
+          return this._believe(state, rules, rest, user);
         case "subscribe":
           return this._subscribe(state, rules, rest, user);
         case "unsubscribe": {
@@ -507,22 +602,26 @@ export const SocialOps = {
   /*  Traction                                 */
   /* ---------------------------------------- */
 
-  async _push(state, rules, { post: postId, actor: actorUuid, total, critFail }, user) {
+  async _push(state, rules, { post: postId, actor: actorUuid, total, critFail, fiat = false }, user) {
     const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
     const account = state.accounts[post?.account];
-    const actor = await Promise.resolve(fromUuid(actorUuid)).catch(() => null);
-    if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
-    if (!user?.isGM && !actor.testUserPermission?.(user, "OWNER")) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    // no character: an NPC account the GM pushes by hand (pushNpc), or a Patch the GM rules on (setTraction)
+    const actor = actorUuid ? await Promise.resolve(fromUuid(actorUuid)).catch(() => null) : null;
+    if (!post || !account || (actor ? account.actor !== actor.uuid : !!account.actor)) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if (!user?.isGM && (fiat || !actor || !actor.testUserPermission?.(user, "OWNER"))) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
     if (post.pushed) throw new RuleBlock(L("NEONHOME.Social.Error.Pushed"));
-    const today = this.clock().day;
-    const used = account.pushDay === today ? account.pushes : 0;
-    if (used >= rules.pushPerDay) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: rules.pushPerDay }));
+    const week = this.clock().week;
+    const used = account.pushWeek === week ? account.pushes : 0;
+    // the week's pushes are a character's: an NPC's Patch and the GM's own ruling don't count against them
+    const counted = !fiat && !account.npc;
+    const limit = this.pushLimit(account, rules, actor);
+    if (counted && used >= limit) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: limit }));
 
     const sum = Math.floor(Number(total) || 0);
     const tier = tierFor(sum, rules);
     const need = pushDice(tier, { critFail: !!critFail }, rules);
     const rolls = [];
-    const dice = { d10: 0, d6: 0, critFail: !!critFail, rocker: (CPR.roles(actor).rockerboy ?? -1) >= 0 };
+    const dice = { d10: 0, d6: 0, critFail: !!critFail, rocker: !!actor && (CPR.roles(actor).rockerboy ?? -1) >= 0, media: !!actor && (CPR.roles(actor).media ?? -1) >= 0 };
     for (const die of ["d10", "d6"]) {
       if (!need[die]) continue;
       const roll = await new Roll(`1${die}`).evaluate();
@@ -530,34 +629,38 @@ export const SocialOps = {
       dice[die] = Number(roll.total) || 0;
     }
     const reward = pushReward(tier, dice, rules);
+    if (!actor) Object.assign(reward, { eb: 0, reputation: false });  // nobody's wallet or Reputation to pay
     account.followers = Math.max(0, account.followers + reward.followers);
     account.fans += reward.fans;
-    account.pushDay = today;
-    account.pushes = used + 1;
+    if (counted) {
+      account.pushWeek = week;
+      account.pushes = used + 1;
+    }
     post.pushed = { total: sum, tier, followers: reward.followers, eb: reward.eb };
 
     const lines = [L(`NEONHOME.Social.Push.${tier || (reward.followers < 0 ? "ratio" : "sink")}`, { handle: esc(account.handle), total: sum })];
     if (reward.followers) lines.push(L(reward.followers > 0 ? "NEONHOME.Social.Push.Gain" : "NEONHOME.Social.Push.Loss", { n: Math.abs(reward.followers).toLocaleString("en-US"), total: account.followers.toLocaleString("en-US") }));
     if (reward.eb) lines.push(L("NEONHOME.Social.Push.Eb", { eb: reward.eb }));
-    if (reward.fans) lines.push(L("NEONHOME.Social.Push.Fans"));
+    if (reward.fans) lines.push(L(reward.fans > 1 ? "NEONHOME.Social.Push.Crowd" : "NEONHOME.Social.Push.Fans"));
     const button = reward.reputation ? `<button type="button" data-nah-social="rep"><i class="fa-solid fa-star"></i> ${esc(L("NEONHOME.Social.Push.Rep"))}</button>` : "";
     // One card, read two ways: the poster gets Patchwork's notice to them, the GM gets the roll against the
     // DVs and the Reputation button (main.js takes out whichever part isn't this user's).
     const next = TIERS[TIERS.indexOf(tier) + 1] ?? null;
     const you = `<p class="nah-social-you" data-nah-social-you><i class="fa-solid fa-bell"></i> ${L(`NEONHOME.Social.Notice.${tier || (reward.followers < 0 ? "ratio" : "sink")}`)}</p>`;
-    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(next
+    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(fiat ? L("NEONHOME.Social.Push.GmSet")
+      : next
       ? L("NEONHOME.Social.Push.GmNext", { total: sum, tier: L(`NEONHOME.Social.Tier.${next}`), dv: rules.dv[next] })
       : L("NEONHOME.Social.Push.GmTop", { total: sum }))}${button ? ` ${button}` : ""}</p>`;
     // an alt's card is signed with the handle, never the character behind it
     const data = {
       content: this._card(`${lines.join("<br>")}</p>${you}${forGm}<p hidden>`),
-      speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
+      speaker: account.alt || !actor ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls,
-      flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor.uuid, post: post.id, tier, rep: reward.reputation, given: false } } }
+      flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor?.uuid ?? "", post: post.id, tier, rep: reward.reputation, given: false } } }
     };
     await ChatMessage.create(data);
 
-    if (post.faction) {
+    if (post.faction && actor) {
       const standing = this._standing(actor, post.faction);
       if (standing !== null && standing <= -rules.factionAt && tier) {
         await ChatMessage.create({ content: this._card(L("NEONHOME.Social.Push.Hostile", { handle: esc(account.handle), faction: esc(this._factionName(post.faction)) }), "fa-solid fa-triangle-exclamation"), whisper: game.users.filter((u) => u.isGM).map((u) => u.id) });
@@ -571,8 +674,41 @@ export const SocialOps = {
         image: post.image
       });
     }
-    if (reward.eb) await CPR.changeWealth(actor, reward.eb, L("NEONHOME.Social.Tips"));
+    if (reward.eb && actor) await CPR.changeWealth(actor, reward.eb, L("NEONHOME.Social.Tips"));
     return { ok: true, tier, followers: reward.followers, eb: reward.eb };
+  },
+
+  /** The Publishing roll (the news desk's own _publish is the one that puts a story on a feed). */
+  async _believe(state, rules, { post: postId, actor: actorUuid, evidence = 0 }, user) {
+    const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
+    const account = state.accounts[post?.account];
+    const actor = actorUuid ? await Promise.resolve(fromUuid(actorUuid)).catch(() => null) : null;
+    if (!post || !account || !actor || account.actor !== actor.uuid) throw new RuleBlock(L("NEONHOME.Social.Error.NotYours"));
+    if (!user?.isGM && !actor.testUserPermission?.(user, "OWNER")) throw new RuleBlock(L("NEONHOME.Error.NoPermission"));
+    const rank = CPR.roles(actor).media ?? -1;
+    if (rank < 1) throw new RuleBlock(L("NEONHOME.Social.Error.NotMedia"));
+    if (post.published) throw new RuleBlock(L("NEONHOME.Social.Error.Published"));
+    const tier = post.pushed?.tier ?? "";
+    const target = publishTarget({ rank, evidence, tier });
+    const roll = await new Roll("1d10").evaluate();
+    const d10 = Number(roll.total) || 0;
+    const believed = d10 <= target;
+    post.published = { roll: d10, target, believed };
+    const band = credBand(rank);
+    const parts = [`${L("NEONHOME.Social.Publish.Believability")} ${believability(rank)}`];
+    if (EVIDENCE[evidence]) parts.push(`${L("NEONHOME.Social.Mod.evidence")} +${EVIDENCE[evidence]}`);
+    if (target > believability(rank) + (EVIDENCE[evidence] ?? 0)) parts.push(`${L(`NEONHOME.Social.Tier.${tier}`)} +${tier === "trending" ? 1 : 2}`);
+    const line = L(believed ? "NEONHOME.Social.Publish.Believed" : "NEONHOME.Social.Publish.Doubted", {
+      handle: esc(account.handle), roll: d10, target, audience: esc(L(`NEONHOME.Social.Publish.Audience.${band}`)) });
+    // the GM's part: how the number was reached and, for a story that's believed, what the book says it can change
+    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(L("NEONHOME.Social.Publish.Gm", { parts: parts.join(", "), target }))}${
+      believed ? ` ${esc(L("NEONHOME.Social.Publish.ImpactLine", { impact: L(`NEONHOME.Social.Publish.Impact.${band}`) }))}` : ""}</p>`;
+    await ChatMessage.create({
+      content: this._card(`${line}</p>${forGm}<p hidden>`, "fa-solid fa-newspaper"),
+      speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
+      rolls: [roll]
+    });
+    return { ok: true, believed, roll: d10, target };
   },
 
   _factionName(id) {

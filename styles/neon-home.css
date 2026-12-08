@@ -1962,6 +1962,8 @@
 .neon-home .nah-social-image img { display: block; max-width: 100%; max-height: 340px; border: 1px solid var(--nah-line-2); }
 .neon-home .nah-social-topic { color: var(--nah-violet); border-color: rgba(157, 77, 255, 0.5); }
 .neon-home .nah-social-tier { color: var(--nah-dim); }
+.neon-home .nah-social-pub.is-believed { color: var(--nah-green); }
+.neon-home .nah-social-pub.is-doubted { color: var(--nah-dim); }
 .neon-home .nah-social-tier.is-noticed { color: var(--nah-cyan); }
 .neon-home .nah-social-tier.is-trending { color: var(--nah-green); }
 .neon-home .nah-social-tier.is-viral { color: var(--nah-orange); }

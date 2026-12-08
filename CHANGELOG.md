@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.32.0
+
+Patchwork's push, rewritten to the Core Rules (Chapter 14, *Patchwork: Pushing a Patch*): the GM
+can push, it is a straight roll once a week, and Rockers and Medias get their own part in it.
+
+- **Push it, for the GM.** The button only showed to a player on their own character's Patch, so a
+  GM never saw it and an NPC's Patch could never get traction. The GM now has it on every Patch:
+  on a character's it is that character's own roll, and on an NPC account with no character the GM
+  names the NPC's own bonus and it rolls 1d10 + that + the Patch's bonuses. An NPC's pushes aren't
+  counted by the week; it earns followers (and the City Wire story at the top), but no tips or
+  Reputation.
+- **Set traction.** A new GM button on every Patch rules how far it goes with no roll: sunk,
+  Noticed, Trending, Viral or Broke the Data Pool, with the same followers, tips, Reputation button
+  and news story as a roll that high. It doesn't use up the account's push for the week.
+- **A push is a straight roll.** It is now 1d10 plus bonuses, with no STAT and no Skill level in
+  it. A Rocker still adds their Charismatic Impact Rank and a Media their Credibility Rank.
+  Skills add nothing by themselves: pushing offers a **Complementary Check** (Core Rules, Chapter
+  02) with one relevant Skill, rolled first as the system rolls it, for +1 at DV15, or a tick for
+  one a crewmate already made. The DV is in the Rules view.
+- **A Rocker's Charismatic Impact does more on Patchwork.** A Rocker's account gets one more
+  push a week for every 5 Ranks (two at Rank 5, three at Rank 10). A Viral Patch or better now
+  wins a crowd of fans (two fan groups) where a Trending one wins a small group. And the fan
+  groups an account has made each add +1 to its later pushes, up to +3, shown in the roll dialog
+  as "Fans sharing it". Both numbers are in the Rules view.
+- **A Media's Credibility does more on Patchwork.** Pushing asks a Media what evidence the Patch
+  carries, counted as Publishing counts it: +1 for one verifiable piece, +3 for more than four.
+  And a Media's Patch becomes a City Wire story as soon as it goes viral; anyone else's still has
+  to break the Data Pool.
+- **Publish, a Media's Publishing roll.** A Media has a **Publish** button on their own Patches
+  (the GM on any Media's): the GM's client rolls 1d10 with no LUCK, and the story is believed when
+  the die doesn't beat the Media's Believability by Rank, plus its evidence (+1 or +3), plus its
+  Patch's traction (+1 Trended, +2 Viral or better). Once per Patch. The card names the audience
+  the Rank reaches and tells the GM what a believed story can change, and the Patch wears a
+  Believed or Not believed badge.
+- **One push a week, and it counts for more.** An account pushes once a week (Monday to Sunday)
+  where it was once a day, and the followers are scaled to match: Noticed +1d10 × 50, Trending
+  +1d10 × 500, Viral +1d10 × 5,000, Breaks the Data Pool +1d10 × 10,000 (they were × 10, × 100,
+  × 1,000 and × 1,000). A world whose saved Rules still held the old numbers moves to the new ones.
+- **Getting ratioed costs as much as getting Noticed wins.** A critical failure on a push loses
+  1d10 × 50 followers; it was 1d6 × 10.
+- **Traction DVs on the difficulty table.** Noticed 17 (Professional), Trending 21 (Heroic), Viral
+  24 (Incredible), Breaks the Data Pool 29 (Legendary); they were 13, 17, 21 and 25. A world whose
+  saved Rules still held the old four moves to the new ones; numbers you set yourself are kept.
+
 ## 1.31.0
 
 The defender's side: Watchers and the overseer you can fight, and who fight back (Core Rules,

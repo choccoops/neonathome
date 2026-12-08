@@ -2,6 +2,7 @@ import { MODULE_ID, TEMPLATE_PATH, NEON_HUB_ID } from "../constants.js";
 import { Compat } from "../compat.js";
 import { HomeOps } from "../home/ops.js";
 import { SocialOps, ICON } from "../home/social-ops.js";
+import { CPR } from "../cpr.js";
 import { SocialMsg } from "../home/social-msg.js";
 import { WIRE, LIMITS, TIERS, NEWS_SOURCES, DEFAULT_RULES, accountsOf, friendship, reads, sortPosts, cleanImage } from "../data/social.js";
 
@@ -47,6 +48,8 @@ export class SocialApp extends HandlebarsApplicationMixin(ApplicationV2) {
       socialLike: SocialApp.#onLike,
       socialReply: SocialApp.#onReply,
       socialPush: SocialApp.#onPush,
+      socialTraction: SocialApp.#onTraction,
+      socialPublish: SocialApp.#onPublish,
       socialRemove: SocialApp.#onRemove,
       socialModerate: SocialApp.#onModerate,
       socialProfile: SocialApp.#onProfile,
@@ -216,8 +219,13 @@ export class SocialApp extends HandlebarsApplicationMixin(ApplicationV2) {
           likes: p.likes.length,
           liked: !!me && p.likes.includes(me.id),
           canAct: !!me && !locked,
-          canPush: own && !p.pushed && !!me && me.id === p.account && !!meActor && !me.npc,
-          pushOff: !!me && SocialOps.pushesLeft(me, rules) < 1,
+          // a player pushes their own character's Patch; the GM can push anyone's, an NPC account's included
+          canPush: !news && !p.pushed && (gm ? !!state.accounts[p.account] : own && !!me && me.id === p.account && !!meActor && !me.npc),
+          pushOff: !state.accounts[p.account]?.npc && SocialOps.pushesLeft(state.accounts[p.account], rules) < 1,
+          canSet: gm && !news && !p.pushed && !!state.accounts[p.account],
+          // a Media publishes their own Patch as a story (the GM: any Media's), once
+          canPublish: !news && !p.published && SocialApp.isMedia(state.accounts[p.account]) && (gm || (own && !!me && me.id === p.account)),
+          published: p.published ? { key: p.published.believed ? "believed" : "doubted", label: L(`NEONHOME.Social.Publish.${p.published.believed ? "BadgeYes" : "BadgeNo"}`), roll: p.published.roll, target: p.published.target } : null,
           pushed: p.pushed ? { tier: L(`NEONHOME.Social.Tier.${p.pushed.tier || "sink"}`), key: p.pushed.tier || "sink", total: p.pushed.total } : null,
           canRemove: news ? gm : own,
           replies: locked ? [] : p.replies.map((r) => ({ id: r.id, ...person(r.account), text: r.text, canRemove: gm || mine.has(r.account) }))
@@ -527,9 +535,75 @@ export class SocialApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return this.act(() => SocialOps.reply(this.uiState.account, li.dataset.post, text));
   }
 
-  static #onPush(event, target) {
+  static async #onPush(event, target) {
     const postId = target.closest("[data-post]")?.dataset.post;
-    return this.act(() => SocialOps.push(this.meActor, postId, { event }));
+    if (!game.user.isGM) return SocialApp.pushAs(this, this.meActor, postId, event);
+    // the GM pushes as whoever posted it: that character's own roll, or, for an NPC account with no character, a base the GM names
+    const account = SocialOps.state.accounts[SocialOps.state.posts.find((p) => p.id === postId)?.account];
+    const actor = account?.actor ? fromUuidSync(account.actor) : null;
+    if (actor) return SocialApp.pushAs(this, actor, postId, event);
+    const got = await SocialApp.form(L("NEONHOME.Social.Push.NpcTitle", { handle: account?.handle ?? "?" }),
+      [{ name: "base", type: "number", label: L("NEONHOME.Social.Push.Base"), value: 4, hint: L("NEONHOME.Social.Push.BaseHint") }],
+      { ok: L("NEONHOME.Social.PushIt") });
+    if (!got) return null;
+    return this.act(() => SocialOps.pushNpc(postId, got.base));
+  }
+
+  /** A character's push: first whether a Complementary Check goes with it (and a Media's evidence), then the roll. */
+  static async pushAs(app, actor, postId, event) {
+    const kit = actor ? SocialOps.pushKit(actor) : { media: false };
+    const rules = SocialOps.rules;
+    let complementary = "";
+    let evidence = 0;
+    const fields = [];
+    // a Complementary Check: a relevant Skill rolled first, or one a crewmate already made
+    if (actor && rules.compDv > 0) {
+      fields.push({ name: "complementary", type: "select", label: L("NEONHOME.Social.Push.Comp"), value: "", hint: L("NEONHOME.Social.Push.CompHint", { dv: rules.compDv }),
+        options: [{ value: "", label: L("NEONHOME.Social.Push.CompNone") }, { value: "__made", label: L("NEONHOME.Social.Push.CompMade") },
+          ...SocialOps.complementarySkills(actor).map((k) => ({ value: k.name, label: `${k.name} ${k.level}` }))] });
+    }
+    // a Media's evidence, as Publishing counts it
+    if (kit.media) {
+      fields.push({ name: "evidence", type: "select", label: L("NEONHOME.Social.Push.Evidence"), value: "0", hint: L("NEONHOME.Social.Push.EvidenceHint"),
+        options: [0, 1, 2].map((n) => ({ value: String(n), label: L(`NEONHOME.Social.Push.Evidence${n}`) })) });
+    }
+    if (fields.length) {
+      const got = await SocialApp.form(L("NEONHOME.Social.PushIt"), fields, { ok: L("NEONHOME.Social.PushIt") });
+      if (!got) return null;
+      complementary = got.complementary === "__made" ? true : got.complementary ?? "";
+      evidence = Number(got.evidence) || 0;
+    }
+    return app.act(() => SocialOps.push(actor, postId, { event, complementary, evidence }));
+  }
+
+  /** Whether a character with a Media's Credibility is behind an account. */
+  static isMedia(account) {
+    const actor = account?.actor ? fromUuidSync(account.actor) : null;
+    return !!actor && (CPR.roles(actor).media ?? -1) >= 1;
+  }
+
+  /** A Media publishes a Patch as a story: what evidence it carries, then the GM's Believability roll. */
+  static async #onPublish(event, target) {
+    const postId = target.closest("[data-post]")?.dataset.post;
+    const account = SocialOps.state.accounts[SocialOps.state.posts.find((p) => p.id === postId)?.account];
+    const actor = account?.actor ? fromUuidSync(account.actor) : null;
+    const got = await SocialApp.form(L("NEONHOME.Social.Publish.Title"),
+      [{ name: "evidence", type: "select", label: L("NEONHOME.Social.Push.Evidence"), value: "0", hint: L("NEONHOME.Social.Publish.Hint"),
+         options: [0, 1, 2].map((n) => ({ value: String(n), label: L(`NEONHOME.Social.Push.Evidence${n}`) })) }],
+      { ok: L("NEONHOME.Social.Publish.Do"), icon: "fa-solid fa-newspaper" });
+    if (!got) return null;
+    return this.act(() => SocialOps.publish(actor, postId, { evidence: Number(got.evidence) || 0 }));
+  }
+
+  /** GM: rule how far a Patch goes, with no roll. */
+  static async #onTraction(event, target) {
+    const postId = target.closest("[data-post]")?.dataset.post;
+    const got = await SocialApp.form(L("NEONHOME.Social.SetTraction"),
+      [{ name: "tier", type: "select", label: L("NEONHOME.Social.Traction"), value: "viral",
+         options: ["", ...TIERS].map((t) => ({ value: t, label: L(`NEONHOME.Social.Tier.${t || "sink"}`) })) }],
+      { ok: L("NEONHOME.Social.SetTraction") });
+    if (!got) return null;
+    return this.act(() => SocialOps.setTraction(postId, got.tier));
   }
 
   static #onRemove(event, target) {

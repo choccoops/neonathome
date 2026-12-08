@@ -20,17 +20,19 @@ export const TIERS = ["noticed", "trending", "viral", "breaks"];
 /** What the module can write a news story about, each with its own switch. */
 export const NEWS_SOURCES = ["standing", "heat", "reputation", "gig", "hq", "response", "chase", "psycho", "viral", "hubSheets"];
 
-/** Skills anyone can push a Patch with when they have neither Charismatic Impact nor Credibility. */
+/** The Skills offered first for a push's Complementary Check: the ones a Patch most often puts to work. */
 export const PUSH_SKILLS = ["Composition", "Photography/Film", "Wardrobe & Style", "Persuasion"];
 
 export const DEFAULT_RULES = Object.freeze({
   maxAccounts: 3,
-  pushPerDay: 1,
-  dv: { noticed: 13, trending: 17, viral: 21, breaks: 25 },
+  // pushes an account gets a week (a calendar week, Monday to Sunday)
+  pushPerWeek: 1,
+  // the Core Rules' difficulty table: Professional, Heroic, Incredible, Legendary
+  dv: { noticed: 17, trending: 21, viral: 24, breaks: 29 },
   // followers gained: 1d10 × this
-  gain: { noticed: 10, trending: 100, viral: 1000, breaks: 1000 },
-  // a critical failure loses 1d6 × this
-  ratio: 10,
+  gain: { noticed: 50, trending: 500, viral: 5000, breaks: 10000 },
+  // a critical failure is ratioed and loses 1d10 × this: what a Noticed Patch would have gained
+  ratio: 50,
   tips: true,
   tipMult: 50,
   repEvery: 3,
@@ -38,6 +40,12 @@ export const DEFAULT_RULES = Object.freeze({
   followerSteps: [1000, 10000, 100000],
   topicBonus: 2,
   imageBonus: 1,
+  // a Rocker's fans share it: +1 per fan group the account has made, up to this
+  fanBonusMax: 3,
+  // a Complementary Check (Core Rules, Chapter 02) for a push: the DV a relevant Skill must reach for its +1 (0: none)
+  compDv: 15,
+  // a Rocker's account gets one more push a week per this many Ranks of Charismatic Impact (0: none)
+  rockerPushEvery: 5,
   factionBonus: 1,
   factionAt: 4,
   feedPrice: 50,
@@ -50,6 +58,10 @@ export const DEFAULT_RULES = Object.freeze({
   news: Object.fromEntries(NEWS_SOURCES.map((k) => [k, true]))
 });
 
+/** The traction DVs before 1.32.0. */
+const OLD_DV = { noticed: 13, trending: 17, viral: 21, breaks: 25 };
+const OLD_GAIN = { noticed: 10, trending: 100, viral: 1000, breaks: 1000 };
+
 const bool = (v, fallback) => (v === undefined || v === null ? fallback : v === true || v === "true" || v === "on" || v === 1);
 
 export function normalizeRules(raw = {}) {
@@ -57,18 +69,25 @@ export function normalizeRules(raw = {}) {
   const r = raw && typeof raw === "object" ? raw : {};
   const dv = {};
   let floor = 2;
+  // Rules saved before 1.32.0 still holding the first defaults move to the difficulty table's; a GM's own numbers stay
+  const stale = !(Number(r.dvRev) >= 2) && !!r.dv && TIERS.every((t) => Number(r.dv[t]) === OLD_DV[t]);
+  // the same for the followers a push wins or loses, which were set for a push a day
+  const oldGain = !(Number(r.gainRev) >= 2);
+  const staleGain = oldGain && !!r.gain && TIERS.every((t) => Number(r.gain[t]) === OLD_GAIN[t]);
   for (const t of TIERS) {
-    dv[t] = int(r.dv?.[t] ?? d.dv[t], floor, 60);
+    dv[t] = int((stale ? null : r.dv?.[t]) ?? d.dv[t], floor, 60);
     floor = dv[t] + 1;
   }
   const steps = (Array.isArray(r.followerSteps) ? r.followerSteps : String(r.followerSteps ?? "").split(/[,\s]+/))
     .map((n) => int(n, 0)).filter((n) => n > 0).sort((a, b) => a - b).slice(0, 6);
   return {
     maxAccounts: int(r.maxAccounts ?? d.maxAccounts, 1, 10),
-    pushPerDay: int(r.pushPerDay ?? d.pushPerDay, 0, 20),
+    pushPerWeek: int(r.pushPerWeek ?? d.pushPerWeek, 0, 20),
     dv,
-    gain: Object.fromEntries(TIERS.map((t) => [t, int(r.gain?.[t] ?? d.gain[t], 0, 1_000_000)])),
-    ratio: int(r.ratio ?? d.ratio, 0, 100_000),
+    dvRev: 2,
+    gain: Object.fromEntries(TIERS.map((t) => [t, int((staleGain ? null : r.gain?.[t]) ?? d.gain[t], 0, 1_000_000)])),
+    ratio: int((oldGain && Number(r.ratio) === 10 ? null : r.ratio) ?? d.ratio, 0, 100_000),
+    gainRev: 2,
     tips: bool(r.tips, d.tips),
     tipMult: int(r.tipMult ?? d.tipMult, 0, 10_000),
     repEvery: int(r.repEvery ?? d.repEvery, 0, 10),
@@ -76,6 +95,9 @@ export function normalizeRules(raw = {}) {
     followerSteps: steps.length || Array.isArray(r.followerSteps) ? steps : [...d.followerSteps],
     topicBonus: int(r.topicBonus ?? d.topicBonus, 0, 10),
     imageBonus: int(r.imageBonus ?? d.imageBonus, 0, 10),
+    fanBonusMax: int(r.fanBonusMax ?? d.fanBonusMax, 0, 10),
+    compDv: int(r.compDv ?? d.compDv, 0, 40),
+    rockerPushEvery: int(r.rockerPushEvery ?? d.rockerPushEvery, 0, 10),
     factionBonus: int(r.factionBonus ?? d.factionBonus, 0, 10),
     factionAt: int(r.factionAt ?? d.factionAt, 1, 10),
     feedPrice: int(r.feedPrice ?? d.feedPrice, 0, 100_000),
@@ -139,7 +161,8 @@ function normalizeAccount(raw = {}) {
     npc: !!raw.npc,
     contact: str(raw.contact),
     created: int(raw.created, 0),
-    pushDay: Number.isFinite(Number(raw.pushDay)) ? Math.floor(Number(raw.pushDay)) : null,
+    // the week its pushes were counted in (accounts saved before 1.32.0 counted by the day: that count is dropped)
+    pushWeek: Number.isFinite(Number(raw.pushWeek)) ? Math.floor(Number(raw.pushWeek)) : null,
     pushes: int(raw.pushes, 0, 999)
   };
 }
@@ -164,6 +187,9 @@ export function normalizePost(raw = {}) {
   const pushed = raw.pushed && typeof raw.pushed === "object"
     ? { total: int(raw.pushed.total, 0, 999), tier: TIERS.includes(raw.pushed.tier) ? raw.pushed.tier : "", followers: Math.trunc(Number(raw.pushed.followers) || 0), eb: int(raw.pushed.eb, 0) }
     : null;
+  const published = raw.published && typeof raw.published === "object"
+    ? { roll: int(raw.published.roll, 0, 10), target: int(raw.published.target, 0, 20), believed: !!raw.published.believed }
+    : null;
   return {
     id,
     kind,
@@ -179,6 +205,7 @@ export function normalizePost(raw = {}) {
     replies: (Array.isArray(raw.replies) ? raw.replies : []).map(normalizeReply).filter(Boolean).slice(-LIMITS.replies),
     likes: [...new Set((Array.isArray(raw.likes) ? raw.likes : []).map(idOk).filter(Boolean))],
     pushed,
+    published,
     pinned: !!raw.pinned,
     hidden: !!raw.hidden,
     breaking: !!raw.breaking,
@@ -294,12 +321,13 @@ export const accountsOf = (state, actorUuid) => Object.values(state.accounts)
 /*  Time                                     */
 /* ---------------------------------------- */
 
-/** A day number and a month number from the calendar's date, or from world time without one. */
+/** A day number, a week number and a month number from the calendar's date, or from world time without one. */
 export function clock(date, worldTime = 0) {
   const d = normalizeDate(date);
-  if (d) return { day: d.year * 372 + (d.month - 1) * 31 + d.day, month: d.year * 12 + d.month };
+  // the week: a real day count from the date (months as the calendar has them), cut at Monday
+  if (d) return { day: d.year * 372 + (d.month - 1) * 31 + d.day, month: d.year * 12 + d.month, week: Math.floor((Math.floor(Date.UTC(d.year, d.month - 1, d.day) / 86400000) + 3) / 7) };
   const days = Math.floor((Number(worldTime) || 0) / 86400);
-  return { day: days, month: Math.floor(days / 30) };
+  return { day: days, month: Math.floor(days / 30), week: Math.floor(days / 7) };
 }
 
 /* ---------------------------------------- */
@@ -309,6 +337,25 @@ export function clock(date, worldTime = 0) {
 /** +1 per so many points of Reputation, up to a cap. */
 export const reputationBonus = (rep, rules) => (rules.repEvery > 0 ? Math.min(rules.repMax, Math.floor(Math.max(0, Number(rep) || 0) / rules.repEvery)) : 0);
 
+/**
+ * A Media's evidence, as Publishing counts it (Core Rules, Chapter 04): +1 for one verifiable piece in the Patch,
+ * and +2 more for more than four. Index: 0 none, 1 one piece, 2 more than four.
+ */
+export const EVIDENCE = [0, 1, 3];
+
+/** A Media's Believability by Credibility Rank: how many in 10 believe a published story (Core Rules, Chapter 04). */
+export const believability = (rank) => [0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7][Math.max(0, Math.min(10, Math.floor(Number(rank) || 0)))];
+
+/** The Credibility table's row for a Rank: the key of its Audience and Impact lines. */
+export const credBand = (rank) => { const r = Math.floor(Number(rank) || 0); return r >= 10 ? "r10" : r >= 9 ? "r9" : r >= 7 ? "r7" : r >= 5 ? "r5" : r >= 3 ? "r3" : "r1"; };
+
+/**
+ * What a Media's 1d10 must not beat to be believed: their Believability, the evidence in the story, and how far its
+ * Patch travelled when pushed (+1 Trending, +2 Viral or better).
+ */
+export const publishTarget = ({ rank = 0, evidence = 0, tier = "" } = {}) =>
+  believability(rank) + (EVIDENCE[Math.floor(Number(evidence) || 0)] ?? 0) + (tier === "trending" ? 1 : tier === "viral" || tier === "breaks" ? 2 : 0);
+
 /** +1 for each follower step the account has reached. */
 export const followerBonus = (followers, rules) => rules.followerSteps.filter((n) => (Number(followers) || 0) >= n).length;
 
@@ -317,12 +364,13 @@ export const followerBonus = (followers, rules) => rules.followerSteps.filter((n
  * @param {object} o - { reputation, followers, topic: rides a trending topic, image: has a picture,
  *   standing: the poster's Standing with the faction the Patch tags (null: none tagged) }
  */
-export function pushMods({ reputation = 0, followers = 0, topic = false, image = false, standing = null } = {}, rules = DEFAULT_RULES) {
+export function pushMods({ reputation = 0, followers = 0, topic = false, image = false, standing = null, fans = 0 } = {}, rules = DEFAULT_RULES) {
   const mods = [
     { key: "reputation", value: reputationBonus(reputation, rules) },
     { key: "followers", value: followerBonus(followers, rules) },
     { key: "topic", value: topic ? rules.topicBonus : 0 },
     { key: "image", value: image ? rules.imageBonus : 0 },
+    { key: "fans", value: Math.min(rules.fanBonusMax, Math.max(0, Number(fans) || 0)) },
     { key: "faction", value: standing !== null && Math.abs(Number(standing) || 0) >= rules.factionAt ? rules.factionBonus : 0 }
   ];
   return mods.filter((m) => m.value);
@@ -341,22 +389,28 @@ export function tierFor(total, rules = DEFAULT_RULES) {
  * @param {object} o - { d10, d6, critFail, rocker }
  * @returns {{followers: number, eb: number, fans: number, reputation: boolean, news: boolean}}
  */
-export function pushReward(tier, { d10 = 0, d6 = 0, critFail = false, rocker = false } = {}, rules = DEFAULT_RULES) {
-  if (!tier) return { followers: critFail ? -d6 * rules.ratio : 0, eb: 0, fans: 0, reputation: false, news: false };
+export function pushReward(tier, { d10 = 0, d6 = 0, critFail = false, rocker = false, media = false } = {}, rules = DEFAULT_RULES) {
+  if (!tier) return { followers: critFail ? -d10 * rules.ratio : 0, eb: 0, fans: 0, reputation: false, news: false };
   const big = tier === "viral" || tier === "breaks";
   return {
     followers: d10 * rules.gain[tier],
     eb: big && rules.tips ? d6 * rules.tipMult : 0,
-    fans: rocker && tier !== "noticed" ? 1 : 0,
+    // a Rocker's Patch that trends makes a small group of fans; one the whole city sees, a crowd of them
+    fans: !rocker || tier === "noticed" ? 0 : big ? 2 : 1,
     reputation: big,
-    news: tier === "breaks"
+    // the City Wire picks up whatever breaks the Data Pool, and a Media's story as soon as it goes viral
+    news: tier === "breaks" || (media && big)
   };
 }
 
-/** Which dice a tier needs: followers on a d10, tips (or a ratio) on a d6. */
+/** How many pushes a week an account gets: the rule's, and a Rocker's extra by Charismatic Impact Rank (-1: not a Rocker). */
+export const pushLimit = (rockerRank = -1, rules = DEFAULT_RULES) =>
+  rules.pushPerWeek + (rockerRank >= 0 && rules.rockerPushEvery > 0 ? Math.floor(rockerRank / rules.rockerPushEvery) : 0);
+
+/** Which dice a push needs: followers gained, or lost to a ratio, on a d10; tips on a d6. */
 export const pushDice = (tier, { critFail = false } = {}, rules = DEFAULT_RULES) => ({
-  d10: !!tier && rules.gain[tier] > 0,
-  d6: tier ? (tier === "viral" || tier === "breaks") && rules.tips && rules.tipMult > 0 : critFail && rules.ratio > 0
+  d10: tier ? rules.gain[tier] > 0 : critFail && rules.ratio > 0,
+  d6: (tier === "viral" || tier === "breaks") && rules.tips && rules.tipMult > 0
 });
 
 /* ---------------------------------------- */
