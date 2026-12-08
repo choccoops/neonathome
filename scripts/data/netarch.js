@@ -237,6 +237,8 @@ export function normalizeBoard(raw) {
       passkey: text(o.passkey, 24).trim().toUpperCase(),
       // a passkey into an architecture: the floor its portal opens on (a key or a depth; "": the bottom floor)
       floor: text(o.floor, 8).trim().toLowerCase(),
+      // a passkey: one of the GM's portals on the architecture (its id), sold in place of a key of the offer's own
+      portal: text(o.portal, 24),
       shard: text(o.shard, 160),
       taken: list(o.taken).map((t) => ({ actor: text(t.actor, 120), name: text(t.name, 80), at: Number(t.at) || 0 }))
     })).slice(0, 60)
@@ -367,7 +369,87 @@ export function normalizeArch(raw = {}) {
     floors,
     virus: keys.has(r.virus) ? r.virus : floors.filter((f) => f.branch === "a").at(-1)?.key ?? null,
     // a Data Fortress: the architectures (uuids) under this one's bottom floor
-    below: [...new Set((Array.isArray(r.below) ? r.below : []).map(String).filter(Boolean))].slice(0, FORTRESS.max - 1)
+    below: [...new Set((Array.isArray(r.below) ? r.below : []).map(String).filter(Boolean))].slice(0, FORTRESS.max - 1),
+    // no address dive at all: the only way in is a portal's passkey (a Data Cache only a portal reaches)
+    portalOnly: kind !== "board" && !!r.portalOnly,
+    // the GM's own portals, cut on its floors: [{ id, floor, passkey, label, close: a runner who came
+    // in through it may close it behind them, at }]
+    portals: kind === "board" ? [] : normalizePortals(r.portals, keys),
+    // the passkeys of portals closed here: they open nothing now, and a runner is told so
+    closed: (Array.isArray(r.closed) ? r.closed : []).filter((c) => c && typeof c === "object" && c.passkey)
+      .map((c) => ({ passkey: text(c.passkey, 24).trim().toUpperCase(), at: Number(c.at) || 0, by: text(c.by, 80) })).slice(-40)
+  };
+}
+
+/** The GM's portals on an architecture as stored: each on a floor it has, each passkey once. */
+export function normalizePortals(raw, keys = null) {
+  const out = [];
+  for (const p of Array.isArray(raw) ? raw : []) {
+    if (!p || typeof p !== "object") continue;
+    const passkey = text(p.passkey, 24).trim().toUpperCase();
+    const floor = String(p.floor ?? "");
+    if (!passkey || (keys && !keys.has(floor)) || out.some((x) => x.passkey === passkey)) continue;
+    out.push({ id: text(p.id || rid(), 24), floor, passkey, label: text(p.label, 120), close: !!p.close, at: Number(p.at) || 0 });
+  }
+  return out.slice(0, 30);
+}
+
+/** What a portal's passkey is made of (nothing that reads as something else). */
+export const PASSKEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** A fresh passkey: six of those, none already taken. */
+export function newPasskey(taken = [], rand = Math.random) {
+  const used = new Set(taken.map((k) => String(k).toUpperCase()));
+  for (let tries = 0; tries < 100; tries++) {
+    const key = Array.from({ length: 6 }, () => PASSKEY_CHARS[Math.floor(rand() * PASSKEY_CHARS.length)]).join("");
+    if (!used.has(key)) return key;
+  }
+  return `${Date.now().toString(36).toUpperCase()}`.slice(-6);
+}
+
+/**
+ * How a runner may get into an architecture, past what any of them can (null: by its address, or
+ * on site). "fortress": it sits under another's bottom floor in a Data Fortress, so it has no
+ * address of its own (from above, or a portal); "portal": the GM made a portal the only way in.
+ * @param {object} arch - normalized, with its uuid
+ * @param {object[]} all - every architecture, normalized, each with its uuid
+ * @returns {null|{why: "fortress"|"portal", tops: object[]}}
+ */
+export function archDoor(arch, all) {
+  if (!arch || arch.kind === "board") return null;
+  if (all.some((b) => b.uuid !== arch.uuid && b.below?.includes(arch.uuid))) {
+    return { why: "fortress", tops: fortressRoots(arch.uuid, all).filter((t) => t.uuid !== arch.uuid) };
+  }
+  if (arch.portalOnly) return { why: "portal", tops: [] };
+  return null;
+}
+
+/**
+ * Where a runner is in a Data Fortress: which architecture down (of how many rows), and which floor
+ * of the whole (of its deepest way down), counted as fortressTree counts them. `path` is the
+ * architectures they've been through this dive, the one they came in at first and the one they're
+ * in last; they came in where they came in (the top, or a portal's architecture, which starts
+ * after the longest way down to it), and every architecture they went down through counts its own
+ * floors.
+ * @param {object} top
+ * @param {(uuid: string) => object|null} get
+ * @param {string[]} path - uuids, first to current
+ * @param {number|null} depth - the floor they're on in the current one (null: its access point)
+ * @returns {null|{arch: number, archs: number, floor: number|null, floors: number}}
+ */
+export function fortressPlace(top, get, path, depth = null) {
+  if (!top || !path?.length) return null;
+  const tree = fortressTree(top, get);
+  if (tree.nodes.length < 2) return null;
+  const node = (u) => tree.nodes.find((n) => n.uuid === u);
+  if (!path.every(node)) return null;
+  const first = node(path[0]);
+  const before = first.start + path.slice(0, -1).reduce((n, u) => n + node(u).own, 0);
+  return {
+    arch: first.level + path.length,
+    archs: tree.rows.length,
+    floor: depth === null || depth === undefined ? null : before + depth,
+    floors: tree.floors
   };
 }
 

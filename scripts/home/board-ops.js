@@ -129,10 +129,18 @@ export const BoardOps = {
         await DiveOps.addAddress(actor, target.uuid, { from, name: target.name });
         secret = L("NEONHOME.Dive.Board.Got.address", { arch: esc(target.name) });
         break;
-      case "passkey":
-        if (target) await DiveOps.addAddress(actor, target.uuid, { passkey: offer.passkey, from, name: target.name });
-        secret = L("NEONHOME.Dive.Board.Got.passkey", { arch: esc(target?.name ?? label), passkey: esc(offer.passkey) });
+      case "passkey": {
+        // one of the GM's portals on the architecture: its key, while it's open
+        let key = offer.passkey;
+        if (offer.portal) {
+          const gp = target?.portals?.find((p) => p.id === offer.portal);
+          if (!gp) throw new RuleBlock(L("NEONHOME.Dive.Board.Stale", { what: label }));
+          key = gp.passkey;
+        }
+        if (target) await DiveOps.addAddress(actor, target.uuid, { passkey: key, from, name: target.name });
+        secret = L("NEONHOME.Dive.Board.Got.passkey", { arch: esc(target?.name ?? label), passkey: esc(key) });
         break;
+      }
       case "file": {
         const source = offer.shard ? await Promise.resolve(fromUuid(offer.shard)).catch(() => null) : null;
         if (source?.documentName === "Item") {

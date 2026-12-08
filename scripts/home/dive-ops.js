@@ -6,7 +6,8 @@ import { Downtime, formatMinutes } from "./downtime.js";
 import {
   BLACK_ICE, DEMONS, RIGS, RIG_KEYS, rigKey, rigOf, reach, DIVE_ROUND_MINUTES, ICE_EB, REMOTE_INTERFACE, TOO_DEEP, TRACK_SECONDS, LOCKOUT_SECONDS, fortress,
   DIFFICULTIES, netActions, normalizeArch, fromCprFloors, below, floorOf, pathTo, generate, cprFloors, cacheDv, normalizeAddresses, FIND_DV,
-  fortressRoots, fortressMembers, fortressTree, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS
+  fortressRoots, fortressMembers, fortressTree, floorFor, fortressProblem, linkProblem, buildFortress, FORTRESS,
+  archDoor, fortressPlace, newPasskey
 } from "../data/netarch.js";
 import { CacheOps } from "./cache-ops.js";
 
@@ -47,8 +48,6 @@ const CYCLE_MAX_MINUTES = 60;
 const restKey = (id) => String(id ?? "").replace(/^hq:(?!bath$|cradle$)/, "item:");
 
 const now = () => Number(game.time?.worldTime) || 0;
-/** What a portal's passkey is made of (nothing that reads as something else). */
-const PASSKEY = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const roll = async (f) => (await new Roll(String(f)).evaluate());
 /** A roll made for the other side, with its dice: "11 (7 + 4)". */
 const shown = (r) => (r?.result && String(r.result) !== String(r.total) ? `${r.total} (${esc(r.result)})` : r?.total ?? "—");
@@ -127,7 +126,14 @@ export function normalizeDive(raw) {
     // Programs destroyed this dive, and the deck they were on (a Raven Microcyb Phoenix mends them)
     lost: (Array.isArray(raw.lost) ? raw.lost : []).filter((x) => x && typeof x === "object" && x.id).map((x) => ({ id: String(x.id), deck: String(x.deck ?? "") })),
     log: Array.isArray(raw.log) ? raw.log.slice(-40) : [],
-    startedAt: Number(raw.startedAt) || 0
+    startedAt: Number(raw.startedAt) || 0,
+    // the portal they came in through (null: the door): its architecture, floor and passkey, whose
+    // it is ("runner": Inscribed by a character, "gm": the GM's own, "board": a key the GM sold),
+    // and whether they've closed it behind them
+    came: raw.came && typeof raw.came === "object" && raw.came.passkey ? {
+      arch: String(raw.came.arch ?? raw.arch), floor: String(raw.came.floor ?? ""), passkey: String(raw.came.passkey).toUpperCase(),
+      source: ["runner", "gm", "board"].includes(raw.came.source) ? raw.came.source : "runner", closed: !!raw.came.closed
+    } : null
   };
 }
 
@@ -242,6 +248,27 @@ export const DiveOps = {
   /** Does a runner need an address to dive this from afar: a private architecture, a Bulletin Board that isn't public. */
   needsAddress(arch) {
     return arch?.kind === "board" ? arch.board.access !== "public" : !!arch?.private;
+  },
+
+  /**
+   * The only way into an architecture is a portal (null: its address will do, or being on site):
+   * one under another's bottom floor in a Data Fortress has no address of its own (Chapter 10,
+   * Data Fortresses: you come down from the one above, or through a portal), and the GM can make a
+   * portal the only way in to any architecture. Either way a private address doesn't come into it.
+   * @returns {null|{why: "fortress"|"portal", tops: {uuid, name}[]}}
+   */
+  door(arch) {
+    if (!arch || arch.kind === "board") return null;
+    const all = this._allArchs();
+    if (!all.some((a) => a.uuid === arch.uuid)) all.push(arch);
+    const d = archDoor(arch, all);
+    return d ? { why: d.why, tops: d.tops.map((t) => ({ uuid: t.uuid, name: t.name })) } : null;
+  },
+
+  /** Why the door is shut, said to the runner. */
+  _doorText(door, arch) {
+    if (door.why === "fortress") return L("NEONHOME.Dive.Door.fortress", { arch: arch.name, top: door.tops.map((t) => t.name).join(" / ") || "?" });
+    return L("NEONHOME.Dive.Door.portal", { arch: arch.name });
   },
 
   /**
@@ -525,11 +552,18 @@ export const DiveOps = {
     // (typed, or the one that came with its address)
     const cut = isBoard ? [] : this.portals(arch.uuid).filter((x) => floorOf(arch, x.floor));
     const portal = (typed ? cut.find((x) => x.passkey === typed) : null) ?? (!typed && known?.passkey ? cut.find((x) => x.passkey === known.passkey) : null) ?? null;
-    if (typed && !isBoard && !portal) throw new RuleBlock(L("NEONHOME.Dive.NoPortal"));
+    // a portal that's been closed: its passkey opens nothing, and they're told so
+    const shut = (k) => !!k && !isBoard && (arch.closed ?? []).some((c) => c.passkey === k);
+    if (typed && !isBoard && !portal) throw new RuleBlock(shut(typed) ? L("NEONHOME.Dive.Portal.shut", { arch: arch.name }) : L("NEONHOME.Dive.NoPortal"));
+    const stale = !typed && !portal && shut(known?.passkey);
     // a Bulletin Board's door: its own passkey, when it has one
     if (isBoard && arch.board.passkey && !gm && (typed || known?.passkey) !== arch.board.passkey) throw new RuleBlock(L("NEONHOME.Dive.Board.NeedKey", { board: arch.name }));
+    // under the top of a Data Fortress, or a place only a portal reaches: a portal's passkey or
+    // nothing, on site or from afar, address or none (the GM can send them in anyway)
+    const door = this.door(arch);
+    if (door && !portal && !gm) throw new RuleBlock(stale ? L("NEONHOME.Dive.Portal.shut", { arch: arch.name }) : this._doorText(door, arch));
     // from afar, a private place takes its address (a portal's passkey is one)
-    if (!gm && far.remote && this.needsAddress(arch) && !known && !portal) throw new RuleBlock(L("NEONHOME.Dive.Address.need", { arch: arch.name }));
+    if (!gm && !door && far.remote && this.needsAddress(arch) && !known && !portal) throw new RuleBlock(L("NEONHOME.Dive.Address.need", { arch: arch.name }));
     // the ice, and the time: the rig's setup and the first Round, from their downtime
     const ice = chosen?.ice && (!gm || CPR.wealth(actor) >= chosen.ice) ? chosen.ice : 0;
     if (ice && CPR.wealth(actor) < ice) throw new RuleBlock(L("NEONHOME.Dive.NoIce", { name: actor.name, eb: `${ice}eb` }));
@@ -562,10 +596,12 @@ export const DiveOps = {
       ({ html, check, verdict } = q);
     }
     if (portal) {
+      // straight onto its floor, past everything above it; what's on the floor itself is still there
       dive.at = portal.floor;
       dive.seen = [...new Set([...dive.seen, ...pathTo(arch, portal.floor).map((f) => f.key)])];
+      dive.came = { arch: arch.uuid, floor: portal.floor, passkey: portal.passkey, source: portal.gm ? "gm" : portal.owner ? "runner" : "board", closed: false };
       verdict += ` ${L("NEONHOME.Dive.ThroughPortal", { floor: floorOf(arch, portal.floor).depth })}`;
-    }
+    } else if (stale) verdict += ` ${L("NEONHOME.Dive.Portal.staleNote")}`;
     // a Paladin: one Armor Program Rezzed for no NET Action
     const special = RIGS[dive.rig.kind] ?? {};
     if (special.paladin) {
@@ -1419,6 +1455,25 @@ export const DiveOps = {
     return fortressRoots(arch.uuid, all).some((top) => fortressTree(top, get).root.includes(arch.uuid));
   },
 
+  /**
+   * Where a runner is in the Data Fortress they're in (null: it's in none): the architecture down
+   * their own way (those they went down through this dive, from where they came in) of the
+   * fortress's rows, and the floor of its deepest way down (see fortressPlace).
+   * @returns {null|{arch: number, archs: number, floor: number|null, floors: number}}
+   */
+  place(dive, arch) {
+    if (!dive || !arch || arch.kind === "board") return null;
+    const all = this._fortressArchs(dive, arch);
+    const get = (u) => all.find((a) => a.uuid === u) ?? null;
+    const path = [...dive.above.map((l) => l.arch), arch.uuid];
+    const depth = dive.at ? floorOf(arch, dive.at)?.depth ?? null : null;
+    for (const top of fortressRoots(path[0], all)) {
+      const p = fortressPlace(top, get, path, depth);
+      if (p) return p;
+    }
+    return null;
+  },
+
   /** What's wrong with a fortress (or a link), said for the GM. */
   _fortressError(f) {
     return L(`NEONHOME.Dive.Fortress.${f.error}`, { n: f.archs?.length ?? 0, floors: f.floors ?? 0 });
@@ -1567,13 +1622,22 @@ export const DiveOps = {
       const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
       for (const x of Array.isArray(list) ? list : []) if (x?.arch === archUuid && x.passkey) out.push({ ...x, by: a.name, owner: a.id });
     }
-    // and the GM's own, sold as passkeys on a Bulletin Board: each opens onto the floor its offer names
+    // the GM's own, cut on the architecture itself
     let target = null;
+    try {
+      target = this.arch(fromUuidSync(archUuid));
+    } catch {
+      target = null;
+    }
+    for (const p of target?.kind === "board" ? [] : target?.portals ?? []) {
+      out.push({ arch: archUuid, archName: target.name, floor: p.floor, passkey: p.passkey, at: p.at, by: p.label || L("NEONHOME.Dive.Portal.gmBy"), owner: null, gm: true, id: p.id, label: p.label, close: p.close });
+    }
+    // and the GM's keys sold as passkeys on a Bulletin Board: each opens onto the floor its offer
+    // names (an offer that sells one of the GM's portals is that portal, listed above)
     for (const b of this._allArchs()) {
       if (b.kind !== "board") continue;
       for (const o of b.board.offers) {
-        if (o.kind !== "passkey" || o.arch !== archUuid || !o.passkey) continue;
-        target ??= this.arch(fromUuidSync(archUuid));
+        if (o.kind !== "passkey" || o.arch !== archUuid || !o.passkey || o.portal) continue;
         if (!target || target.kind === "board") continue;
         out.push({ arch: archUuid, archName: target.name, floor: floorFor(target, o.floor), passkey: o.passkey, at: 0, by: b.name, owner: null, board: b.uuid, offer: o.id });
       }
@@ -1619,7 +1683,7 @@ export const DiveOps = {
     const ok = me.total > target;
     let passkey = "";
     if (ok) {
-      passkey = Array.from({ length: 6 }, () => PASSKEY[Math.floor(Math.random() * PASSKEY.length)]).join("");
+      passkey = newPasskey(this.portals(arch.uuid).map((x) => x.passkey));
       const mine = actor.getFlag(MODULE_ID, PORTALS_FLAG);
       await actor.setFlag(MODULE_ID, PORTALS_FLAG, [...(Array.isArray(mine) ? mine : []), { arch: arch.uuid, archName: arch.name, floor: here.key, passkey, at: now() }]);
     } else await this._lockOut(actor, "inscribe", arch.uuid);
@@ -1664,21 +1728,54 @@ export const DiveOps = {
     return { ok, portals: ok ? found.map((x) => ({ floor: x.floor, passkey: wayfinder ? x.passkey : null })) : [] };
   },
 
-  /** GM: close a portal (they don't last: big systems hunt for them). */
-  async closePortal(passkey) {
+  /** GM: close a portal (they don't last: big systems hunt for them), whoever cut it; into one architecture only, when it's named. */
+  async closePortal(passkey, archUuid = null) {
     if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+    return this._closeKey(passkey, { by: game.user.name, arch: archUuid });
+  },
+
+  /**
+   * Close a portal on the GM's client, wherever it's kept: a character's Inscribed one (off their
+   * list), one of the GM's own (off its architecture), a key the GM sold on a board (the offer
+   * stays, who took it with it, but its key opens nothing). The passkey is noted on the
+   * architecture it opened into, so anyone who tries it again is told it's closed.
+   * @returns {Promise<number>} how many were closed
+   */
+  async _closeKey(passkey, { by = "", arch: only = null } = {}) {
     const key = String(passkey ?? "").trim().toUpperCase();
+    if (!key) return 0;
+    let n = 0;
+    const into = new Set();
+    const hit = (x) => x?.passkey === key && (!only || x.arch === only);
     for (const a of game.actors?.filter?.((x) => x.type === "character") ?? []) {
       const list = a.getFlag?.(MODULE_ID, PORTALS_FLAG);
-      if (Array.isArray(list) && list.some((x) => x.passkey === key)) await a.setFlag(MODULE_ID, PORTALS_FLAG, list.filter((x) => x.passkey !== key));
+      if (!Array.isArray(list) || !list.some(hit)) continue;
+      for (const x of list) if (hit(x)) into.add(x.arch);
+      n += list.filter(hit).length;
+      await a.setFlag(MODULE_ID, PORTALS_FLAG, list.filter((x) => !hit(x)));
     }
-    // one the GM sold on a board: the offer stays (who took it is kept), its key opens nothing now
-    for (const item of game.items?.filter?.((i) => i.type === "netarch") ?? []) {
+    const items = game.items?.filter?.((i) => i.type === "netarch") ?? [];
+    const sold = (o) => o.kind === "passkey" && hit(o) && !o.portal && this.arch(fromUuidSync(o.arch))?.kind !== "board";
+    for (const item of items) {
       const b = this.arch(item);
-      if (b?.kind !== "board" || !b.board.offers.some((o) => o.kind === "passkey" && o.passkey === key && this.arch(fromUuidSync(o.arch))?.kind !== "board")) continue;
-      const offers = b.board.offers.map((o) => (o.kind === "passkey" && o.passkey === key && this.arch(fromUuidSync(o.arch))?.kind !== "board" ? { ...o, passkey: "" } : o));
+      if (b?.kind !== "board" || !b.board.offers.some(sold)) continue;
+      const offers = b.board.offers.map((o) => {
+        if (!sold(o)) return o;
+        into.add(o.arch);
+        n += 1;
+        return { ...o, passkey: "" };
+      });
       await this._write(item, normalizeArch({ ...b, board: { ...b.board, offers } }));
     }
+    for (const item of items) {
+      const a = this.arch(item);
+      if (!a || a.kind === "board" || (only && a.uuid !== only)) continue;
+      const mine = a.portals.some((p) => p.passkey === key);
+      if (!mine && !into.has(a.uuid)) continue;
+      if (mine) n += 1;
+      await this._write(item, normalizeArch({ ...a, portals: a.portals.filter((p) => p.passkey !== key), closed: [...a.closed.filter((c) => c.passkey !== key), { passkey: key, at: now(), by: String(by ?? "") }] }));
+    }
+    return n;
   },
 
   /** Who a card is for when the other side mustn't know: the GMs and the runner's own players. */

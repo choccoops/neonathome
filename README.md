@@ -650,6 +650,24 @@ GM's in the Actors sidebar.
   architecture in the fortress, every branch, however the runner got there (portals included). The
   limits are checked from the top of every fortress an edited architecture is part of. An unsafe
   Jack Out runs through the ICE left up in the architectures above, as the GM has them now.
+- **Getting into a fortress.** Its front door is the top architecture. A player can't jack in
+  straight to one under it, on site or from afar, address or private flag or not: they come down
+  from above, or in through a portal with its passkey (the refusal names the top). The GM can
+  still send a runner anywhere. The HUD says where a runner is: "Architecture 3 of 5 · floor 24 of
+  51", counted down the way they came (in by portal: after the longest way down to it).
+- **Portals (GM).** Under the map in the Architect, **Portals** lists every portal open into the
+  architecture (the GM's own, the runners' Inscribed ones, keys sold on a board) with its passkey,
+  and closes any of them. **Cut a portal** on any floor: a passkey (blank: a fresh one), a label,
+  and whether a runner who comes in through it may close it behind them. A GM's portal works as an
+  Inscribed one: the passkey at Jack In lands on its floor, a Wayfinder knows it, Read the portal
+  finds it, and a passkey offer on a Bulletin Board can sell it (**Your portal** in the offer).
+  **Only a portal reaches it** makes an architecture (a Data Cache adrift, say) one with no way in
+  but a passkey. A closed portal's passkey opens nothing, and whoever tries it is told so.
+- **The relay.** After an Inscribe, **Give the passkey to…** hands it to a crewmate: whispered to
+  their players and the GM, and kept with the architecture's address so their Jack In uses it with
+  nothing typed. A runner who came in through a portal can **Close it behind you**: an Inscribed
+  one, whoever cut it; a GM's portal only where the GM allowed it. Every runner still has their own
+  run: a portal lands you on its floor, and what's on that floor is there for you to deal with.
 - **The fortress view (GM).** **Data Fortress** above the map in the Architect draws the whole
   fortress the architecture is part of as a tree: each architecture with its name, floors,
   difficulty, Demon and the floors of the fortress it spans, joined by its links, branches side by
@@ -1049,6 +1067,8 @@ home.jackIn(actor, archUuid, { rig: "chromeSurfer", band: 2, quiet: true }); // 
 home.jackOut(actor, { unsafe: false });
 home.diveLive(actor, true);         // GM: run the dive live (no downtime spent), or back on Dive Time
 home.track(actor, targetActorId);   // Track another runner; home.inscribe(actor, { dv }) cuts a portal
+home.cutPortal(archUuid, { floor: "a5", label: "Back door", close: true }); // GM: a portal of the GM's; gmPortals, closeGmPortal, gmPortalClosable
+home.givePasskey(actor, passkey, crewmate); // the relay: an Inscribed passkey to a crewmate; home.closeBehind(actor) closes the portal they came in by
 home.makerDomains(actor);           // tech, ripperdoc, cryo, chem (a Medtech's cooking), net (a Netrunner's building)
 home.cookDrug(actor, drugItemUuid); // Fabricate a dose of a drug, poison or pharmaceutical
 home.immunosuppress(medtech, patient); // give a dose of Immunosuppressant

@@ -19,6 +19,7 @@ import { DiveApp } from "./apps/dive-app.js";
 import { DiveOps, DIVE_FLAG } from "./home/dive-ops.js";
 import { BoardOps, BOARD_HIT, BOARD_DAMAGE } from "./home/board-ops.js";
 import { CacheOps } from "./home/cache-ops.js";
+import { PortalOps } from "./home/portal-ops.js";
 import { generate as generateArch } from "./data/netarch.js";
 import { MakerOps, makerDomains } from "./home/maker-ops.js";
 import { LifeOps } from "./home/life-ops.js";
@@ -120,10 +121,23 @@ Hooks.once("init", () => {
     /** Track another runner who's online (Pathfinder against their Cloak); tracks(actor) lists the ones that stand. */
     track: (actor, target) => DiveOps.track(actor, target?.id ?? target),
     tracks: (actor) => DiveOps.tracks(actor),
-    /** Inscribe a portal on the runner's floor ({ dv }: the GM's DV); portals(archUuid) lists an architecture's; GM: closePortal(passkey). */
+    /** Inscribe a portal on the runner's floor ({ dv }: the GM's DV); portals(archUuid) lists an architecture's; GM: closePortal(passkey, archUuid?) (only into that architecture, when given). */
     inscribe: (actor, opts = {}) => DiveOps.inscribe(actor, opts),
     portals: (archUuid) => DiveOps.portals(archUuid),
-    closePortal: (passkey) => DiveOps.closePortal(passkey),
+    closePortal: (passkey, archUuid = null) => DiveOps.closePortal(passkey, archUuid),
+    /**
+     * The GM's own portals, kept on an architecture: gmPortals(archUuid) lists them; GM:
+     * cutPortal(archUuid, { floor, passkey ("": a fresh one), label, close: a runner who comes in
+     * through it may close it }), closeGmPortal(archUuid, id), gmPortalClosable(archUuid, id, on).
+     * The relay: givePasskey(actor, passkey, crewmate) hands one of the runner's Inscribed passkeys
+     * on; closeBehind(actor) closes the portal they came in through.
+     */
+    gmPortals: (archUuid) => PortalOps.list(archUuid),
+    cutPortal: (archUuid, opts = {}) => PortalOps.cut(archUuid, opts),
+    closeGmPortal: (archUuid, id) => PortalOps.close(archUuid, id),
+    gmPortalClosable: (archUuid, id, on = true) => PortalOps.setClosable(archUuid, id, on),
+    givePasskey: (actor, passkey, target) => PortalOps.give(actor, passkey, target?.id ?? target),
+    closeBehind: (actor) => PortalOps.closeBehind(actor),
     /** Go down into the next architecture of a Data Fortress, from the bottom floor ({ quiet }). */
     descend: (actor, archUuid, opts = {}) => DiveOps.descend(actor, archUuid, opts),
     /**
@@ -330,6 +344,7 @@ Hooks.once("ready", () => {
   DowntimeOps.init();
   BoardOps.init();
   CacheOps.init();
+  PortalOps.init();
   ProgramOps.init();
   SocialOps.init();
   SocialNews.init();
