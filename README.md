@@ -915,6 +915,74 @@ are friends. With Night City Messenger running (through its public API only):
 
 Each of these has a switch in the Rules, and none of it happens without the Messenger.
 
+## Trace & Heat, and quick netrunning
+
+Quick netrunning on terminals and shards (Core Rules, Chapter 10, Part 3), worked with Night City
+Messenger when it runs and on its own when it doesn't. Untested at a live table.
+
+**Writing a program.** A Netrunner who builds (Interface 5, or below it in an upgraded Server
+Room) has **Write a program** in the Downtime tab's Netrunner group. It is a Maker project like
+Fabricate, with the same roll (TECH + Electronics/Security Tech + 1d10, plus the Server Room's
+Interface), DV, time and Tech Materials by price. A failure halfway starts it over.
+
+| Kind | Programs | Price |
+| --- | --- | --- |
+| Payload | Icebreaker, Skeleton Key, Scanner, Jammer, Wipe, Corrupt, Backdoor | 100eb (Premium) |
+| Malware | Plant, Keylogger, Backdoor, ICE Trap, Logic Bomb | 500eb (Expensive) |
+| Network | Worm, Tap, Blackout Bomb, Sniffer, Patch, Custom | 1,000eb (Very Expensive); Custom at the Price Category the GM gives it |
+
+Malware other than a Plant takes one of the four triggers: a login, a date, someone doing a
+named thing, or the user running hot. A Logic Bomb picks what it holds and a Worm what it carries.
+A Backdoor can be built with admin rights and to last. Anything but a network program can be
+disguised as a harmless file. The finished program is a shard in the maker's gear, and **the roll
+that finished it is the DV to spot it** (pushing it is rolled against the target machine's DV: Messenger's own 9 unless the GM sets the shard's higher). With Messenger running, the GM's client
+makes the shard a Messenger data shard with the program on it, as Messenger's own Workshop would
+write it. Without Messenger it stays a gear item with the program written in its description.
+Wipe and Corrupt are left for the GM to rule on, since the files they hit can't be picked at the
+bench.
+
+**The tracker (GM).** The **Heat** button in the Actors sidebar (or `api.heat.open()`) opens
+**Trace & Heat**. Each character has Heat with each **owner** whose systems they've crossed:
+
+- a Trace adds **+10** (minor), **+20** (major) or **+35** (hostile);
+- Heat fades **10 a day** (Neon Hub's calendar, or real days without it);
+- at **50** the owner is running hot on them, at **100** they know who the character is (that
+  stays until the GM clears it). Each crossing is shown in the tracker and whispered to the GM once.
+
+Per character, each owner gets a heat bar, a band and the jobs behind it. The GM can:
+
+- add Heat with a note;
+- **wipe your line** (take one job's Heat back off);
+- set or clear the Heat;
+- start a countdown for that character's player, on Messenger's HUD with the time shown or
+  hidden, or as a whispered line without it, and clear it.
+
+The **Owners** view renames owners and merges two names that turn out to be the same people (their
+Heat adds up). The record is one world setting that only a GM's client writes.
+
+**From Messenger.** With Messenger running, every trace it records as a failure adds Heat by itself,
+on the active GM's client, each trace once, unless its Trace Consequences are off. The owner is the
+terminal's organization (or its owner), else the network's name, else the shard's creator, else
+**Unknown owner** for the GM to rename or merge. This listens to an internal Messenger event that
+isn't part of its versioned API. If it isn't there or has changed, there is one console warning
+and the tracker runs on the GM's buttons. The header says which.
+
+**Terminals (GM).** The **Terminals** view makes a Messenger terminal with a name, an organization
+and one account behind a lock grade:
+
+| Grade | Interface DV | Electronics/Security Tech DV |
+| --- | --- | --- |
+| Street | 7 | 13 |
+| Standard | 9 | 15 |
+| Corporate | 12 | 17 |
+| Black | 15 | 21 |
+
+It has three tries and an hour's lockout. Files, mail and networks are added in Messenger.
+
+**Players** see a band (Cold, Warm, Hot, Known) for each owner on the Cyberdeck tab, never the
+number. Typing `heat` at a Messenger terminal's prompt shows their band with that machine's owner.
+A setting hides both.
+
 ## Item settings (GM)
 
 Every item sheet has a **Home** button for the GM, with Neon At Home's settings for that item:
@@ -948,6 +1016,8 @@ Every item sheet has a **Home** button for the GM, with Neon At Home's settings 
 - **Cyberdeck tab**: the netrunner's quickhack suite, and the Deep Dive.
 - **Paydata table**: the RollTable a cracked Data Cache rolls on (blank: the module's own).
 - **Patchwork**: the social feed and its buttons. Its own numbers are in its **Rules** view.
+- **Trace & Heat tracker**, **Heat from Messenger traces**, **Players see their Heat**, **Heat
+  fade per day** (10), **Running hot at** (50) and **Known at** (100).
 - **Downtime tab**, and what's only done in downtime: **Home stash**, **Weaponbench and armor
   upgrades**, **Vehicle Bay changes**, **Maintenance and repairs**.
 
@@ -1015,6 +1085,12 @@ home.social.news({ feed, headline, text, image, breaking }); // GM: publish a st
 home.social.report("chase", { headline, text }); // GM: a story as the module writes them (held on the News Desk)
 home.social.saveFeed({ name, blurb, price, dv }); // GM: a Screamsheet feed
 home.social.show();                 // GM: open Patchwork on the players' screens
+home.heat.open({ actor });          // GM: open Trace & Heat
+home.heat.add(actor, { owner: "Arasaka", severity: "major", what, job }); // GM: or { amount }
+home.heat.bands(actor);             // [{ owner, name, band, label }] (no numbers)
+home.heat.set(actor, ownerId, 40);  // GM; also wipe(actor, ownerId, job), rename(ownerId, name), merge(fromId, intoId)
+home.heat.countdown(actor, { title, minutes, hidden }); // GM; clearCountdown(actor)
+home.heat.terminal({ name, org, grade: "corporate", username, password }); // GM: a Messenger terminal
 ```
 
 New sub-features plug into the same window: see `scripts/apps/features.js`.

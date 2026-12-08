@@ -11,6 +11,7 @@ import { SalvageOps } from "./salvage-ops.js";
 import { normalizeProject, stage, plan, needed, halfway, remaining } from "../data/projects.js";
 import { MEDTECH_MAKER, MEDTECH_MAKER_POINTS, RANK_MAKER, DOSE_SKILL, DOSE_STAT, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
 import { makerDomains, roomExpertise } from "./maker-ops.js";
+import { ProgramOps } from "./program-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -259,6 +260,12 @@ export const ProjectOps = {
     let project;
     switch (kind) {
       case "fabricate": {
+        // a shard program (Chapter 10, Part 3): a Netrunner's building, priced by its kind
+        if (p.program) {
+          if (domain !== "net") throw new RuleBlock(L("NEONHOME.Maker.NeedInterface", { name: actor.name }));
+          project = ProgramOps.project(actor, p);
+          break;
+        }
         const source = p.item ? await fromUuid(p.item) : null;
         if (!source || source.documentName !== "Item") throw new RuleBlock(L("NEONHOME.Downtime.DropItem"));
         const made = fabricationOf(source.toObject());
@@ -457,7 +464,8 @@ export const ProjectOps = {
       : await CPR.skillCheck(actor, p.skill, { event, stat: p.stat, mods });
     if (!res) return null;
     const ok = res.total >= p.dv;
-    if (ok) await this._put(actor, { ...p, check: "passed" });
+    // a shard program keeps the roll: it's the DV the program carries
+    if (ok) await this._put(actor, { ...p, check: "passed", data: p.data?.program ? { ...p.data, total: res.total } : p.data });
     else await this._put(actor, { ...p, done: 0, check: null, restarts: p.restarts + 1 });
     await DowntimeOps._post(actor, res.html, {
       icon: KIND[p.kind].icon,
@@ -476,6 +484,11 @@ export const ProjectOps = {
     let verdict = "";
     switch (p.kind) {
       case "fabricate": {
+        if (p.data.program) {
+          const shard = await ProgramOps.makeShard(actor, p.data.program, p.data.total ?? null);
+          verdict = L("NEONHOME.ShardProgram.Done", { name: esc(actor.name), program: esc(p.data.program.name), item: esc(shard?.name ?? ""), n: p.data.total ?? "?" });
+          break;
+        }
         const data = foundry.utils.deepClone(p.data.item ?? {});
         if (data.system?.equipped) data.system.equipped = "owned";
         await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });

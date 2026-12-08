@@ -23,6 +23,8 @@ import { DnD } from "./home-app.js";
 import { MakerOps, makerDomains, roomExpertise } from "../home/maker-ops.js";
 import { MEDTECH_MAKER, RANK_MAKER, DOSE_SKILL, PHARMA_ABILITY, isCryoGear, isDose, isNetGear } from "../data/drugs.js";
 import { LifeOps } from "../home/life-ops.js";
+import { SHARD_PROGRAMS, PROGRAM_KINDS, CUSTOM_CATEGORIES, CUSTOM_RUNS, TRIGGERS, TRIGGER_ACTIONS, BOMB_HOLDS, WORM_CARRIES, DISGUISES, programSpec, programPrice, takesTrigger } from "../data/quicknet.js";
+import { NC_MESSENGER } from "../home/cache-ops.js";
 import {
   TEACHERS, crewTeacher, trainingWeek, levelCost, ACADEMIC, NCU, SOURCING_DV, SOURCE_CATEGORIES, SOURCERS, canReach, sourceable, reachable, ART, ART_SKILLS, artJob,
   BODYSCULPT, BODYSCULPT_MINUTES, REST_PLACES, restDay, MARKET_FIND, MARKET_CATEGORIES
@@ -58,7 +60,8 @@ const ACTIONS = {
     { id: "therapy", icon: "fa-solid fa-couch", time: MIN.week },
     { id: "bodysculpt", icon: "fa-solid fa-user-pen", time: BODYSCULPT_MINUTES }
   ],
-  // a Netrunner's building (decks, Hardware and Programs) is Maker work: its panels are added below
+  // a Netrunner's building (decks, Hardware and Programs) is Maker work: its panels are added below,
+  // with shard programs (Chapter 10, Part 3), written the same way (PROGRAM_ACTION)
   netrunner: [],
   media: [
     { id: "rumor", icon: "fa-solid fa-user-secret" },
@@ -66,6 +69,9 @@ const ACTIONS = {
   ],
   fixer: [{ id: "nightMarket", icon: "fa-solid fa-store", time: MIN.day }]
 };
+
+/** Writing a shard program: a Netrunner who can build. */
+const PROGRAM_ACTION = { id: "program", icon: "fa-solid fa-sd-card" };
 
 /** The actions that start a project. */
 const MAKER = ["fabricate", "upgrade", "invent"];
@@ -375,6 +381,55 @@ function panel(actor, id, p, { roles, state }) {
       fact("NEONHOME.Downtime.Fact.makes", L("NEONHOME.Downtime.MakesBlueprint"));
       break;
     }
+    case "program": {
+      // a shard program: the Netrunner's building (Chapter 04), priced by its kind (Chapter 10, Part 3)
+      const key = SHARD_PROGRAMS.some((x) => x.key === p.program) ? p.program : SHARD_PROGRAMS[0].key;
+      p.program = key;
+      fields.push(field("program", "NEONHOME.ShardProgram.Field.program", {
+        select: true,
+        options: SHARD_PROGRAMS.map((x) => ({ value: x.key, label: `${L(`NEONHOME.ShardProgram.Kind.${x.kind}`)}: ${x.name}${x.custom ? "" : ` (${eb(PROGRAM_KINDS[x.kind].eb)})`}`, selected: x.key === key }))
+      }));
+      const def = SHARD_PROGRAMS.find((x) => x.key === key);
+      if (def.custom) {
+        fields.push(field("name", "NEONHOME.ShardProgram.Field.name", { text: true, value: p.name ?? "" }));
+        fields.push(field("runs", "NEONHOME.ShardProgram.Field.runs", { select: true, options: opt(CUSTOM_RUNS, CUSTOM_RUNS.includes(p.runs) ? p.runs : "machine", (k) => L(`NEONHOME.ShardProgram.Runs.custom.${k}`)) }));
+        fields.push(field("category", "NEONHOME.ShardProgram.Field.category", { select: true, options: opt(CUSTOM_CATEGORIES, CUSTOM_CATEGORIES.includes(p.category) ? p.category : "expensive", (c) => `${L(`NEONHOME.Maint.Price.${c}`)} (${eb(PRICE_CATEGORIES.find((x) => x.key === c)?.eb)})`), hint: L("NEONHOME.ShardProgram.CategoryHint") }));
+        fields.push(field("text", "NEONHOME.ShardProgram.Field.text", { textarea: true, value: p.text ?? "" }));
+      }
+      const spec = programSpec(key, p);
+      if (takesTrigger(spec)) {
+        fields.push(field("trigger", "NEONHOME.ShardProgram.Field.trigger", { select: true, options: opt(Object.keys(TRIGGERS), spec.trigger, (k) => L(`NEONHOME.ShardProgram.TriggerKind.${k}`)) }));
+        if (spec.trigger === "action") fields.push(field("action", "NEONHOME.ShardProgram.Field.action", { select: true, options: opt(TRIGGER_ACTIONS, spec.action, (k) => L(`NEONHOME.ShardProgram.Action.${k}`)) }));
+        if (spec.trigger === "date") fields.push(field("at", "NEONHOME.ShardProgram.Field.at", { text: true, value: p.at ?? "", hint: L("NEONHOME.ShardProgram.AtHint") }));
+      }
+      if (spec.holds) fields.push(field("holds", "NEONHOME.ShardProgram.Field.holds", { select: true, options: opt(BOMB_HOLDS, spec.holds, (k) => L(`NEONHOME.ShardProgram.Hold.${k}`)) }));
+      if (key === "worm") fields.push(field("carries", "NEONHOME.ShardProgram.Field.carries", { select: true, options: opt(WORM_CARRIES, spec.carries, (k) => L(`NEONHOME.ShardProgram.Carry.${k || "none"}`)) }));
+      if ("admin" in spec) {
+        fields.push(field("admin", "NEONHOME.ShardProgram.Field.admin", { select: true, options: opt(["0", "1"], spec.admin ? "1" : "0", (v) => L(v === "1" ? "NEONHOME.ShardProgram.Admin" : "NEONHOME.ShardProgram.NotAdmin")) }));
+        fields.push(field("lasting", "NEONHOME.ShardProgram.Field.lasting", { select: true, options: opt(["0", "1"], spec.lasting ? "1" : "0", (v) => L(v === "1" ? "NEONHOME.ShardProgram.Lasting" : "NEONHOME.ShardProgram.ADay")) }));
+      }
+      const node = def.msg.node || (def.custom && spec.customRuns === "node");
+      if (!node) {
+        fields.push(field("disguise", "NEONHOME.ShardProgram.Field.disguise", { select: true, options: opt(DISGUISES, DISGUISES.includes(p.disguise) ? p.disguise : "", (k) => L(`NEONHOME.ShardProgram.Cover.${k || "none"}`)) }));
+        if (spec.disguise) fields.push(field("cover", "NEONHOME.ShardProgram.Field.cover", { text: true, value: p.cover ?? "" }));
+      }
+      const price = programPrice(spec);
+      const job = makerJob(price);
+      job.minutes = pacePick(job.minutes);
+      time = job.minutes;
+      spread = true;
+      startNow(job.minutes);
+      fact("NEONHOME.ShardProgram.Fact.what", spec.line);
+      fact("NEONHOME.ShardProgram.Fact.kind", `${L(`NEONHOME.ShardProgram.Kind.${spec.kind}`)} · ${L(`NEONHOME.Maint.Price.${spec.category}`)} (${eb(price)})`);
+      fact("NEONHOME.ShardProgram.RunsOn", L(`NEONHOME.ShardProgram.Runs.${spec.customRuns ? `custom.${spec.customRuns}` : spec.runs}`));
+      fact("NEONHOME.Downtime.Fact.dv", `DV${job.dv}`);
+      materials(fabricationNeeds(price));
+      fact("NEONHOME.Downtime.Fact.roll", makerRoll("net", "fabricate", RANK_MAKER.net.skill, RANK_MAKER.net.stat));
+      fact("NEONHOME.Downtime.Fact.note", L("NEONHOME.ShardProgram.RollIsDV"));
+      fact("NEONHOME.Downtime.Fact.makes", L(game.modules.get(NC_MESSENGER)?.active ? "NEONHOME.ShardProgram.MakesMessenger" : "NEONHOME.ShardProgram.MakesPlain"));
+      if (!makerDomains(actor, "fabricate").includes("net")) blocked ||= L("NEONHOME.Maker.NeedInterface", { name: actor.name });
+      break;
+    }
     case "salvage": {
       const era = SalvageOps.era();
       const places = locationsOf(era);
@@ -655,8 +710,8 @@ function panel(actor, id, p, { roles, state }) {
   if (spread) fact("NEONHOME.Downtime.Fact.project", L("NEONHOME.Project.HowItGoes"));
   else if (time !== null && state.source === "hub" && state.active && time > state.left) blocked ||= L("NEONHOME.Downtime.NotEnough", { name: actor.name, need: formatMinutes(time), left: formatMinutes(state.left) });
   // a Maker panel starts new work: what's already under way of the kind is carried on in Projects
-  const underway = MAKER.includes(id)
-    ? ProjectOps.list(actor).filter((x) => x.kind === id).map((x) => ({ label: x.label, pct: meter(x).pct, stage: L(`NEONHOME.Project.Stage.${stage(x)}`, { left: formatMinutes(x.minutes - x.done) }) }))
+  const underway = MAKER.includes(id) || id === "program"
+    ? ProjectOps.list(actor).filter((x) => (id === "program" ? !!x.data?.program : x.kind === id && !x.data?.program)).map((x) => ({ label: x.label, pct: meter(x).pct, stage: L(`NEONHOME.Project.Stage.${stage(x)}`, { left: formatMinutes(x.minutes - x.done) }) }))
     : [];
   // nothing to roll: just the time spent
   return { underway, fields, facts, time, blocked, table, maker: spread, strip, stripping: id === "strip", noRoll: id === "rest" || id === "nightMarket" || id === "dose" || (id === "source" && !SOURCERS[(LifeOps.sourcers(actor).find((c) => c.role === p.role) ?? LifeOps.sourcers(actor)[0])?.role]?.check), blueprintPiece, whoTurnsUp, enroll, topOff };
@@ -684,7 +739,7 @@ export const DowntimeTab = {
       .map(([key, actions]) => ({
         key,
         label: key === "anyone" ? L("NEONHOME.Downtime.Anyone") : L(`NEONHOME.Downtime.Role.${key}`),
-        actions: [...actions, ...(key === makerUnder ? otherMaker : [])].filter((a) => a.id !== "perkTraining" || Settings.get("perks") !== false).map((a) => ({ ...a, label: L(`NEONHOME.Downtime.Action.${a.id}`), timeLabel: a.time ? formatMinutes(a.time) : "", selected: a.id === ui.action }))
+        actions: [...actions, ...(key === makerUnder ? otherMaker : []), ...(key === "netrunner" && makerDomains(actor, "fabricate").includes("net") ? [PROGRAM_ACTION] : [])].filter((a) => a.id !== "perkTraining" || Settings.get("perks") !== false).map((a) => ({ ...a, label: L(`NEONHOME.Downtime.Action.${a.id}`), timeLabel: a.time ? formatMinutes(a.time) : "", selected: a.id === ui.action }))
       }))
       .filter((g) => g.actions.length);
     const projects = ProjectOps.list(actor);
@@ -795,10 +850,13 @@ export const DowntimeTab = {
       const id = target?.dataset.dtPerform ?? ui.action;
       if (id !== ui.action) return this.render();
       const params = { ...(ui.params[id] ?? {}) };
-      if (MAKER.includes(id)) {
+      if (MAKER.includes(id) || id === "program") {
         return this.act(async () => {
           const now = params.now === "none" ? 0 : params.now === "custom" ? Math.max(0, Math.floor(Number(params.nowMinutes) || 0)) : params.now ?? "all";
-          const started = await ProjectOps.start(this.actor, id, params, { minutes: now, event });
+          // a shard program is a Netrunner's Fabricate
+          const started = id === "program"
+            ? await ProjectOps.start(this.actor, "fabricate", { ...params, program: params.program ?? SHARD_PROGRAMS[0].key, domain: "net" }, { minutes: now, event })
+            : await ProjectOps.start(this.actor, id, params, { minutes: now, event });
           if (started) {
             ui.params[id] = {};
             ui.action = "projects";

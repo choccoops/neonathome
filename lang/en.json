@@ -9,6 +9,30 @@
       "Unnamed": "No home on file"
     },
     "Settings": {
+      "heatTracker": {
+        "Name": "Trace & Heat tracker",
+        "Hint": "Keep each character's Heat with the people whose systems they've crossed: the GM's tracker, players' bands on the Deck tab and the heat command on Messenger terminals. Off hides all of it; nothing kept is lost."
+      },
+      "heatFeed": {
+        "Name": "Heat from Messenger traces",
+        "Hint": "When Night City Messenger records a Trace against a character, add the Heat to the tracker by itself (on the GM's screen). Off, or without Messenger, the GM adds Heat with the tracker's buttons."
+      },
+      "heatPlayers": {
+        "Name": "Players see their Heat",
+        "Hint": "Players see a band (Cold, Warm, Hot, Known) for each owner on their Deck tab and through the heat terminal command. Never the number."
+      },
+      "heatFade": {
+        "Name": "Heat fade per day",
+        "Hint": "How much Heat each owner loses for every game day that passes (the Neon Hub calendar, or real days without it). 0 keeps Heat until the GM clears it."
+      },
+      "heatHot": {
+        "Name": "Running hot at",
+        "Hint": "Heat at which an owner is actively looking for the character. Crossing it notes the tracker and whispers the GM."
+      },
+      "heatKnown": {
+        "Name": "Known at",
+        "Hint": "Heat at which the owner knows who the character is. It stays Known until the GM sets or clears it."
+      },
       "Rules": {
         "Name": "Carry & Weight Rules",
         "Label": "Edit rules",
@@ -1255,6 +1279,7 @@
         "treat": "Treat a critical injury",
         "workshop": "Maintenance and repairs",
         "fabricate": "Fabricate",
+        "program": "Write a program",
         "upgrade": "Upgrade",
         "invent": "Invent",
         "pharma": "Synthesize pharmaceuticals",
@@ -1274,6 +1299,7 @@
         "dose": "Give an Immunosuppressant"
       },
       "Blurb": {
+        "program": "Write a payload, malware or network program onto a shard, as a Maker project in the net domain: TECH + Electronics/Security Tech against the program's price DV, with its Tech Materials and time. Your roll becomes the DV to push it and to spot it (Core Rules, Chapter 10, Part 3).",
         "hustle": "A week of work on the side between Jobs: roll 1d6 on your Role's table; the pay goes by your Role Ability Rank (Cyberpunk RED, p.381).",
         "rest": "Each full day of rest heals HP equal to BODY, once stabilized (p.222).",
         "treat": "A Treatment takes four hours and removes the injury for good, with the skill and DV the injury lists; Cybertech works in their place on a cyberlimb. Nobody can Treat themselves. A few injuries (Torn Muscle, Foreign Object, Concussion) are cured by a Quick Fix, a minute's work you can do on yourself (pp.222-223).",
@@ -3435,6 +3461,219 @@
         "trending": "Your Patch is trending. The whole district is passing it around.",
         "viral": "Your Patch is viral. The city has seen it, and your inbox is about to prove it.",
         "breaks": "Your Patch broke the Data Pool. Every feed in Night City is carrying it."
+      }
+    },
+    "ShardProgram": {
+      "Label": "Program: {name}",
+      "ItemName": "Shard: {name}",
+      "Pick": "Pick a program to write.",
+      "Source": "Written by {name}",
+      "Done": "<b>{name}</b> finishes writing <b>{program}</b> onto <b>{item}</b>. Pushing it, and spotting it, is DV {n}.",
+      "CategoryHint": "A custom program costs what the GM rules it's worth.",
+      "AtHint": "For a date trigger: YYYY-MM-DD on the game calendar.",
+      "RollIsDV": "Your roll total is the DV to spot it: what an Analyze or a sweep has to beat. Pushing it is rolled against the target machine's DV.",
+      "MakesMessenger": "Night City Messenger is running: the shard arrives as a data shard with the program on it.",
+      "MakesPlain": "The shard arrives as an item in your gear, with the program written into its description.",
+      "RunsOn": "Runs on",
+      "Trigger": "Goes off",
+      "Holds": "Holds",
+      "Carries": "Carries",
+      "Built": "Built",
+      "Admin": "With admin rights",
+      "NotAdmin": "Ordinary account",
+      "Lasting": "Lasting",
+      "ADay": "For a day",
+      "Disguise": "Disguise",
+      "DisguiseAs": "\"{cover}\", dressed as {as}",
+      "MakerRoll": "Spot DV",
+      "MakerRollIs": "DV {n}",
+      "MakerRollNone": "Not rolled yet",
+      "Rules": "Rules: {ref}.",
+      "Maker": "Written by",
+      "Kind": {
+        "payload": "Payload",
+        "malware": "Malware",
+        "network": "Network program"
+      },
+      "Runs": {
+        "node": "A network node",
+        "custom": {
+          "machine": "The machine you're in",
+          "left": "Left behind on a machine",
+          "node": "A network node"
+        },
+        "anything": "The machine or shard you run it on",
+        "terminal": "A terminal, left behind to wait",
+        "any": "Wherever its maker says"
+      },
+      "TriggerKind": {
+        "login": "When someone logs in",
+        "date": "On a date",
+        "action": "When someone does something",
+        "hot": "When the user runs hot"
+      },
+      "Action": {
+        "unlock": "Unlocks something",
+        "crack": "Cracks a lock",
+        "exfil": "Copies data out",
+        "siphon": "Moves eddies",
+        "camera": "Touches a camera"
+      },
+      "Hold": {
+        "keylog": "A keylogger",
+        "forgeAccount": "A back door",
+        "deployICE": "ICE"
+      },
+      "Carry": {
+        "none": "Nothing",
+        "tap": "A tap",
+        "bomb": "A bomb",
+        "sniffer": "A sniffer"
+      },
+      "Cover": {
+        "none": "No disguise",
+        "note": "a note",
+        "message": "a message",
+        "eddies": "an eddie transfer",
+        "dossier": "a dossier"
+      },
+      "Field": {
+        "program": "Program",
+        "name": "Name",
+        "runs": "Runs on",
+        "category": "Price Category",
+        "text": "What it does",
+        "trigger": "Goes off",
+        "action": "Action",
+        "at": "Date",
+        "holds": "Holds",
+        "carries": "Carries",
+        "admin": "Account",
+        "lasting": "How long",
+        "disguise": "Disguise",
+        "cover": "Cover name"
+      },
+      "Fact": {
+        "what": "What it does",
+        "kind": "Kind"
+      }
+    },
+    "Heat": {
+      "Title": "Trace & Heat",
+      "Short": "Heat",
+      "GMOnly": "Only the GM changes Heat.",
+      "Off": "The Trace & Heat tracker is turned off in the module settings.",
+      "NeedName": "Give the owner a name.",
+      "UnknownOwner": "Unknown owner",
+      "RulesLine": "Heat fades {fade} a day. Running hot at {hot}, known at {known}.",
+      "View": {
+        "chars": "Characters",
+        "owners": "Owners",
+        "terminals": "Terminals"
+      },
+      "Band": {
+        "cold": "Cold",
+        "warm": "Warm",
+        "hot": "Hot",
+        "known": "Known"
+      },
+      "Severity": {
+        "minor": "Minor",
+        "major": "Major",
+        "hostile": "Hostile"
+      },
+      "ByHand": "{severity} Trace, added by the GM",
+      "Yours": "Heat",
+      "AllCold": "Nobody's looking for you.",
+      "YoursHint": "How hard the people whose systems you've crossed are looking for you. Heat fades a little every day.",
+      "NoOne": "Nobody has any Heat.",
+      "KnownNote": "Knows who they are",
+      "HotNote": "Running hot",
+      "SetTo": "Set Heat to",
+      "Set": "Set",
+      "Clear": "Clear",
+      "WipeHint": "Wipe your line: take back all the Heat from one job.",
+      "Wipe": "Wipe your line",
+      "Cold": "{name} is cold with everyone.",
+      "Add": "Add Heat",
+      "Owner": "Owner",
+      "NewOwner": "or a new owner",
+      "Job": "Job",
+      "Note": "What happened",
+      "Recent": "Recent Traces",
+      "FromMessenger": "From Messenger",
+      "PickSomeone": "Pick a character on the left.",
+      "OwnersHint": "Rename an owner, or merge one into another when two names turn out to be the same people. Merging adds their Heat together.",
+      "OwnerCount": "{n} with Heat",
+      "RenameTo": "New name",
+      "Rename": "Rename",
+      "MergeInto": "Merge into",
+      "Merge": "Merge",
+      "Notice": {
+        "hot": "<b>{owner}</b> is running hot on <b>{name}</b> (Heat {n}).",
+        "known": "<b>{owner}</b> knows who <b>{name}</b> is (Heat {n})."
+      },
+      "Feed": {
+        "What": "{action} on {object}",
+        "Job": "{object}, {date}",
+        "Something": "something",
+        "NoMessenger": "Night City Messenger isn't running: add Heat with the buttons.",
+        "Off": "Heat from Messenger traces is off in the settings: add Heat with the buttons.",
+        "Live": "Messenger traces add Heat by themselves.",
+        "Down": "Messenger is running, but its traces can't be heard: add Heat with the buttons."
+      },
+      "Command": {
+        "Help": "heat: how hard the people you've crossed are looking for you",
+        "Off": "No Heat is being kept.",
+        "Hidden": "The GM keeps your Heat to themselves.",
+        "NoOne": "Nobody's looking for you.",
+        "NoOwner": "This system's owner isn't looking for you.",
+        "Line": "{owner}: {band}",
+        "Means": {
+          "cold": "  They've lost interest.",
+          "warm": "  They've noticed something.",
+          "hot": "  They're looking for you.",
+          "known": "  They know who you are."
+        }
+      },
+      "Lock": {
+        "street": "Street",
+        "standard": "Standard",
+        "corporate": "Corporate",
+        "black": "Black"
+      },
+      "Countdown": {
+        "On": "Countdown running",
+        "Title": "Countdown",
+        "Default": "Response incoming",
+        "Now": "Running: {title}",
+        "TimeHidden": "time hidden",
+        "Clear": "Clear the countdown",
+        "Minutes": "Minutes",
+        "Hide": "Hide the time",
+        "Start": "Start countdown",
+        "ViaHud": "Shows on the player's screen through Messenger.",
+        "ViaChat": "Without Messenger, the player gets a whispered line instead.",
+        "Running": "Coming",
+        "Player": "<b>{title}</b>. Someone's coming.",
+        "PlayerTimed": "<b>{title}</b>. Someone's coming in {minutes} minutes.",
+        "GM": "Countdown for <b>{name}</b>: {title} ({minutes} min).",
+        "Over": "<b>{title}</b> is over."
+      },
+      "Terminal": {
+        "Hint": "Make a Messenger terminal with a lock already set to a grade.",
+        "Name": "Terminal name",
+        "Org": "Organization",
+        "Grade": "Lock grade",
+        "User": "Account name",
+        "Password": "Password (optional)",
+        "Tty": "Text-only screen",
+        "Create": "Create terminal",
+        "Sets": "Sets the name, owner, one account with its password, and the Interface and skill DVs to get past the lock. Files, mail and the network are yours to add in Messenger.",
+        "NoMessenger": "Night City Messenger isn't running.",
+        "NeedName": "Give the terminal a name.",
+        "Failed": "Messenger didn't make the terminal: {error}",
+        "Made": "Made terminal <b>{name}</b> with a {grade} lock."
       }
     }
   }

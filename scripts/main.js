@@ -47,6 +47,10 @@ import { SocialApp } from "./apps/social-app.js";
 import { SocialOps, SOCIAL_PUSH } from "./home/social-ops.js";
 import { SocialNews } from "./home/social-news.js";
 import { SocialMsg, NC_MESSENGER } from "./home/social-msg.js";
+import { HeatApp } from "./apps/heat-app.js";
+import { HeatOps } from "./home/heat-ops.js";
+import { MessengerBridge } from "./home/messenger-ops.js";
+import { ProgramOps } from "./home/program-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -292,7 +296,27 @@ Hooks.once("init", () => {
       topic: (name, removeId = "") => guarded(() => SocialOps.topic(name, removeId)),
       friend: (fromId, toId) => guarded(() => SocialOps.friend(fromId, toId))
     },
-    apps: { HomeApp, ItemConfig, RulesConfig, DiveApp, SocialApp }
+    /**
+     * Trace & Heat (quick netrunning), for macros and other modules. GM calls; rules that stop a call become warnings.
+     * open(): the GM's tracker. add(actor, { owner, severity: minor|major|hostile | amount, what, job }), set(actor, ownerId, n),
+     * wipe(actor, ownerId, job), rename(ownerId, name), merge(fromId, intoId), bands(actor): [{ owner, name, band }],
+     * state(): the whole record. countdown(actor, { title, minutes, hidden }), clearCountdown(actor).
+     * terminal({ name, org, grade: street|standard|corporate|black, username, password, tty }): a Night City Messenger terminal at that lock.
+     */
+    heat: {
+      open: (options = {}) => HeatApp.open(options),
+      state: () => HeatOps.state,
+      bands: (actor) => HeatOps.bands(actor),
+      add: (actor, o) => guarded(() => HeatOps.add(actor, o)),
+      set: (actor, ownerId, n) => guarded(() => HeatOps.set(actor, ownerId, n)),
+      wipe: (actor, ownerId, job) => guarded(() => HeatOps.wipe(actor, ownerId, job)),
+      rename: (ownerId, name) => guarded(() => HeatOps.rename(ownerId, name)),
+      merge: (fromId, intoId) => guarded(() => HeatOps.merge(fromId, intoId)),
+      countdown: (actor, o) => guarded(() => MessengerBridge.countdown(actor, o)),
+      clearCountdown: (actor) => guarded(() => MessengerBridge.clearCountdown(actor)),
+      terminal: (o) => guarded(() => MessengerBridge.createTerminal(o))
+    },
+    apps: { HomeApp, ItemConfig, RulesConfig, DiveApp, SocialApp, HeatApp }
   };
 
   Compat.loadTemplates([`${TEMPLATE_PATH}/shell.hbs`, ...features().map((f) => f.template)]);
@@ -306,6 +330,7 @@ Hooks.once("ready", () => {
   DowntimeOps.init();
   BoardOps.init();
   CacheOps.init();
+  ProgramOps.init();
   SocialOps.init();
   SocialNews.init();
   HomeSocket.on("openPatchwork", ({ view, post }) => SocialApp.open({ view, post }));
@@ -851,6 +876,7 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (Settings.get("spendIp") !== false) button("neon-home-ip", "fa-solid fa-angles-up", "NEONHOME.IP.Short", () => SpendIPApp.open(selectedCharacter()));
   if (Settings.get("deckTab") !== false && game.user.isGM) button("neon-home-dive", "fa-solid fa-network-wired", "NEONHOME.Dive.Short", () => DiveApp.open());
   if (SocialOps.on) button("neon-home-patchwork", "fa-solid fa-seedling", "NEONHOME.Social.Short", () => SocialApp.open());
+  if (HeatOps.on && game.user.isGM) button("neon-home-heat", "fa-solid fa-fire", "NEONHOME.Heat.Short", () => HeatApp.open());
 });
 
 /** A home button in the left toolbar's Token Controls. v12 passes an array, v13 an object. */
@@ -892,6 +918,20 @@ Hooks.on(`${MODULE_ID}.socialChanged`, () => {
   SocialApp.refresh();
   if (!SocialOps.on) SocialApp.instance?.close();
 });
+
+/* ------------------------------------------ */
+/*  Trace & Heat, and Night City Messenger    */
+/* ------------------------------------------ */
+
+// the GM's tracker and a character's bands (on the Cyberdeck tab) follow the record
+Hooks.on(`${MODULE_ID}.heatChanged`, () => {
+  HeatApp.refresh();
+  if (!HeatOps.on) HeatApp.instance?.close();
+  HomeApp.refresh();
+});
+// the trace feed (the GM's client) and the terminals' heat command (everyone's), once the Messenger's API is up
+Hooks.once(`${NC_MESSENGER}.apiReady`, () => MessengerBridge.start());
+Hooks.once("ready", () => MessengerBridge.start());
 
 // Night City Messenger: an "Open in Patchwork" button under the mail Patchwork sent.
 const patchworkMail = () => SocialMsg.buttons((messageId) => SocialOps.state.mail[messageId] ?? null, (post) => SocialApp.open({ post }), L("NEONHOME.Social.Mail.Open"));
