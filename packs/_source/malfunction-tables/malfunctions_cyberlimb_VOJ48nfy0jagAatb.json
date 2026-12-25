@@ -9,7 +9,7 @@
       "_id": "BHmO1C44RZfzM2MS",
       "_key": "!tables.results!VOJ48nfy0jagAatb.BHmO1C44RZfzM2MS",
       "type": "text",
-      "text": "Dead option: one of the limb's options is switched off and can't be used; one already deployed (a Popup Weapon) can't be retracted. <em>(For 1 minute)</em>",
+      "description": "Dead option: one of the limb's options is switched off and can't be used; one already deployed (a Popup Weapon) can't be retracted. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "tKIDpXq3G2ZSqT26",
       "_key": "!tables.results!VOJ48nfy0jagAatb.tKIDpXq3G2ZSqT26",
       "type": "text",
-      "text": "Nervous tic: the limb gives your intentions away: -2 to Social Skill Checks. <em>(For 1 minute)</em>",
+      "description": "Nervous tic: the limb gives your intentions away: -2 to Social Skill Checks. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "ItYuEJNPPnepZhNm",
       "_key": "!tables.results!VOJ48nfy0jagAatb.ItYuEJNPPnepZhNm",
       "type": "text",
-      "text": "Motion glitch: make a DV15 Concentration Check or drop a held item (cyberarm) or fall prone (cyberleg). <em>(Right away)</em>",
+      "description": "Motion glitch: make a DV15 Concentration Check or drop a held item (cyberarm) or fall prone (cyberleg). <em>(Right away)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "M0o2j0id2nOXYw6y",
       "_key": "!tables.results!VOJ48nfy0jagAatb.M0o2j0id2nOXYw6y",
       "type": "text",
-      "text": "Microfractures: a Critical Success on a Check made with the limb gives you the Torn Muscle Critical Injury. <em>(For 1 hour)</em>",
+      "description": "Microfractures: a Critical Success on a Check made with the limb gives you the Torn Muscle Critical Injury. <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "1u9VHj2uNbFCYvlV",
       "_key": "!tables.results!VOJ48nfy0jagAatb.1u9VHj2uNbFCYvlV",
       "type": "text",
-      "text": "Too much force: the limb lashes out at the nearest target, as a Brawling Attack. <em>(Right away)</em>",
+      "description": "Too much force: the limb lashes out at the nearest target, as a Brawling Attack. <em>(Right away)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "JCZxIlx7ygYR8XyN",
       "_key": "!tables.results!VOJ48nfy0jagAatb.JCZxIlx7ygYR8XyN",
       "type": "text",
-      "text": "Locking joints: a cyberarm can't pick up or drop anything; a cyberleg gives -1 MOVE (minimum 1). <em>(For 1 minute)</em>",
+      "description": "Locking joints: a cyberarm can't pick up or drop anything; a cyberleg gives -1 MOVE (minimum 1). <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

@@ -30,7 +30,7 @@ for (const key of TABLE_KEYS) {
       _id: rid,
       _key: `!tables.results!${tableId}.${rid}`,
       type: "text",
-      text: `${text} <em>(${DURATION[duration]})</em>`,
+      description: `${text} <em>(${DURATION[duration]})</em>`,
       img: "icons/svg/hazard.svg",
       range: [i + 1, i + 1],
       weight: 1,

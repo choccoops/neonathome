@@ -80,7 +80,9 @@ globalThis.Handlebars = Handlebars;
 globalThis.CONST = { ACTIVE_EFFECT_MODES: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, OVERRIDE: 5 } };
 globalThis.ui = { notifications: { info() {}, warn() {}, error() {} } };
 /** Hooks: registered handlers are kept so tests can call them. */
-const hooks = new Map();
+export const hooks = new Map();
+/** Hooks.once handlers, kept apart: callHook doesn't run them. */
+export const onceHooks = new Map();
 let hookId = 0;
 globalThis.Hooks = {
   on(name, fn) {
@@ -94,7 +96,10 @@ globalThis.Hooks = {
     const i = list.findIndex((fn) => fn === id || fn.hookId === id);
     if (i >= 0) list.splice(i, 1);
   },
-  once() {},
+  once(name, fn) {
+    if (!onceHooks.has(name)) onceHooks.set(name, []);
+    onceHooks.get(name).push(fn);
+  },
   callAll() {}
 };
 /** Call every handler for a hook; returns false if any did (as Foundry's Hooks.call does). */
@@ -166,7 +171,7 @@ globalThis.Roll = class Roll {
 };
 
 /**
- * Foundry v12's ApplicationV2, as far as subclasses can trip over it: these are getters with no
+ * Foundry v13's ApplicationV2, as far as subclasses can trip over it: these are getters with no
  * setter, so a subclass assigning to one (this.state = ...) throws, as it does in Foundry.
  */
 class ApplicationV2 {
@@ -218,7 +223,7 @@ globalThis.foundry = {
 
 const users = [{ id: "gm", name: "GM", isGM: true, active: true }, { id: "p1", name: "Player", isGM: false, active: true }];
 globalThis.game = {
-  release: { generation: 12 },
+  release: { generation: 13 },
   system: { id: "cyberpunk-red-core", title: "Cyberpunk RED - CORE" },
   i18n: {
     lang: "en",
@@ -252,14 +257,17 @@ globalThis.game = {
 /*  Documents                                 */
 /* ------------------------------------------ */
 
-/** As Foundry v12's Document#getFlag: a scope that isn't core, world, the system or an active module throws. */
+/** As Foundry v13's Document#getFlag: a scope that isn't core, world, the system or an active module throws. */
 function checkScope(scope) {
   if (["core", "world", game.system.id].includes(scope) || game.modules.get(scope)?.active) return;
   throw new Error(`Flag scope "${scope}" is not valid or not currently active`);
 }
 
 function flagMethods(doc) {
-  doc.getFlag = (scope, key) => doc.flags?.[scope]?.[key];
+  doc.getFlag = (scope, key) => {
+    checkScope(scope);
+    return doc.flags?.[scope]?.[key];
+  };
   doc.setFlag = async (scope, key, value) => {
     doc.flags[scope] ??= {};
     doc.flags[scope][key] = clone(value);
@@ -270,6 +278,9 @@ function flagMethods(doc) {
   doc.isOwner = true;
   doc.testUserPermission = () => true;
 }
+
+/** Where CPR 0.93 keeps (and only looks for) what's installed in an item on the move. */
+const treeOf = (item) => item.flags?.[game.system.id]?.cprInstallTree;
 
 export function makeItem(actor, data) {
   const item = { effects: [], flags: {}, img: "icons/svg/item-bag.svg", ...clone(data) };
@@ -295,7 +306,10 @@ export function makeItem(actor, data) {
   for (const e of item.effects ?? []) {
     const doc = { disabled: false, flags: {}, ...clone(e) };
     doc.id = doc._id ??= randomID();
-    doc.getFlag = (scope, key) => doc.flags?.[scope]?.[key];
+    doc.getFlag = (scope, key) => {
+    checkScope(scope);
+    return doc.flags?.[scope]?.[key];
+  };
     effects.set(doc.id, doc);
   }
   item.effects = effects;
@@ -333,13 +347,27 @@ export function makeItem(actor, data) {
     const ids = list.map((i) => i.id);
     item.system.installedItems.list = item.system.installedItems.list.filter((id) => !ids.includes(id));
   };
-  item.recursiveGetAllInstalledItems = () => installed();
-  // CPR brings loaded ammo along as an empty stack (the rounds stay in the magazine).
-  item.createInstalledObjectData = () => installed().map((i) => {
-    const o = i.toObject();
-    if (o.type === "ammo") o.system.amount = 0;
-    return o;
-  });
+  item.recursiveGetAllInstalledItems = () => installed().flatMap((i) => [i, ...(i.system.installedItems ? i.recursiveGetAllInstalledItems() : [])]);
+  // CPR brings loaded ammo along as an empty stack (the rounds stay in the magazine). Every level's
+  // contents are in the system's own flag scope, and nothing installed gives undefined.
+  item.createInstalledObjectData = () => {
+    const tree = installed().map((i) => {
+      const o = i.toObject();
+      if (o.type === "ammo") o.system.amount = 0;
+      const inner = i.createInstalledObjectData();
+      if (inner) setProperty(o, `flags.${game.system.id}.cprInstallTree`, inner);
+      return o;
+    });
+    return tree.length ? tree : undefined;
+  };
+  // CPR 0.93.2: from the install tree, else from the world's items, stopping on an id that isn't one.
+  item.createInstalledItemsOnActor = async (imported = false) => {
+    const list = imported ? treeOf(item) : item.system.installedItems.list.map((id) => game.items.get(id).toObject());
+    const inner = list.length ? await actor.createEmbeddedDocuments("Item", clone(list), { createInstalled: false }) : [];
+    for (const i of inner) if (i.system?.installedItems?.list?.length) await i.createInstalledItemsOnActor(!!treeOf(i));
+    if (treeOf(item)) delete item.flags[game.system.id].cprInstallTree;
+    item.system.installedItems.list = inner.map((i) => i.id);
+  };
   registry.set(item.uuid, item);
   return item;
 }
@@ -373,7 +401,8 @@ export function makeActor(data, items = []) {
     setProperty(actor, `system.externalData.${key}.id`, id ?? "");
   };
   actor.canHoldWeapon = () => true;
-  actor.createEmbeddedDocuments = async (type, list) => {
+  // As CPR 0.93.2's CPRActor#createEmbeddedDocuments: its own default options go once any are passed.
+  actor.createEmbeddedDocuments = async (type, list, context = { createInstalled: true }) => {
     if (type === "ActiveEffect") {
       return list.map((data) => {
         const e = { ...clone(data), id: randomID() };
@@ -394,17 +423,28 @@ export function makeActor(data, items = []) {
       });
     }
     const created = [];
-    for (const data of list) {
-      const tree = data.flags?.cprInstallTree;
-      if (tree) delete data.flags.cprInstallTree;
+    for (const data of list.filter((i) => !i.system?.core)) {
       const { _id, ...rest } = data;
       const item = makeItem(actor, rest);
       actor.items.set(item.id, item);
-      if (tree) {
-        const inner = await actor.createEmbeddedDocuments("Item", tree);
-        item.system.installedItems.list = inner.map((i) => i.id);
-      }
       created.push(item);
+    }
+    const handled = new Set();
+    if (context.createInstalled) {
+      for (const item of created) {
+        if (!item.system?.installedItems?.list?.length) continue;
+        handled.add(item.id);
+        await item.createInstalledItemsOnActor(!!treeOf(item));
+      }
+    }
+    // weapons, armor and clothing get copies of the upgrades their list names, options or not
+    for (const item of created) {
+      const ids = item.system?.installedItems?.list ?? [];
+      if (handled.has(item.id) || !["weapon", "armor", "clothing"].includes(item.type) || !ids.length) continue;
+      const sources = treeOf(item)?.length ? treeOf(item) : ids.map((id) => game.items.get(id) ?? actor.items.get(id)).filter(Boolean).map((i) => i.toObject());
+      if (!sources.length) continue;
+      const copies = await actor.createEmbeddedDocuments("Item", clone(sources), { keepId: false });
+      item.system.installedItems.list = copies.map((i) => i.id);
     }
     return created;
   };

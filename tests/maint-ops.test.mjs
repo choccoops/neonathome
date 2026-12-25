@@ -181,7 +181,7 @@ test("a malfunction rolls the item's table, lasts its time, and its card can act
 test("the GM's world table, when imported and edited, gives the text", async () => {
   asUser(true);
   const actor = gearhead();
-  game.tables = [{ getFlag: (s, k) => (k === "malfunction" ? "weapon" : null), results: [{ range: [1, 1], text: "Your own words." }] }];
+  game.tables = [{ getFlag: (s, k) => (k === "malfunction" ? "weapon" : null), results: [{ range: [1, 1], description: "Your own words." }] }];
   try {
     assert.equal(MaintOps.result("weapon", 1).text, "Your own words.");
     assert.equal(MaintOps.result("weapon", 1).duration, "minute");
@@ -417,7 +417,7 @@ test("dropping into an Item Piles pile takes the attachments along, and picking 
     const [found] = await finder.createEmbeddedDocuments("Item", [data]);
     let rebuilt = null;
     found.createInstalledItemsOnActor = async (imported) => {
-      rebuilt = { imported, tree: found.flags.cprInstallTree };
+      rebuilt = { imported, tree: found.flags["cyberpunk-red-core"].cprInstallTree };
     };
     await MaintOps.restoreDropped(found);
     assert.equal(rebuilt.imported, true);
@@ -519,7 +519,7 @@ test("Cyberpunk RED's container (and mook, demon, Black ICE) create hands back t
       Object.assign(this, data);
     }
 
-    // as Cyberpunk RED 0.92: makes the actor, returns nothing
+    // as Cyberpunk RED: makes the actor, returns nothing
     static async create(data) {
       const doc = new Container(data);
       made.push(doc);
@@ -755,7 +755,6 @@ test("the lost-limb prompt shows the chosen side's cyberware and ticks what the 
   await MaintOps._askLimb(actor, "arm", "R", MaintOps.held(actor), MaintOps.severedChrome(actor, "arm"), []);
   const { content, render } = dialogs.shown[0];
   // a small stand-in for the dialog's form, built from its content
-  globalThis.HTMLElement ??= class {};
   const input = (name, value) => ({ name, value, checked: /checked/.test(content.split(`value="${value}"`)[1]?.slice(0, 10) ?? ""), disabled: false });
   const rows = [...content.matchAll(/<label class="nah-check" (data-(hands|side))="([^"]+)"><input type="checkbox" name="(\w+)" value="([^"]+)"/g)]
     .map((m) => ({ dataset: m[2] === "hands" ? { hands: m[3] } : { side: m[3] }, hidden: false, input: input(m[4], m[5]), querySelector() { return this.input; } }));
@@ -765,8 +764,8 @@ test("the lost-limb prompt shows the chosen side's cyberware and ticks what the 
     querySelector: (sel) => (sel === "[name=side]" ? select : sel === ".nah-no-chrome" ? none : null),
     querySelectorAll: (sel) => rows.filter((r) => (sel === "[data-hands]" ? r.dataset.hands : r.dataset.side))
   };
-  const root = Object.assign(new HTMLElement(), { querySelector: (sel) => (sel === "form" ? form : null) });
-  render(null, root);
+  const root = { querySelector: (sel) => (sel === "form" ? form : null) };
+  render(null, { element: root });
   const shown = () => rows.filter((r) => r.dataset.side && !r.hidden).map((r) => r.input.value);
   assert.deepEqual(shown(), ["armR", "glove"], "the right side");
   assert.equal(rows.find((r) => r.input.value === "pistol").input.checked, true, "a two-handed weapon goes");

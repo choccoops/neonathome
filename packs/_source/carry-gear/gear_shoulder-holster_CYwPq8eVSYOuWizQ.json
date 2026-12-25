@@ -11,10 +11,6 @@
       "value": "<p>Cannot be equipped when wearing Light Armorjack, Medium Armorjack, Heavy Armorjack, Flak Armor or Metal Gear.</p><p>Adds four carry slots specifically for pistols and two slots specifically for pistol ammo. Only one of these can be worn at a time.</p><p>Weapons and ammo carried this way cannot be concealed.</p>"
     },
     "favorite": false,
-    "source": {
-      "book": "Homebrew: Armor & Carrying 2.0",
-      "page": 0
-    },
     "revealed": true,
     "usage": "equipped",
     "isElectronic": false,
@@ -37,7 +33,13 @@
       "list": [],
       "usedSlots": 0,
       "slots": 0
-    }
+    },
+    "sources": [
+      {
+        "book": "Homebrew: Armor & Carrying 2.0",
+        "page": 0
+      }
+    ]
   },
   "effects": [],
   "flags": {
@@ -67,7 +69,7 @@
   },
   "_stats": {
     "systemId": "cyberpunk-red-core",
-    "systemVersion": "0.92.4",
-    "coreVersion": "12.331"
+    "systemVersion": "0.93.2",
+    "coreVersion": "13.351"
   }
 }

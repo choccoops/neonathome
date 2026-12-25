@@ -190,8 +190,8 @@ test("with Condition Lab & Triggler, its condition is applied and removed, with 
   }
 });
 
-test("without Condition Lab & Triggler, effects it left behind don't break the check (Foundry v12)", async () => {
-  // Foundry v12's getFlag throws for an inactive module's scope (the mock does too).
+test("without Condition Lab & Triggler, effects it left behind don't break the check (an inactive scope)", async () => {
+  // Foundry's getFlag throws for an inactive module's scope (the mock does too).
   const CLT = "condition-lab-triggler";
   assert.equal(game.modules.get(CLT)?.active, undefined);
   const { actor } = setup();

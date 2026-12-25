@@ -11,10 +11,6 @@
       "value": "<p>Adds two carry slots specifically for ammo to your armor.</p>"
     },
     "favorite": false,
-    "source": {
-      "book": "Homebrew: Armor & Carrying 2.0",
-      "page": 0
-    },
     "revealed": true,
     "usage": "installed",
     "isElectronic": false,
@@ -32,11 +28,6 @@
     "type": "armor",
     "handsReq": 0,
     "modifiers": {
-      "Wardrobe & Style": {
-        "isSituational": false,
-        "onByDefault": false,
-        "value": null
-      },
       "attackmod": {
         "isSituational": false,
         "onByDefault": false,
@@ -44,11 +35,6 @@
         "type": "modifier"
       },
       "bodySp": {
-        "isSituational": false,
-        "onByDefault": false,
-        "value": null
-      },
-      "cool": {
         "isSituational": false,
         "onByDefault": false,
         "value": null
@@ -114,7 +100,13 @@
       "list": [],
       "usedSlots": 0,
       "slots": 0
-    }
+    },
+    "sources": [
+      {
+        "book": "Homebrew: Armor & Carrying 2.0",
+        "page": 0
+      }
+    ]
   },
   "effects": [],
   "flags": {
@@ -148,7 +140,7 @@
   },
   "_stats": {
     "systemId": "cyberpunk-red-core",
-    "systemVersion": "0.92.4",
-    "coreVersion": "12.331"
+    "systemVersion": "0.93.2",
+    "coreVersion": "13.351"
   }
 }

@@ -1,4 +1,4 @@
-import { MODULE_ID, NEON_HUB_ID, ITEM_PILES_ID, CHECKED } from "../constants.js";
+import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID, ITEM_PILES_ID, CHECKED } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
@@ -6,6 +6,7 @@ import { HomeOps, RuleBlock } from "./ops.js";
 import { Downtime } from "./downtime.js";
 import { HomeStore } from "./store.js";
 import { itemFlag } from "../data/item-flag.js";
+import { getInstallTree, currentTree, emptyInstalled } from "../data/install-tree.js";
 import { traumaMap, placeInjury } from "../data/injuries.js";
 import { flatten, HAND_OPTION } from "../data/cyberware.js";
 import {
@@ -24,7 +25,7 @@ function markDestroyed(data) {
   data.flags ??= {};
   const ours = (data.flags[MODULE_ID] ??= {});
   ours.item = { ...(ours.item ?? {}), condition: "destroyed", hidden: false, malfunction: null };
-  for (const inner of [...(data.flags.cprInstallTree ?? []), ...(ours.dropTree ?? [])]) markDestroyed(inner);
+  for (const inner of [...(getInstallTree(data) ?? []), ...(ours.dropTree ?? [])]) markDestroyed(inner);
   return data;
 }
 
@@ -279,7 +280,7 @@ export const MaintOps = {
     if (!res) return null;
     const world = this.worldTable(table);
     const row = world?.results?.find?.((r) => r.range?.[0] <= roll && roll <= r.range?.[1]);
-    const text = row ? String(row.description ?? row.text ?? row.name ?? "") : "";
+    const text = row ? String(row.description || row.name || "") : "";
     return { ...res, text: text || res.text, custom: !!text };
   },
 
@@ -667,9 +668,9 @@ export const MaintOps = {
     data.flags ??= {};
     data.flags[MODULE_ID] = { ...(data.flags[MODULE_ID] ?? {}), dropped: true };
     if (item.system?.installedItems?.list?.length && typeof item.createInstalledObjectData === "function") {
-      data.flags[MODULE_ID].dropTree = item.createInstalledObjectData();
-      data.system.installedItems.list = [];
-      data.system.installedItems.usedSlots = 0;
+      const tree = item.createInstalledObjectData();
+      emptyInstalled(data);
+      data.flags[MODULE_ID].dropTree = tree;
     }
     if (destroyed) markDestroyed(data);
     return data;
@@ -786,10 +787,8 @@ export const MaintOps = {
       content,
       classes: ["neon-home-dialog"],
       rejectClose: false,
-      // v12 passes the dialog's HTML element, v13 the dialog itself
-      render: (event, arg) => {
-        const root = arg instanceof HTMLElement ? arg : arg?.element ?? event?.target?.element;
-        const form = root?.querySelector("form") ?? root;
+      render: (event, dialog) => {
+        const form = dialog.element.querySelector("form") ?? dialog.element;
         const select = form?.querySelector("[name=side]");
         if (!select) return;
         const sync = () => {
@@ -883,7 +882,8 @@ export const MaintOps = {
     if (game.itempiles?.API?.isValidItemPile?.(actor)) return;
     const rebuild = tree && typeof item.createInstalledItemsOnActor === "function";
     const update = { [`flags.${MODULE_ID}.-=dropped`]: null, [`flags.${MODULE_ID}.-=dropTree`]: null };
-    if (rebuild) update["flags.cprInstallTree"] = tree;
+    // (what was dropped before Cyberpunk RED 0.93 has its nested trees where 0.92 kept them)
+    if (rebuild) update[`flags.${SYSTEM_ID}.cprInstallTree`] = currentTree(foundry.utils.deepClone(tree));
     await item.update(update, { [MODULE_ID]: { [CHECKED]: true } });
     if (rebuild) await item.createInstalledItemsOnActor(true);
   },

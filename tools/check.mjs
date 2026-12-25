@@ -52,6 +52,28 @@ for (const key of used) {
   if (!defined.has(key) && !isPrefix) fail(`lang/en.json is missing ${key}`);
 }
 
+// Nothing from before Foundry v13 and Cyberpunk RED 0.93: these fail without an error there
+const GONE = [
+  [/["'`]renderChatMessage["'`]/, "use renderChatMessageHTML"],
+  [/["'`]render(Actor|Item)Sheet["'`]/, "use render(Actor|Item)SheetV2"],
+  [/get(Actor|Item)SheetHeaderButtons/, "use getHeaderControls(Actor|Item)SheetV2"],
+  [/html\??\.\[0\]|html\[0\]/, "hooks pass elements, not jQuery"],
+  [/flags\.cprInstallTree/, "use scripts/data/install-tree.js"],
+  [/\bsystem\.source\b/, "system.sources is a list"],
+  [/release\.generation|\bV12\b/, "Foundry v13 only"],
+  [/getFlag\((MMUTON_WEIGHT_ID|VAS_ID|["'`]mmutons)/, "getFlag throws when that module is off: read flags"]
+];
+for (const file of scripts) {
+  if (file.endsWith("install-tree.js")) continue; // it reads the old place on purpose
+  const src = await readFile(file, "utf8");
+  for (const [re, why] of GONE) if (re.test(src)) fail(`${path.relative(root, file)}: ${re.source}: ${why}`);
+}
+for (const file of json) {
+  if (!file.includes(`${path.sep}_source${path.sep}`)) continue;
+  const doc = JSON.parse(await readFile(file, "utf8"));
+  if (doc.system?.source || doc.flags?.cprInstallTree || doc.results?.some((r) => "text" in r)) fail(`${path.relative(root, file)}: old item or table data (npm run build:tables, tools/migrate-packs-v13.mjs)`);
+}
+
 console.log(`${scripts.length} scripts, ${json.length} JSON files, ${used.size} localization keys checked`);
 if (failed) {
   console.error(`${failed} problem(s)`);

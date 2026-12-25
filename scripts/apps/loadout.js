@@ -1,4 +1,4 @@
-import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
+import { MODULE_ID, TEMPLATE_PATH, MMUTON_WEIGHT_ID } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
@@ -192,7 +192,7 @@ export const Loadout = {
     if (store) {
       const items = store.doc.items.filter((i) => !["skill", "role", "criticalInjury"].includes(i.type) && !CPR.isInstalled(i) && !isLifestyle(i));
       const cargo = store.doc === stash ? null : computeWeight(Array.from(store.doc.items), weightRules, {
-        moduleId: MODULE_ID, vehicle: true, actorInstalled: Array.from(store.doc.system?.installedItems?.list ?? []), cargo: Number(store.doc.getFlag(MODULE_ID, "cargo")) || Number(store.doc.getFlag("mmutons-cyberpunk-red-weight-system", "vehicleCapacity")) || null
+        moduleId: MODULE_ID, vehicle: true, actorInstalled: Array.from(store.doc.system?.installedItems?.list ?? []), cargo: Number(store.doc.getFlag(MODULE_ID, "cargo")) || Number(store.doc.flags?.[MMUTON_WEIGHT_ID]?.vehicleCapacity) || null
       });
       storeCtx = {
         uuid: store.uuid,

@@ -9,7 +9,7 @@
       "_id": "gThOqnBSxVF21kF0",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.gThOqnBSxVF21kF0",
       "type": "text",
-      "text": "Won't start: every start needs a DV15 Vehicle Tech Check, or it fails and the Action is wasted. <em>(For 1 day)</em>",
+      "description": "Won't start: every start needs a DV15 Vehicle Tech Check, or it fails and the Action is wasted. <em>(For 1 day)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "VDK6xdbYIWqJzQTy",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.VDK6xdbYIWqJzQTy",
       "type": "text",
-      "text": "Chaos: radio, lights, horn, wipers and other extras switch on at random. <em>(For 1 minute)</em>",
+      "description": "Chaos: radio, lights, horn, wipers and other extras switch on at random. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "FUkfItmjgA2GhdaX",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.FUkfItmjgA2GhdaX",
       "type": "text",
-      "text": "Smoking engine: Combat and Narrative speed are halved (round up). <em>(For 1 hour)</em>",
+      "description": "Smoking engine: Combat and Narrative speed are halved (round up). <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "Ffg0C81XqYPFrIs0",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.Ffg0C81XqYPFrIs0",
       "type": "text",
-      "text": "Stalling: the GM can call for a DV15 Vehicle Tech Check; on a failure it stalls and takes an Action to restart. <em>(For 1 day)</em>",
+      "description": "Stalling: the GM can call for a DV15 Vehicle Tech Check; on a failure it stalls and takes an Action to restart. <em>(For 1 day)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "RxBBmp7g0KEJQOXc",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.RxBBmp7g0KEJQOXc",
       "type": "text",
-      "text": "Stiff controls: -2 to Checks to drive or pilot it. <em>(For 1 hour)</em>",
+      "description": "Stiff controls: -2 to Checks to drive or pilot it. <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "c2qV3SuOP1j4W4NX",
       "_key": "!tables.results!TsrpSgoxeZ6kYXfs.c2qV3SuOP1j4W4NX",
       "type": "text",
-      "text": "Brittle frame: attacks on it deal double damage, as if they hit a weak spot. <em>(For 1 hour)</em>",
+      "description": "Brittle frame: attacks on it deal double damage, as if they hit a weak spot. <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

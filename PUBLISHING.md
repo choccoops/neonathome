@@ -29,8 +29,8 @@ git push && git push --tags
 
 The build syntax-checks every script first and stops the release if one is broken.
 
-## Moving to Foundry v13
+## A new Cyberpunk RED version
 
-When the Cyberpunk RED team publishes their v13 release, install it, open each tab of the suite
-and the two settings windows, then set `"compatibility": { "minimum": "12", "verified": "13" }`
-and release. The data the module relies on is listed in the README.
+The data the module relies on is listed in the README. After reading the system's changelog: update
+`tests/helpers/foundry.mjs`, which stands in for the system, then the versions in `module.json`, the
+README and `tools/versions.mjs` (stamped on the compendiums), and run `npm run build:packs`.

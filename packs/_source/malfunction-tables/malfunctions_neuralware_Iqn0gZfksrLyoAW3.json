@@ -9,7 +9,7 @@
       "_id": "SO5bb8Y573wff9bv",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.SO5bb8Y573wff9bv",
       "type": "text",
-      "text": "Junk data: -4 to Concentration Checks. <em>(For 1 day)</em>",
+      "description": "Junk data: -4 to Concentration Checks. <em>(For 1 day)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "mSH7yTZ4MUhmXqeU",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.mSH7yTZ4MUhmXqeU",
       "type": "text",
-      "text": "Power surge: a random Neuralware option switches on or off; switching it back takes an Action. <em>(Right away)</em>",
+      "description": "Power surge: a random Neuralware option switches on or off; switching it back takes an Action. <em>(Right away)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "ENFvCtjbivIurq4w",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.ENFvCtjbivIurq4w",
       "type": "text",
-      "text": "Skull pain: before each Check, succeed at a DV13 Concentration Check or that Check fails. <em>(For 1 Round)</em>",
+      "description": "Skull pain: before each Check, succeed at a DV13 Concentration Check or that Check fails. <em>(For 1 Round)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "NaF21brIsbnnjaSW",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.NaF21brIsbnnjaSW",
       "type": "text",
-      "text": "Intoxicated: -2 to all Checks. <em>(For 1 minute)</em>",
+      "description": "Intoxicated: -2 to all Checks. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "4Dx4qYB9PrO0oRXx",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.4Dx4qYB9PrO0oRXx",
       "type": "text",
-      "text": "Fog: -1 to INT-based Skill Checks. <em>(For 1 hour)</em>",
+      "description": "Fog: -1 to INT-based Skill Checks. <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "hfzLGgwgdP2bySDs",
       "_key": "!tables.results!Iqn0gZfksrLyoAW3.hfzLGgwgdP2bySDs",
       "type": "text",
-      "text": "Scrambled speech: you can only speak gibberish. <em>(For 1 minute)</em>",
+      "description": "Scrambled speech: you can only speak gibberish. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

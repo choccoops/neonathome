@@ -2,15 +2,15 @@
   "id": "cpr-neon-at-home",
   "title": "Neon At Home: Loadout, Cyberdeck, Vehicle Bay, Weaponbench, Maintenance, Downtime, Biomonitor, Perk Tree & Spend IP for Cyberpunk RED",
   "description": "A character's home suite for Cyberpunk RED - CORE: a Loadout with carry slots by armor class, armor upgrades, weight and a home stash; a Cyberdeck tab for the netrunner's quickhacks, Programs and Hardware (Unification Era); a Vehicle Bay with bays from the character's home; a Weaponbench for attachments; Maintenance from the Breaking Your Stuff DLC; Downtime actions from the core rulebook, spending Neon Hub's downtime; a Biomonitor for HP, injuries, cyberware, Humanity, Empathy tiers and Syndromes; a Perk Tree for the Unification Era Perk System, each perk an effect on the sheet; and Spend IP, for buying Skills, Role Abilities, Roles and new specialty Skills with Improvement Points.",
-  "version": "1.32.0",
+  "version": "1.33.0",
   "authors": [
     {
       "name": "Neon At Home contributors"
     }
   ],
   "compatibility": {
-    "minimum": "12",
-    "verified": "12"
+    "minimum": "13",
+    "verified": "13"
   },
   "relationships": {
     "systems": [
@@ -18,8 +18,8 @@
         "id": "cyberpunk-red-core",
         "type": "system",
         "compatibility": {
-          "minimum": "0.92",
-          "verified": "0.92.4"
+          "minimum": "0.93.0",
+          "verified": "0.93.2"
         }
       }
     ],
@@ -30,11 +30,6 @@
         "reason": "Vehicle bays come from the parking of the character's Neon Hub home or household; maintenance months follow its Rent Day; downtime actions spend its downtime credits."
       },
       {
-        "id": "mmutons-cyberpunk-red-vas",
-        "type": "module",
-        "reason": "Vehicle actors on MMuton's Vehicle Actor Sheet show their crew seats, mounted weapons and upgrades in the Vehicle Bay."
-      },
-      {
         "id": "cpr-neon-combat-manager",
         "type": "module",
         "reason": "Encumbered and Overloaded become Neon Conditions: in its Condition Lab and token HUD, and applied through it."
@@ -42,11 +37,18 @@
       {
         "id": "item-piles",
         "type": "module",
+        "compatibility": {
+          "minimum": "3.2.33"
+        },
         "reason": "Items a character drops (a lost hand, a malfunction) land in a pile beside their token."
       },
       {
         "id": "night-city-messenger",
         "type": "module",
+        "compatibility": {
+          "minimum": "2.6.0",
+          "verified": "2.6.1"
+        },
         "reason": "Patchwork's stories arrive in a character's Agent, and friends on Patchwork swap contact cards."
       }
     ]

@@ -238,17 +238,18 @@ test("the Spend IP window renders the dossier, Roles, categories and new-skill c
 
 test("the sheet header: no buttons by default (they're macros), Home only, or all four", async () => {
   const a = character("Header", [], 0);
-  const sheet = { actor: a };
+  const sheet = { document: a };
   const labels = () => {
-    const buttons = [{ label: "Close", class: "close" }];
-    callHook("getActorSheetHeaderButtons", sheet, buttons);
-    return buttons.map((b) => b.label);
+    const controls = [{ label: "Close", icon: "x", action: "close" }];
+    callHook("getHeaderControlsActorSheetV2", sheet, controls);
+    assert.ok(controls.every((c) => c.icon && c.action));
+    return controls.map((c) => c.label);
   };
   assert.deepEqual(labels(), ["Close"]);
   await game.settings.set(M, "sheetButtons", "home");
   assert.deepEqual(labels(), ["NEONHOME.Short", "Close"]);
   await game.settings.set(M, "sheetButtons", "all");
-  assert.deepEqual(labels(), ["NEONHOME.IP.Short", "NEONHOME.Perks.Short", "NEONHOME.Bio.Short", "NEONHOME.Short", "Close"]);
+  assert.deepEqual(labels(), ["NEONHOME.Short", "NEONHOME.Bio.Short", "NEONHOME.Perks.Short", "NEONHOME.IP.Short", "Close"]);
   await game.settings.set(M, "sheetButtons", "none");
   assert.equal(game.i18n.localize("NEONHOME.IP.Short"), "Spend IP", "the button's label, not the shortfall warning");
 });

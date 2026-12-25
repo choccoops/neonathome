@@ -9,7 +9,7 @@
       "_id": "q63kLqQfqRL4NSS4",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.q63kLqQfqRL4NSS4",
       "type": "text",
-      "text": "A floor of a half-built hotel gives way under you. 6d6 damage (armor soaks it), and a Critical Injury to the Body.",
+      "description": "A floor of a half-built hotel gives way under you. 6d6 damage (armor soaks it), and a Critical Injury to the Body.",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "fvsMO2v88k6uxYdp",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.fvsMO2v88k6uxYdp",
       "type": "text",
-      "text": "A Voodoo Boys or BARGHEST patrol calls it trespassing. 6d6 damage (armor soaks it).",
+      "description": "A Voodoo Boys or BARGHEST patrol calls it trespassing. 6d6 damage (armor soaks it).",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "NGqhScWcdaMXrmMy",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.NGqhScWcdaMXrmMy",
       "type": "text",
-      "text": "A scav cell decides your chrome is worth more than their haul. 6d6 damage (armor soaks it).",
+      "description": "A scav cell decides your chrome is worth more than their haul. 6d6 damage (armor soaks it).",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "EgtxgcDETpDA1gxB",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.EgtxgcDETpDA1gxB",
       "type": "text",
-      "text": "Down a dead elevator shaft in the Grand Imperial Mall. A 30m fall when the ground gives: 6d6 damage (armor soaks it), unless a Grapple Hand or Gun, or a DV15 Athletics Check to grab the edge, saves you.",
+      "description": "Down a dead elevator shaft in the Grand Imperial Mall. A 30m fall when the ground gives: 6d6 damage (armor soaks it), unless a Grapple Hand or Gun, or a DV15 Athletics Check to grab the edge, saves you.",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "u1jTGVIjPpnoiuEP",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.u1jTGVIjPpnoiuEP",
       "type": "text",
-      "text": "Rot gas built up in a sealed parking garage. A pocket of toxic gas for a round, as a Vial of Biotoxin: beat DV15 Resist Torture/Drugs or take 3d6 straight to HP. An Anti-Smog Breathing Mask or an air supply keeps it off.",
+      "description": "Rot gas built up in a sealed parking garage. A pocket of toxic gas for a round, as a Vial of Biotoxin: beat DV15 Resist Torture/Drugs or take 3d6 straight to HP. An Anti-Smog Breathing Mask or an air supply keeps it off.",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "MiSw6yMcZUWV6a8o",
       "_key": "!tables.results!XC2Bqt7L4r58Vf0d.MiSw6yMcZUWV6a8o",
       "type": "text",
-      "text": "A Voodoo Boys power tap, live. A live wire: electrocuted for a round, 6d6 damage (armor soaks it).",
+      "description": "A Voodoo Boys power tap, live. A live wire: electrocuted for a round, 6d6 damage (armor soaks it).",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

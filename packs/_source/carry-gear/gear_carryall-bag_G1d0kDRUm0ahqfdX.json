@@ -11,10 +11,6 @@
       "value": "<p>Adds 10 carry slots.</p><p>If being searched for some reason, the bag will be checked.</p>"
     },
     "favorite": false,
-    "source": {
-      "book": "Homebrew: Armor & Carrying 2.0",
-      "page": 0
-    },
     "revealed": true,
     "usage": "equipped",
     "isElectronic": false,
@@ -37,7 +33,13 @@
       "list": [],
       "usedSlots": 0,
       "slots": 0
-    }
+    },
+    "sources": [
+      {
+        "book": "Homebrew: Armor & Carrying 2.0",
+        "page": 0
+      }
+    ]
   },
   "effects": [],
   "flags": {
@@ -61,7 +63,7 @@
   },
   "_stats": {
     "systemId": "cyberpunk-red-core",
-    "systemVersion": "0.92.4",
-    "coreVersion": "12.331"
+    "systemVersion": "0.93.2",
+    "coreVersion": "13.351"
   }
 }

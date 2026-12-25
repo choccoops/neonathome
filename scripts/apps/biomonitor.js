@@ -83,11 +83,8 @@ async function syndromeDialog(defaultTier) {
     content,
     classes: ["neon-home-dialog"],
     rejectClose: false,
-    // v12 passes the dialog's HTML element, v13 the dialog itself; the event's target is the dialog.
-    render: (event, arg) => {
-      const root = arg instanceof HTMLElement ? arg : arg?.element ?? event?.target?.element;
-      if (!root) return;
-      const form = root.querySelector("form") ?? root;
+    render: (event, dialog) => {
+      const form = dialog.element.querySelector("form") ?? dialog.element;
       const key = form.querySelector("[name=key]");
       const sync = () => {
         const k = key.value;

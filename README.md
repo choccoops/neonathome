@@ -42,13 +42,13 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 
 | Requirement | Version |
 | --- | --- |
-| Foundry VTT | v12 (built with v13+ APIs in mind) |
-| Cyberpunk RED - CORE | 0.92 (checked against the 0.92.4 source) |
+| Foundry VTT | v13 (1.32.0 is the last release for v12) |
+| Cyberpunk RED - CORE | 0.93 (checked against the 0.93.2 source) |
 | [Neon Hub](https://github.com/choccoops/neonredlanding) | optional: vehicle bays from the character's home or household |
-| [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) | optional: crew seats, mounted weapons and upgrades on vehicle actors |
+| [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) | optional: crew seats, mounted weapons and upgrades on vehicle actors. It has no Foundry v13 release yet; vehicles made with it still show in the Vehicle Bay with it off |
 | [MMuton's CPR Weight System](https://github.com/MMuton/MMutons-Cyberpunk-Red-Weight-System) | optional: item weights set there are used here |
-| [Item Piles](https://foundryvtt.com/packages/item-piles) | optional: what a lost hand (or a malfunction) drops lands in a pile beside the token |
-| [Night City Messenger](https://github.com/christinophrappuccino/night-city-messenger) | optional (2.5.0+): Patchwork's stories arrive in a character's Agent, and friends swap contact cards |
+| [Item Piles](https://foundryvtt.com/packages/item-piles) | optional (3.2.33+): what a lost hand (or a malfunction) drops lands in a pile beside the token |
+| [Night City Messenger](https://github.com/christinophrappuccino/night-city-messenger) | optional (2.6.0+): Patchwork's stories arrive in a character's Agent, and friends swap contact cards |
 
 ![The Loadout tab](docs/loadout.jpg)
 
@@ -77,8 +77,8 @@ Enable **Neon At Home** in your world. Updates come through Foundry's module upd
   Actors sidebar (Spend IP opens on the selected token's character, if it's yours).
 - The house button in the Token Controls toolbar, and the seedling beside it for Patchwork.
 - **Go home** on the chat card players get when downtime starts.
-- In a character sheet's header, if the GM turns them on (**Character sheet buttons**: Home only,
-  or all four). They're off by default, to leave the sheet's own buttons room.
+- In the menu at the top of a character sheet (the three dots), if the GM turns them on
+  (**Character sheet buttons**: Home only, or all four). They're off by default.
 - From a script: `game.modules.get("cpr-neon-at-home").api.open()` (or `.biomonitor()`,
   `.perkTree()`, `.spendIp()`).
 
@@ -410,9 +410,10 @@ an offline cyberarm, drops what that hand held: two-handed weapons always (one a
 them), everything if both arms are gone, and the GM is asked about one-handed items (and which arm,
 if that isn't known). With **Item Piles** on, dropped items land in a pile beside the token, with
 their attachments, which go back on when someone picks the item up, and the pile goes once it's
-empty; without it, they're simply no longer carried. Item Piles needs its System Specific settings
-for Cyberpunk RED (an actor class type, and `system.amount` as the item quantity attribute): Neon At
-Home says so when they're missing.
+empty; without it, they're simply no longer carried. Item Piles has
+no settings of its own for Cyberpunk RED on Foundry v13, so Neon At Home registers the system with it.
+A world that already has them keeps them, as does one the GM set up by hand (System Specific: an actor
+class type, and `system.amount` as the item quantity attribute); Neon At Home says so if they're missing.
 
 **Lost limbs and their cyberware.** A Dismembered Arm, Hand or Leg asks the GM which side was
 lost, and what comes off with it drops too (in the same pile): a cyberarm with every option in it,

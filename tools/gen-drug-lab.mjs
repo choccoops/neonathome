@@ -6,13 +6,14 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { MIXED_DRUGS, mixedDrugItem } from "../scripts/data/drugs.js";
+import { CORE_VERSION, SYSTEM_VERSION } from "./versions.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dest = path.join(root, "packs", "_source", "drug-lab");
 const MODULE_ID = "cpr-neon-at-home";
 const id = (s) => createHash("sha256").update(s).digest("base64").replace(/[^A-Za-z0-9]/g, "").slice(0, 16);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const stats = { systemId: "cyberpunk-red-core", systemVersion: "0.92.4", coreVersion: "12.331" };
+const stats = { systemId: "cyberpunk-red-core", systemVersion: SYSTEM_VERSION, coreVersion: CORE_VERSION };
 
 await rm(dest, { recursive: true, force: true });
 await mkdir(dest, { recursive: true });

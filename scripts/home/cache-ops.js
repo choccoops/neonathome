@@ -1,5 +1,6 @@
 import { MODULE_ID, NEON_HUB_ID } from "../constants.js";
 import { Settings } from "../settings.js";
+import { CPR } from "../cpr.js";
 import { HomeSocket } from "../socket.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { DiveOps, DIVE_FLAG } from "./dive-ops.js";
@@ -70,8 +71,7 @@ export const CacheOps = {
   _read(result) {
     const key = result?.flags?.[MODULE_ID]?.[PAYDATA_FLAG];
     const own = PAYDATA.some((p) => p.key === key) ? this._row(key) : null;
-    // v13 keeps a result's wording in name + description; v12 in text
-    const html = String(result?.description || result?.text || "");
+    const html = String(result?.description || "");
     const bold = /<(strong|b)>(.*?)<\/\1>/i.exec(html);
     const title = plain(result?.name) || (bold ? plain(bold[2]) : "");
     let body = plain(bold ? html.replace(bold[0], "") : html).replace(/^[\s.:]+/, "");
@@ -237,7 +237,7 @@ export const CacheOps = {
     let got;
     let verdict;
     if (placed?.documentName === "Item") {
-      const data = placed.toObject();
+      const data = CPR.copyData(placed);
       for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
       got = (await actor.createEmbeddedDocuments("Item", [data]))?.[0] ?? null;
       verdict = L("NEONHOME.Dive.Cache.placed", { name: esc(actor.name), cache: esc(cacheName), shard: esc(placed.name) });

@@ -9,7 +9,7 @@
       "_id": "UrrKgkfA9liEgaqU",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.UrrKgkfA9liEgaqU",
       "type": "text",
-      "text": "The wreck you're stripping shifts and pins you. 6d6 damage (armor soaks it), and a Critical Injury to the Body.",
+      "description": "The wreck you're stripping shifts and pins you. 6d6 damage (armor soaks it), and a Critical Injury to the Body.",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "oIASwsKG1HGSPiAE",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.oIASwsKG1HGSPiAE",
       "type": "text",
-      "text": "Wraiths raid the site. 6d6 damage (armor soaks it).",
+      "description": "Wraiths raid the site. 6d6 damage (armor soaks it).",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "dCf4VLoh2ye0qh5U",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.dCf4VLoh2ye0qh5U",
       "type": "text",
-      "text": "Fallout dust blown in from an old war site. High Level Radiation for 1d10 rounds: each, 2 damage straight to HP, as if Mildly On Fire. A Radiation Suit keeps it off.",
+      "description": "Fallout dust blown in from an old war site. High Level Radiation for 1d10 rounds: each, 2 damage straight to HP, as if Mildly On Fire. A Radiation Suit keeps it off.",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "wZgz93eANVG3l2j7",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.wZgz93eANVG3l2j7",
       "type": "text",
-      "text": "A sinkhole opens in a dry riverbed. A 30m fall when the ground gives: 6d6 damage (armor soaks it), unless a Grapple Hand or Gun, or a DV15 Athletics Check to grab the edge, saves you.",
+      "description": "A sinkhole opens in a dry riverbed. A 30m fall when the ground gives: 6d6 damage (armor soaks it), unless a Grapple Hand or Gun, or a DV15 Athletics Check to grab the edge, saves you.",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "2iMQS75ZancGyMrU",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.2iMQS75ZancGyMrU",
       "type": "text",
-      "text": "A dust storm, and no mask. A pocket of toxic gas for a round, as a Vial of Biotoxin: beat DV15 Resist Torture/Drugs or take 3d6 straight to HP. An Anti-Smog Breathing Mask or an air supply keeps it off.",
+      "description": "A dust storm, and no mask. A pocket of toxic gas for a round, as a Vial of Biotoxin: beat DV15 Resist Torture/Drugs or take 3d6 straight to HP. An Anti-Smog Breathing Mask or an air supply keeps it off.",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "6ybM58eC4tS9LIAH",
       "_key": "!tables.results!LbdkuwmNY7SSncGb.6ybM58eC4tS9LIAH",
       "type": "text",
-      "text": "A downed AV's power cell. A live wire: electrocuted for a round, 6d6 damage (armor soaks it).",
+      "description": "A downed AV's power cell. A live wire: electrocuted for a round, 6d6 damage (armor soaks it).",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

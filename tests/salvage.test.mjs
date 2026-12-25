@@ -209,7 +209,7 @@ test("a Critical Failure: nothing found, a peril with its damage; gear can keep 
 });
 
 test("the GM's own wording from an imported table", async () => {
-  const table = { getFlag: (s, k) => (s === M && k === "salvage" ? "2045.perils" : null), results: [{ range: [1, 1], text: "The official words." }] };
+  const table = { getFlag: (s, k) => (s === M && k === "salvage" ? "2045.perils" : null), results: [{ range: [1, 1], description: "The official words." }] };
   game.tables = [table];
   try {
     const rook = character("Rook", [["Solo", 4]]);

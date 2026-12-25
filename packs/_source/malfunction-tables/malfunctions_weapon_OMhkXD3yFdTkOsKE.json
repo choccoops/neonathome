@@ -9,7 +9,7 @@
       "_id": "SPqAJ68XzoWYgUOi",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.SPqAJ68XzoWYgUOi",
       "type": "text",
-      "text": "Dirty barrel or dull edge: it deals 1d6 less damage. <em>(For 1 minute)</em>",
+      "description": "Dirty barrel or dull edge: it deals 1d6 less damage. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "b0gtaOv5X24R5EVM",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.b0gtaOv5X24R5EVM",
       "type": "text",
-      "text": "Accident: ranged, the next Attack targets an ally within 6 m/yds of the target; melee, it slips and you drop it; a thrown explosive lands at your feet and goes off. <em>(Right away)</em>",
+      "description": "Accident: ranged, the next Attack targets an ally within 6 m/yds of the target; melee, it slips and you drop it; a thrown explosive lands at your feet and goes off. <em>(Right away)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "EnKAKU8lSIj2wRsV",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.EnKAKU8lSIj2wRsV",
       "type": "text",
-      "text": "Off target: -2 to the next Attack Check with it. <em>(Until it happens)</em>",
+      "description": "Off target: -2 to the next Attack Check with it. <em>(Until it happens)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "1aOt9xUo8JUSVrlz",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.1aOt9xUo8JUSVrlz",
       "type": "text",
-      "text": "Gunked up: it can't cause a Critical Injury through its damage roll. <em>(For 1 minute)</em>",
+      "description": "Gunked up: it can't cause a Critical Injury through its damage roll. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "S8y4tIkgdFVAwhQL",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.S8y4tIkgdFVAwhQL",
       "type": "text",
-      "text": "Jam: it jams after the next Attack Check, whatever its Quality; a thrown explosive lands without going off (it can be picked up again). <em>(Until it happens)</em>",
+      "description": "Jam: it jams after the next Attack Check, whatever its Quality; a thrown explosive lands without going off (it can be picked up again). <em>(Until it happens)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "lM6sHkplNeMhzLMb",
       "_key": "!tables.results!OMhkXD3yFdTkOsKE.lM6sHkplNeMhzLMb",
       "type": "text",
-      "text": "Neglected parts: a firearm's loaded ammunition is Destroyed Beyond Repair; a melee weapon or bow is Poor Quality (already Poor: Destroyed for 1 minute); a thrown explosive fizzles and is Destroyed Beyond Repair. <em>(For 1 minute)</em>",
+      "description": "Neglected parts: a firearm's loaded ammunition is Destroyed Beyond Repair; a melee weapon or bow is Poor Quality (already Poor: Destroyed for 1 minute); a thrown explosive fizzles and is Destroyed Beyond Repair. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

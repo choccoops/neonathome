@@ -215,10 +215,10 @@ export const LifeOps = {
     }
     if (ok) {
       await DowntimeOps._pay(actor, cost, label);
-      const data = doc.toObject();
+      const data = CPR.copyData(doc);
       for (const k of ["_id", "folder", "sort", "ownership", "_stats"]) delete data[k];
       if (data.system?.equipped) data.system.equipped = "owned";
-      await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
+      await actor.createEmbeddedDocuments("Item", [data], { createInstalled: true, [MODULE_ID]: { checked: true } });
     }
     await DowntimeOps._post(actor, res?.html ?? "", {
       icon: "fa-solid fa-truck-ramp-box", title: label, dv: s.check ? SOURCING_DV[category] : null, total: res?.total ?? null, ok,

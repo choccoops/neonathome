@@ -443,7 +443,7 @@ export const HomeOps = {
   },
 
   /**
-   * The Condition Lab & Triggler condition an effect carries. Read raw: Foundry v12's getFlag
+   * The Condition Lab & Triggler condition an effect carries. Read raw: Foundry's getFlag
    * throws for the scope of a module that isn't active.
    */
   _cltConditionId(effect) {

@@ -516,7 +516,7 @@ export class SocialApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!src) return;
     const Popout = Compat.ImagePopout;
     try {
-      (Compat.generation >= 13 ? new Popout({ src, window: { title: L("NEONHOME.Social.Title") } }) : new Popout(src, { title: L("NEONHOME.Social.Title") })).render(true);
+      new Popout({ src, window: { title: L("NEONHOME.Social.Title") } }).render(true);
     } catch (err) {
       console.warn(`${MODULE_ID} | Patchwork: the picture didn't open`, err);
     }

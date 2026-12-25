@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { TIERS, materialsItemData } from "../scripts/data/materials.js";
+import { CORE_VERSION, SYSTEM_VERSION } from "./versions.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dest = path.join(root, "packs", "_source", "tech-materials");
@@ -22,7 +23,7 @@ for (const tier of TIERS) {
     sort: (sort += 100),
     effects: [],
     ownership: { default: 0 },
-    _stats: { systemId: "cyberpunk-red-core", systemVersion: "0.92.4", coreVersion: "12.331" }
+    _stats: { systemId: "cyberpunk-red-core", systemVersion: SYSTEM_VERSION, coreVersion: CORE_VERSION }
   };
   await writeFile(path.join(dest, `gear_${tier}-tech-materials_${_id}.json`), `${JSON.stringify(doc, null, 2)}\n`);
 }
