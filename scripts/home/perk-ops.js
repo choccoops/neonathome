@@ -35,7 +35,7 @@ function category(key) {
 }
 
 /**
- * The Perk System (Chapter 16): buying perks with Perk Points, each owned perk an Active Effect on
+ * The Perk System (Chapter 17): buying perks with Perk Points, each owned perk an Active Effect on
  * the character (switched on and off from the sheet or the tree), the GM's awards, refunds and
  * confirmations, and perks switching off while a requirement isn't met.
  */

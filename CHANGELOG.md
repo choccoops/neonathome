@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.34.1
+
+Chapter numbers only; nothing plays differently.
+
+- **Rulebook citations follow the rebuilt Core Rules.** *Style Over All* is now Chapter 15, so Getting Better is Chapter 16,
+  Perks is Chapter 17 and Running the Dark Future is Chapter 18. The settings hints, the README and the code comments say so.
+  Older entries below keep the chapter numbers of their day.
+
 ## 1.34.0
 
 Works with **Neon Vehicles**, our vehicle sheet for Foundry v13. Checked with unit tests; untested at a live table.

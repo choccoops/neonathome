@@ -1,7 +1,7 @@
 /**
- * Living in 2070 (Cyberpunk: The Unification Era, Core Rules): training a Skill (Chapter 15),
+ * Living in 2070 (Cyberpunk: The Unification Era, Core Rules): training a Skill (Chapter 16),
  * sourcing gear (Chapter 12), making art (Chapter 13), bodysculpting and health plans (Chapter 08),
- * and Night Markets (Chapter 17). Pure: no Foundry calls.
+ * and Night Markets (Chapter 18). Pure: no Foundry calls.
  */
 import { int } from "./util.js";
 
@@ -11,7 +11,7 @@ const WEEK = 10080;
 const MONTH = 43200;
 
 /* ------------------------------------------ */
-/*  Training (Chapter 15)                     */
+/*  Training (Chapter 16)                     */
 /* ------------------------------------------ */
 
 /**
@@ -214,7 +214,7 @@ export function restDay(place, plan, { antibodies = false } = {}) {
 }
 
 /* ------------------------------------------ */
-/*  Night Markets (Chapter 17)                */
+/*  Night Markets (Chapter 18)                */
 /* ------------------------------------------ */
 
 /** Hearing of one: Streetwise DV13 or Trading DV15. */

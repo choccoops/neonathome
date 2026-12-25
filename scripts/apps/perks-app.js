@@ -2,7 +2,7 @@ import { HomeApp } from "./home-app.js";
 import { features } from "./features.js";
 
 /**
- * The Perk Tree on its own: a character's perks (Cyberpunk: The Unification Era, Chapter 16) as a
+ * The Perk Tree on its own: a character's perks (Cyberpunk: The Unification Era, Chapter 17) as a
  * skill tree, with their Perk Points, in a window of its own.
  */
 export class PerksApp extends HomeApp {

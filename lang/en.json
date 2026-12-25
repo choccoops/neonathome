@@ -140,7 +140,7 @@
       },
       "Perks": {
         "Name": "Perk Tree",
-        "Hint": "The Perk System from Cyberpunk: The Unification Era (Chapter 16): a Perk Tree window for each character, Perk Points, and each perk an effect on the character sheet."
+        "Hint": "The Perk System from Cyberpunk: The Unification Era (Chapter 17): a Perk Tree window for each character, Perk Points, and each perk an effect on the character sheet."
       },
       "SuiteDeck": {
         "Name": "A Cybersuite comes with a deck",
@@ -1316,10 +1316,10 @@
         "projects": "Long work kept going over downtimes: Maker projects and repairs. Put downtime in; the check comes due halfway. Fail it and you realize you have to start over (the materials are fine); pass it and the rest of the time finishes it (Cyberpunk RED pp.140, 148-149).",
         "salvage": "A week picking through the ruins, and no other downtime that week. Take whatever turns up (1d6 on the place's table) or hunt one category (a harder DV). A Basic Tech Check sets the worth found: pick out Destroyed items of that category (to repair later) or Tech Materials, up to that worth; the rest is lost. A Critical Failure finds nothing and runs into the place's perils (Salvaging Night City).",
         "strip": "Break gear down into Tech Materials for Maker work: pick items whose worth adds up to the materials you want (Damaged gear is worth a price category less, Destroyed two). Stacks of materials break down or combine the same way. What's past the materials' worth is lost. A few items take no time; a big batch does: past the first 5, each item takes 30 minutes of downtime (materials don't count).",
-        "perkTraining": "A week of intense training aimed at the perk you want (Chapter 16): 2,500eb rolls 2d6, 5,000eb (very intense) rolls 3d6. Each 6 is a Perk Point. Once a month.",
-        "train": "Training (Chapter 15): a week with a teacher earns Training Progress toward a Skill's next level, counted like IP. Self-study and Training BDs can run alongside other downtime at the side rate. You can't train past the teacher's maximum, a Skill (×2) needs double, and only a BD, a teacher or a Skill Chip opens a Skill from zero. Push Training once a week: DV15 Endurance (physical) or Concentration for +5.",
+        "perkTraining": "A week of intense training aimed at the perk you want (Chapter 17): 2,500eb rolls 2d6, 5,000eb (very intense) rolls 3d6. Each 6 is a Perk Point. Once a month.",
+        "train": "Training (Chapter 16): a week with a teacher earns Training Progress toward a Skill's next level, counted like IP. Self-study and Training BDs can run alongside other downtime at the side rate. You can't train past the teacher's maximum, a Skill (×2) needs double, and only a BD, a teacher or a Skill Chip opens a Skill from zero. Push Training once a week: DV15 Endurance (physical) or Concentration for +5.",
         "art": "Making art (Chapter 13): spend the materials and the time, then roll. A finished piece on an Augmented Reality Art Display (one per piece, no more than the home sleeps) adds Humanity every month.",
-        "market": "Hear of a Night Market this week (Chapter 17): Streetwise DV13 or Trading DV15. Prices are market; anything up to Super Luxury can turn up. Cyberware is installed free on the spot; weapons come with a box of Basic ammo; no refunds.",
+        "market": "Hear of a Night Market this week (Chapter 18): Streetwise DV13 or Trading DV15. Prices are market; anything up to Super Luxury can turn up. Cyberware is installed free on the spot; weapons come with a box of Basic ammo; no refunds.",
         "source": "Self Sourcing (Chapter 12): a week of calls and meets for one item, within your Role's reach, and you have to know it exists. Fixers and Nomads (vehicles and vehicle upgrades) pay market; Netrunners (Expensive decks, deck Hardware and Programs, from Interface 3) pay double with no Check; Medias and Rockers pass a Check at the Sourcing DV and pay double.",
         "bodysculpt": "Bodysculpting (Chapter 08): Standard reshapes a face or a build (no Humanity); Exotic goes further (fur, tails, scales) for 4d6 Humanity Loss. Four hours on the table, a day off their feet after. Nobody sculpts themselves.",
         "dose": "A dose of Immunosuppressant you carry, given to a patient: 1d6 Humanity back for two weeks, never past their maximum. One dose a person in that time, and not while they're on Immunoblockers. It takes an Action, not downtime. Your Therapy on a dosed patient is at +2 until a Check fails."
