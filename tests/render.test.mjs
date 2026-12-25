@@ -4,13 +4,24 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadTemplates, render, missingKeys } from "./helpers/foundry.mjs";
+import { loadTemplates, onceHooks, render, missingKeys } from "./helpers/foundry.mjs";
 import { buildFixture } from "./helpers/fixture.mjs";
+import { SHAPES } from "./helpers/shapes.mjs";
 
 const { Settings } = await import("../scripts/settings.js");
 const { RulesConfig } = await import("../scripts/apps/rules-config.js");
 Settings.register(RulesConfig);
 await import("../scripts/main.js");
+// The module's API is made at init.
+globalThis.CONFIG ??= {};
+CONFIG.statusEffects ??= [];
+for (const fn of onceHooks.get("init") ?? []) {
+  try {
+    fn();
+  } catch {
+    // what comes after the API (its templates) isn't needed here
+  }
+}
 const { HomeApp } = await import("../scripts/apps/home-app.js");
 const { BiomonitorApp } = await import("../scripts/apps/biomonitor-app.js");
 const { ItemConfig } = await import("../scripts/apps/item-config.js");
@@ -77,18 +88,47 @@ test("Loadout renders carry slots, the doll, upgrades and the stash", async () =
   assert.ok(!/NEONHOME\./.test(html), "no raw localization keys in the page");
 });
 
-test("Vehicle Bay lays out bays, the street and VAS seats", async () => {
-  const { ctx, html } = await renderTab("bay");
-  assert.equal(ctx.bay.slots, 2);
-  assert.equal(ctx.bay.bays[0].vehicle.name, "Thorton Galena");
-  assert.equal(ctx.bay.bays[0].vehicle.seats.length, 2);
-  assert.equal(ctx.bay.street[0].name, "Superbike");
-  assert.ok(html.includes("Gunner"));
-  assert.ok(html.includes("150 MPH"));
-  // the spare tire (8) and the mounted MG at a third (4 x 0.33); the car's own armor isn't cargo
-  assert.equal(ctx.bay.bays[0].vehicle.cargo.current, 9.3);
-  assert.ok(!/NEONHOME\./.test(html));
-});
+for (const shape of SHAPES) {
+  test(`${shape}: Vehicle Bay lays out bays, the street and crew seats`, async () => {
+    const mine = buildFixture({ shape });
+    const { api } = game.modules.get("cpr-neon-at-home");
+    app.actorId = mine.actor.id;
+    try {
+      const { ctx, html } = await renderTab("bay");
+      assert.equal(ctx.bay.slots, 2);
+      const { vehicle } = ctx.bay.bays[0];
+      assert.equal(vehicle.name, "Thorton Galena");
+      assert.deepEqual(vehicle.seats.map((s) => [s.name, s.max, s.occupants.map((o) => o.name), s.weapons, s.glass, s.gunner]), [["Driver", 1, ["Vex"], "", null, false], ["Gunner", 2, [], "Pintle MG", { value: 10, max: 15 }, true]]);
+      assert.equal(ctx.bay.street[0].name, "Superbike");
+      assert.ok(html.includes("Gunner") && html.includes("Vehicle with crew seats"));
+      assert.ok(html.includes("150 MPH"));
+      // the spare tire (8) and the mounted MG at a third (4 x 0.33); the car's own armor isn't cargo
+      assert.equal(vehicle.cargo.current, 9.3);
+      assert.ok(!/NEONHOME\./.test(html));
+      // what Neon Vehicles' sheet shows: the same numbers
+      assert.deepEqual(api.weight(mine.car), { current: 9.3, max: 50, status: "ok" });
+      assert.deepEqual(api.weight(mine.car.uuid), api.weight(mine.car));
+      mine.car.flags["cpr-neon-at-home"] = { cargo: 10 };
+      assert.deepEqual(api.weight(mine.car), { current: 9.3, max: 10, status: "heavy" });
+      assert.equal(api.weight(mine.actor).max, 18, "a character: BODY x 3");
+      assert.equal(api.weight(null), null);
+      const rules = game.settings.get("cpr-neon-at-home", "weightRules");
+      await game.settings.set("cpr-neon-at-home", "weightRules", { ...rules, enabled: false });
+      try {
+        assert.equal(api.weight(mine.car), null, "with the weight rules off");
+      } finally {
+        await game.settings.set("cpr-neon-at-home", "weightRules", rules);
+      }
+      // The note about a vehicle sheet shows with neither module on, and goes with either.
+      assert.ok(html.includes("No vehicle sheet module is on"));
+      game.modules.set(shape, { active: true });
+      assert.ok(!(await renderTab("bay")).html.includes("No vehicle sheet module is on"));
+    } finally {
+      game.modules.delete(shape);
+      app.actorId = actor.id;
+    }
+  });
+}
 
 test("Biomonitor shows HP, injuries, the tier and Syndromes", async () => {
   const { ctx, html } = await renderTab("biomonitor");

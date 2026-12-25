@@ -10,6 +10,7 @@
 import { num, round1, idOf, int, isLifestyle } from "./util.js";
 import { itemFlag } from "./item-flag.js";
 import { classFromName, classFromSP } from "./capacity.js";
+import { VehicleSource } from "../vehicle-source.js";
 
 export const WEAPON_TYPES = [
   "lightMelee", "medMelee", "heavyMelee", "vHeavyMelee", "medPistol", "heavyPistol", "vHeavyPistol", "smg", "heavySmg",
@@ -76,12 +77,11 @@ function mmutonWeight(item) {
   return v === undefined || v === null || v === "" ? null : Math.max(0, num(v, 0));
 }
 
-/** Part of a vehicle rather than its cargo: worn plating, and what VAS mounts or installs. */
+/** Part of a vehicle rather than its cargo: worn plating, and what the vehicle sheet mounts or installs. */
 function vehicleFitting(item) {
-  const vas = item.flags?.["mmutons-cyberpunk-red-vas"] ?? {};
   if (item.type === "armor" && item.system?.equipped === "equipped") return true;
-  if (item.type === "weapon" && vas.mountedPosition) return true;
-  return (item.type === "itemUpgrade" && !!vas.mounted) || (item.type === "cyberware" && !!vas.installed);
+  if (item.type === "weapon" && VehicleSource.mountedSeat(item)) return true;
+  return (item.type === "itemUpgrade" || item.type === "cyberware") && VehicleSource.isFitted(item);
 }
 
 /** Weight capacity an item adds: Neon At Home's flag, else MMuton's. */

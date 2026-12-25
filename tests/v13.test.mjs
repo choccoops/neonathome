@@ -328,8 +328,8 @@ test("the pack migration keeps a book and page, drops an empty one, and can run 
 });
 
 test("a vehicle's weight limit is read with MMuton's Weight System off (its flag scope isn't valid then)", () => {
-  for (const file of ["bay", "loadout", "item-config"]) {
-    const src = readFileSync(new URL(`../scripts/apps/${file}.js`, import.meta.url), "utf8");
-    assert.doesNotMatch(src, /getFlag\((MMUTON_WEIGHT_ID|VAS_ID|"mmutons)/, file);
+  for (const file of ["apps/bay", "apps/loadout", "apps/item-config", "home/store"]) {
+    const src = readFileSync(new URL(`../scripts/${file}.js`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /getFlag\((MMUTON_WEIGHT_ID|"mmutons)/, file);
   }
 });

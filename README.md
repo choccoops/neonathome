@@ -45,7 +45,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 | Foundry VTT | v13 (1.32.0 is the last release for v12) |
 | Cyberpunk RED - CORE | 0.93 (checked against the 0.93.2 source) |
 | [Neon Hub](https://github.com/choccoops/neonredlanding) | optional: vehicle bays from the character's home or household |
-| [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) | optional: crew seats, mounted weapons and upgrades on vehicle actors. It has no Foundry v13 release yet; vehicles made with it still show in the Vehicle Bay with it off |
+| Neon Vehicles | optional: crew seats, mounted weapons and upgrades on vehicle actors. Its sheet shows a vehicle's cargo weight by Neon At Home's rules. Vehicles made with the older [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) show in the Vehicle Bay too, with either module on or off |
 | [MMuton's CPR Weight System](https://github.com/MMuton/MMutons-Cyberpunk-Red-Weight-System) | optional: item weights set there are used here |
 | [Item Piles](https://foundryvtt.com/packages/item-piles) | optional (3.2.33+): what a lost hand (or a malfunction) drops lands in a pile beside the token |
 | [Night City Messenger](https://github.com/christinophrappuccino/night-city-messenger) | optional (2.6.0+): Patchwork's stories arrive in a character's Agent, and friends swap contact cards |
@@ -242,11 +242,13 @@ Add vehicles by dropping vehicle actors from the sidebar onto a bay or the stree
 vehicles between bays (swapping), out to the street, or back. **Ride** marks the one the
 character is using.
 
-On [MMuton's Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet),
-a vehicle shows its HP, SP, MOVE, its seats with who's in them and what weapons they control,
-bulletproof glass, mounted upgrades and critical injuries; **Open** opens its sheet. Vehicle
-actors also appear as storage in the Loadout, with a cargo weight limit (the rules' default, or a
-vehicle's own `flags.cpr-neon-at-home.cargo`, or MMuton's per-vehicle capacity).
+A vehicle actor made with **Neon Vehicles** (or the older vehicle sheet module) shows its HP, SP, MOVE, its
+seats with who's in them and what weapons they control, bulletproof glass, mounted upgrades and critical
+injuries; **Open** opens its sheet. A vehicle a player has only while they drive it isn't theirs to add. Vehicle
+actors also appear as storage in the Loadout, with a cargo weight limit (a vehicle's own
+`flags.cpr-neon-at-home.cargo`, else MMuton's per-vehicle capacity, else the rules' default). From a script,
+`game.modules.get("cpr-neon-at-home").api.weight(actor)` gives `{ current, max, status }` for a vehicle's cargo or
+what a character carries, or null with the weight rules off; Neon Vehicles' sheet uses it.
 
 ## Biomonitor
 

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { SHAPES, fitted, gunAt } from "./helpers/shapes.mjs";
 import { normalizeWeightRules, computeWeight, baseWeight, encumbrance, encumberedMove } from "../scripts/data/weight.js";
 
 const M = "cpr-neon-at-home";
@@ -63,6 +64,16 @@ test("vehicle cargo uses the vehicle's capacity", () => {
   assert.equal(w.current, 10);
   assert.equal(w.max, 40);
 });
+
+for (const shape of SHAPES) {
+  test(`${shape}: what's fitted to a vehicle isn't its cargo; a gun on a seat weighs like an equipped one`, () => {
+    const gun = (flags) => it("weapon", { equipped: "owned", weaponType: "assaultRifle" }, flags);
+    const part = (type, flags) => it(type, { amount: 1 }, flags);
+    const weigh = (...items) => computeWeight(items, rules, { moduleId: M, vehicle: true, cargo: 40 }).current;
+    assert.deepEqual([weigh(gun({})), weigh(gun(gunAt(shape, "s")))], [4, 1.3]);
+    for (const type of ["itemUpgrade", "cyberware"]) assert.deepEqual([weigh(part(type, {})) > 0, weigh(part(type, fitted(shape, type)))], [true, 0], type);
+  });
+}
 
 test("Neon Hub lifestyle items weigh nothing", () => {
   const kibble = it("gear", { equipped: "equipped", amount: 3 }, { "cpr-neon-hub": { lifestyle: { category: "lifestyle" } } });

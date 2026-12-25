@@ -61,12 +61,16 @@ const GONE = [
   [/flags\.cprInstallTree/, "use scripts/data/install-tree.js"],
   [/\bsystem\.source\b/, "system.sources is a list"],
   [/release\.generation|\bV12\b/, "Foundry v13 only"],
-  [/getFlag\((MMUTON_WEIGHT_ID|VAS_ID|["'`]mmutons)/, "getFlag throws when that module is off: read flags"]
+  [/getFlag\((MMUTON_WEIGHT_ID|VEHICLES_ID|OLD_ID|["'`]mmutons|["'`]cpr-neon-vehicles)/, "getFlag throws when that module is off: read flags"]
 ];
 for (const file of scripts) {
   if (file.endsWith("install-tree.js")) continue; // it reads the old place on purpose
   const src = await readFile(file, "utf8");
   for (const [re, why] of GONE) if (re.test(src)) fail(`${path.relative(root, file)}: ${re.source}: ${why}`);
+}
+// Vehicle data: only the source file knows whose flags it's in.
+for (const file of scripts.filter((f) => !f.endsWith(path.join("scripts", "vehicle-source.js")))) {
+  if (/mmutons-cyberpunk-red-vas|cpr-neon-vehicles/.test(await readFile(file, "utf8"))) fail(`${path.relative(root, file)}: names a vehicle sheet module (ask scripts/vehicle-source.js)`);
 }
 for (const file of json) {
   if (!file.includes(`${path.sep}_source${path.sep}`)) continue;

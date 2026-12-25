@@ -3,7 +3,7 @@ import { Compat } from "./compat.js";
 import { HomeSocket } from "./socket.js";
 import { Settings } from "./settings.js";
 import { CPR } from "./cpr.js";
-import { HomeStore } from "./home/store.js";
+import { HomeStore, docFrom } from "./home/store.js";
 import { HomeOps } from "./home/ops.js";
 import { RuleBlock } from "./home/rule-block.js";
 import { HomeApp } from "./apps/home-app.js";
@@ -41,7 +41,7 @@ import { MaintOps } from "./home/maint-ops.js";
 import { Downtime } from "./home/downtime.js";
 import { ItemConfig } from "./apps/item-config.js";
 import { RulesConfig } from "./apps/rules-config.js";
-import { isVasVehicle } from "./data/vehicles.js";
+import { isVehicleActor } from "./data/vehicles.js";
 import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
@@ -99,6 +99,16 @@ Hooks.once("init", () => {
     open: (actor = null, tab = null) => (tab === "biomonitor" ? BiomonitorApp.open(actor) : HomeApp.open(actor, { tab })),
     /** Open the Biomonitor on this client (an Actor or uuid; default: your own character). */
     biomonitor: (actor = null) => BiomonitorApp.open(actor),
+    /**
+     * What an actor carries against its limit, by Neon At Home's weight rules: { current, max, status: "ok"|"heavy"|"over" }.
+     * For a vehicle, its cargo (Neon Vehicles' sheet shows it). Null when the weight rules are off.
+     */
+    weight(actor = null) {
+      const doc = typeof actor === "string" ? docFrom(actor) : actor;
+      if (!doc?.items || !Settings.weight.enabled) return null;
+      const { current, max, status } = isVehicleActor(doc) ? HomeStore.cargoOf(doc) : HomeOps.measure(doc).weight;
+      return { current, max, status };
+    },
     /** A character's rig: the deck they run, how it connects, its slots and what's slotted (see home/deck-ops.js). */
     rig: (actor) => DeckOps.rig(actor),
     /** Bring a character's Cybersuite up to date: a deck to hold if they have none, and its built-in quickhacks as Programs in it. */
@@ -879,7 +889,7 @@ const guarded = async (fn) => {
     return null;
   }
 };
-const homeForActor = (actor) => actor?.type === "character" && !isVasVehicle(actor) && HomeStore.canManage(actor);
+const homeForActor = (actor) => actor?.type === "character" && !isVehicleActor(actor) && HomeStore.canManage(actor);
 const configForItem = (item) => game.user.isGM && !["skill", "role", "criticalInjury", "netarch"].includes(item?.type);
 
 /**

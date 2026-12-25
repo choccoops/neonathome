@@ -1,4 +1,4 @@
-import { MODULE_ID, TEMPLATE_PATH, MMUTON_WEIGHT_ID } from "../constants.js";
+import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
@@ -6,7 +6,7 @@ import { HomeStore, docFrom } from "../home/store.js";
 import { HomeOps } from "../home/ops.js";
 import { Downtime } from "../home/downtime.js";
 import { canInstallUpgrade, armorEffects } from "../data/capacity.js";
-import { computeWeight, encumbrance } from "../data/weight.js";
+import { encumbrance } from "../data/weight.js";
 import { itemFlag } from "../data/item-flag.js";
 import { DnD } from "./home-app.js";
 import { isLifestyle } from "../data/util.js";
@@ -191,9 +191,7 @@ export const Loadout = {
     let storeCtx = null;
     if (store) {
       const items = store.doc.items.filter((i) => !["skill", "role", "criticalInjury"].includes(i.type) && !CPR.isInstalled(i) && !isLifestyle(i));
-      const cargo = store.doc === stash ? null : computeWeight(Array.from(store.doc.items), weightRules, {
-        moduleId: MODULE_ID, vehicle: true, actorInstalled: Array.from(store.doc.system?.installedItems?.list ?? []), cargo: Number(store.doc.getFlag(MODULE_ID, "cargo")) || Number(store.doc.flags?.[MMUTON_WEIGHT_ID]?.vehicleCapacity) || null
-      });
+      const cargo = store.doc === stash ? null : HomeStore.cargoOf(store.doc);
       storeCtx = {
         uuid: store.uuid,
         name: store.doc.name,
@@ -201,7 +199,7 @@ export const Loadout = {
         // the stash is at home: reached in downtime (the GM's setting)
         locked: store.doc === stash && !Downtime.allows(actor, "stash"),
         canOpen: store.doc.testUserPermission(game.user, "OBSERVER"),
-        cargo: cargo && weightRules.enabled ? { current: cargo.current, max: cargo.max, pct: Math.min(100, cargo.pct), status: cargo.status } : null,
+        cargo,
         rows: items.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)).map((i) => ({
           id: i.id, owner: store.uuid, name: i.name, img: i.img, icon: TYPE_ICON[i.type] ?? "fa-solid fa-cube",
           typeLabel: L(`TYPES.Item.${i.type}`), amount: CPR.isStackable(i) ? Number(i.system.amount ?? 1) : null,
