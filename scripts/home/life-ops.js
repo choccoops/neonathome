@@ -35,8 +35,8 @@ const skillInfo = (skill) => ({
 
 /**
  * Downtime from Cyberpunk: The Unification Era beyond the corebook's: training a Skill with a
- * teacher (Chapter 15), sourcing an item (Chapter 12), making art (Chapter 13), bodysculpting
- * (Chapter 08), and finding a Night Market (Chapter 17).
+ * teacher (Chapter 16), sourcing an item (Chapter 12), making art (Chapter 13), bodysculpting
+ * (Chapter 08), and finding a Night Market (Chapter 18).
  */
 export const LifeOps = {
   /* ---------------------------------------- */

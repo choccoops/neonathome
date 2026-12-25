@@ -33,7 +33,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
   Maker work is paid for in **Tech Materials** items, salvaged, stripped from gear, or sourced.
   **Cooking Your Own**, **the Medtech as Maker** and the **Netrunner's building** from
   *Cyberpunk: The Unification Era*.
-- **Perk Tree** (its own window). The Perk System of *Cyberpunk: The Unification Era* (Chapter 16):
+- **Perk Tree** (its own window). The Perk System of *Cyberpunk: The Unification Era* (Chapter 17):
   every perk in a skill tree, Perk Points, and each perk the character has as an effect on their
   sheet that switches on and off.
 - **Patchwork** (its own window, apart from the home suite). The city's social feed: characters
@@ -461,9 +461,9 @@ wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appea
 | --- | --- | --- |
 | Anyone | **The Hustle** | A week; 1d6 on the Role's 2070 row (Gangers too, no Lawmen), its letter paid by Role Rank; a d100 for an **Interesting Hustle** (a contact, an opportunity, inside info, strings attached; 01 a Jackpot) |
 | Anyone | **Rest and recover** | Days of rest, BODY HP a day (p.222); at home, a hospital bed, or a cryotank (2 × BODY a day, as with Enhanced Antibodies), priced by the day and covered by the right health plan |
-| Anyone | **Train a Skill** | A week with a teacher (self-study and Training BDs on the side or dedicated, Street, Professional, NCU, a Master, a crewmate): Training Progress toward the next level, Skill Chips, Elementary's focus, Push Training, topping off with IP (Chapter 15) |
+| Anyone | **Train a Skill** | A week with a teacher (self-study and Training BDs on the side or dedicated, Street, Professional, NCU, a Master, a crewmate): Training Progress toward the next level, Skill Chips, Elementary's focus, Push Training, topping off with IP (Chapter 16) |
 | Anyone | **Make art** | The quality's materials and time, then the roll: an Artwork item that adds Humanity every month on display (Chapter 13) |
-| Anyone | **Find a Night Market** | A day: Streetwise DV13 or Trading DV15; found, two categories on sale and what's on the shelves (Chapter 17) |
+| Anyone | **Find a Night Market** | A day: Streetwise DV13 or Trading DV15; found, two categories on sale and what's on the shelves (Chapter 18) |
 | Fixer, Media, Rocker, Netrunner, Nomad | **Source an item** | A week per item within the Role's reach; Media and Rockers roll the Sourcing DV and pay double; a Netrunner sources Expensive decks, deck Hardware and Programs from Interface 3, at double with no Check; a Nomad, vehicles and vehicle upgrades at market (Chapters 04 and 12) |
 | Anyone | **Treat a critical injury** | Four hours; the injury's skill and DV (Cybertech on a cyberlimb); not on yourself, except the injuries a Quick Fix cures (a minute) (pp.222-223) |
 | Anyone | **Salvage** | A week; Basic Tech sets the worth found; picked out as Destroyed items or Tech Materials (*Salvaging Night City*) |
@@ -810,7 +810,7 @@ GM's in the Actors sidebar.
 
 ## Perk Tree
 
-The Perk System from *Cyberpunk: The Unification Era* (Chapter 16; the house rule *Cyber-Perk &
+The Perk System from *Cyberpunk: The Unification Era* (Chapter 17; the house rule *Cyber-Perk &
 Cyber-Perk+* by \_NullGM, adapted for 2070), in a window of its own laid out like Neon Hub's
 Headquarters: a strip with the character's **Perk Points** (available out of everything earned),
 the **perks active** on their sheet, their Cyber and Weapon **specialties** and their **kill

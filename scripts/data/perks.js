@@ -1,5 +1,5 @@
 /**
- * Perks (Cyberpunk: The Unification Era, Chapter 16; the house rule Cyber-Perk & Cyber-Perk+ by
+ * Perks (Cyberpunk: The Unification Era, Chapter 17; the house rule Cyber-Perk & Cyber-Perk+ by
  * _NullGM, adapted for 2070): what each costs, what it takes to buy, what it does, and what of it
  * Neon At Home can put on the character sheet as an Active Effect. Pure: no Foundry calls.
  */
@@ -163,7 +163,7 @@ export const PERKS = [
 
   // ---------------- Intelligence (pp.90-91) ----------------
   { id: "elementary", name: "Elementary", branch: "int", cost: 1, req: [ANY(S("int", 6), D("Knowledge as motivation (instead of the INT)")), K("Education", 6)],
-    text: "Once a day, spend an hour to make one Education-type Skill your focus: +1 to it until you sleep or switch, and raising it costs 10% less IP while it's your focus. Training in your focus earns +2 progress a week (Chapter 15).",
+    text: "Once a day, spend an hour to make one Education-type Skill your focus: +1 to it until you sleep or switch, and raising it costs 10% less IP while it's your focus. Training in your focus earns +2 progress a week (Chapter 16).",
     fx: [KB({ category: "educationSkills" }, 1)] },
   { id: "rulesLawyer", name: "Rules Lawyer", branch: "int", cost: 1, req: [S("int", 6), ANY(K("Bureaucracy", 6), D("Politely correct the GM on 3 rules"))],
     text: "+2 Bureaucracy. Once per session, when you politely catch an honest rules mistake, gain 1d6 IP and +2 to your next Action.",
@@ -355,7 +355,7 @@ export const PERKS = [
   { id: "greasyGreasyGuy", name: "Greasy Greasy Guy", branch: "role", group: "fixer", cost: 3, req: [R("fixer", 6), P("palmGreaser")],
     text: "Push the Limit on Bribery costs 1 LUCK. Each time you bribe or help a contact, they owe you a debt point. Spend one for an automatic success on any Persuasion, Haggle, Interrogation, Facedown or trade with them. At debt equal to their WILL, they'll do anything you ask until you clear it." },
   { id: "nightLights", name: "Night Lights", branch: "role", group: "fixer", cost: 3, req: [R("fixer", 5)],
-    text: "When you run a Night Market (Chapter 17), you can make it loud: roll 1d10. Under your Fixer rank: double the Hustle payout and +1 Rep. Over: it's busted; lose 1d10×200eb and 1 Rep." },
+    text: "When you run a Night Market (Chapter 18), you can make it loud: roll 1d10. Under your Fixer rank: double the Hustle payout and +1 Rep. Over: it's busted; lose 1d10×200eb and 1 Rep." },
   { id: "roughLiving", name: "Rough Living", branch: "role", group: "nomad", cost: 2, req: [R("nomad", 5), P("aDogsLife")],
     text: "Sleeping in your vehicle or outside is never uncomfortable. You drive twice as long without rest, your vehicle carries twice the cargo without losing seats, and your Hustle pays double." },
   { id: "driveByDebutante", name: "Drive-By Debutante", branch: "role", group: "nomad", cost: 3, req: [R("nomad", 6), P("chaosMagnet")],

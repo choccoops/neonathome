@@ -1,4 +1,4 @@
-/** The Perk System (Cyberpunk: The Unification Era, Chapter 16): the perks as data, Perk Points, buying, and the sheet effects. */
+/** The Perk System (Cyberpunk: The Unification Era, Chapter 17): the perks as data, Perk Points, buying, and the sheet effects. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeActor, asUser, chat, dice, dialogs, loadTemplates, render, missingKeys } from "./helpers/foundry.mjs";
