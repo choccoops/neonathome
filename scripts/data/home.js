@@ -4,7 +4,7 @@
  */
 import { int, str, optNum } from "./util.js";
 
-/** One vehicle in a character's garage: an actor (VAS vehicle) or a CPR vehicle item on them. */
+/** One vehicle in a character's garage: an actor (on a vehicle sheet) or a CPR vehicle item on them. */
 function normalizeVehicle(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   return {

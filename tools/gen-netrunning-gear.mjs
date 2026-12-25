@@ -6,6 +6,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { QUICKHACKS, HARDWARE, DECKS, CYBERSUITES, VEHICLE_ICE, quickhackItem, hardwareItem, deckItem, cybersuiteItem, exDiskItem, vehicleIceItem } from "../scripts/data/netrun.js";
+import { CORE_VERSION, SYSTEM_VERSION } from "./versions.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const dest = path.join(root, "packs", "_source", "netrunning-gear");
@@ -24,7 +25,7 @@ for (const [k, name] of Object.entries(FOLDERS)) {
   await writeFile(path.join(dest, `folder_${k}_${_id}.json`), `${JSON.stringify({ _id, _key: `!folders!${_id}`, name, type: "Item", folder: null, sorting: "a", sort: (fsort += 100), color: "#05d9e8", flags: {} }, null, 2)}\n`);
 }
 
-const stats = { systemId: "cyberpunk-red-core", systemVersion: "0.92.4", coreVersion: "12.331" };
+const stats = { systemId: "cyberpunk-red-core", systemVersion: SYSTEM_VERSION, coreVersion: CORE_VERSION };
 let sort = 0;
 let n = 0;
 async function write(data, folder, key) {

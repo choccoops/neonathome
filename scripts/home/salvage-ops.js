@@ -1,4 +1,5 @@
 import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
+import { emptyInstalled } from "../data/install-tree.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
 import { HomeOps, RuleBlock } from "./ops.js";
@@ -61,7 +62,7 @@ export const SalvageOps = {
   _worldText(era, loc, kind, roll) {
     const table = this.worldTable(`${era}.${loc}.${kind}`) ?? this.worldTable(`${era}.${kind}`);
     const row = table?.results?.find?.((r) => r.range?.[0] <= roll && roll <= r.range?.[1]);
-    return row ? String(row.description ?? row.text ?? row.name ?? "").trim() : "";
+    return row ? String(row.description || row.name || "").trim() : "";
   },
 
   /** The category a 1d6 finds: ours, or the GM's table's (when its text names a category). */
@@ -245,7 +246,7 @@ export const SalvageOps = {
       if (!table) return "";
       const drawn = await table.draw({ displayChat: false });
       const res = drawn?.results?.[0];
-      const name = String(res?.text ?? res?.name ?? res?.description ?? "").trim();
+      const name = String(res?.name || res?.description || "").replace(/<[^>]*>/g, "").trim();
       const pack = game.packs.find((p) => p.metadata?.label === table.name && p.documentName === "Item") ?? game.packs.get(`${SYSTEM_ID}.core_critical-injuries-body`);
       const doc = (await pack?.getDocuments?.())?.find((i) => i.name === name);
       if (!doc) return "";
@@ -301,7 +302,7 @@ export const SalvageOps = {
     const h = this._haul(actor, haulId);
     const source = uuid ? await fromUuid(uuid) : null;
     if (!source || source.documentName !== "Item") throw new RuleBlock(L("NEONHOME.Salvage.DropFind"));
-    const data = source.toObject();
+    const data = emptyInstalled(source.toObject());
     delete data._id;
     if (categoryOf(data.type) !== h.category) throw new RuleBlock(L("NEONHOME.Salvage.WrongCategory", { item: data.name, category: this.categoryName(h.category) }));
     const price = Number(data.system?.price?.market) || 0;

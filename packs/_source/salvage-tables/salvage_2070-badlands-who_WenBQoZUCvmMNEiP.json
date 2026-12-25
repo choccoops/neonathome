@@ -9,7 +9,7 @@
       "_id": "FB5ugg504uDCpztw",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.FB5ugg504uDCpztw",
       "type": "text",
-      "text": "A Wraith raiding party spots your dust. They want your ride. Run, fight, or pay them off with half the haul.",
+      "description": "A Wraith raiding party spots your dust. They want your ride. Run, fight, or pay them off with half the haul.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "D0gRtxeNtJeDRmZL",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.D0gRtxeNtJeDRmZL",
       "type": "text",
-      "text": "A Nomad family who found the wreck first. They'll share it for work, news or a favor (DV13 Persuasion or Trading).",
+      "description": "A Nomad family who found the wreck first. They'll share it for work, news or a favor (DV13 Persuasion or Trading).",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "JwMOFscDNhdkmJYy",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.JwMOFscDNhdkmJYy",
       "type": "text",
-      "text": "A scav with a rifle and a grudge. Trade with them, or they follow you home.",
+      "description": "A scav with a rifle and a grudge. Trade with them, or they follow you home.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "DXqKXjhERDH59Ci4",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.DXqKXjhERDH59Ci4",
       "type": "text",
-      "text": "A downed AV nobody's reached yet: roll the haul again and take the better result.",
+      "description": "A downed AV nobody's reached yet: roll the haul again and take the better result.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "IkruhUSi6GLlxwuc",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.IkruhUSi6GLlxwuc",
       "type": "text",
-      "text": "A fresh flood channel turned up old war salvage: if you were hunting Weapons, the DV drops by 2.",
+      "description": "A fresh flood channel turned up old war salvage: if you were hunting Weapons, the DV drops by 2.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "vlscLcaPLAyBMD0K",
       "_key": "!tables.results!WenBQoZUCvmMNEiP.vlscLcaPLAyBMD0K",
       "type": "text",
-      "text": "A Nomad clan mechanic trades notes: you learn the area. Next time here, +2 to your Basic Tech roll.",
+      "description": "A Nomad clan mechanic trades notes: you learn the area. Next time here, +2 to your Basic Tech roll.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         6,

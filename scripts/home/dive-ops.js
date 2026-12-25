@@ -550,6 +550,7 @@ export const DiveOps = {
   async _roll(actor, dive, opts = {}) {
     const res = await CPR.netCheck(actor, { ...opts, mods: [...this._rigMods(dive), ...(opts.mods ?? [])] });
     if (res?.critFail && res.critRoll && opts.executionType !== "damage" && this.gear(actor).hydra) {
+      // (always positive: RED 0.93 gives a fumble's die as a negative number, and netCheck turns it round)
       res.total += res.critRoll;
       res.html = `${res.html ?? ""}<p class="nah-check">${L("NEONHOME.Dive.Hydra", { n: res.critRoll, total: res.total })}</p>`;
     }
@@ -1258,7 +1259,7 @@ export const DiveOps = {
     if (st.taken) throw new RuleBlock(L("NEONHOME.Dive.Need.untaken"));
     const source = here.shard ? await fromUuid(here.shard).catch(() => null) : null;
     if (!source || source.documentName !== "Item") throw new RuleBlock(L("NEONHOME.Dive.Need.shard"));
-    const data = source.toObject();
+    const data = CPR.copyData(source);
     for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
     await actor.createEmbeddedDocuments("Item", [data]);
     st.taken = true;

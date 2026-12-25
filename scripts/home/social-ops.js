@@ -236,7 +236,7 @@ export const SocialOps = {
     if (!help && complementary && rules.compDv > 0) {
       const item = CPR.skill(actor, complementary);
       if (!item) throw new RuleBlock(game.i18n.format("NEONHOME.Error.NoSkill", { skill: complementary }));
-      const first = await CPR.skillCheck(actor, item.name, { event, stat: String(item.system?.stat ?? "cool") });
+      const first = await CPR.skillCheck(actor, item.name, { event, stat: String(item.system?.stat ?? "cool"), secret: account.alt });
       if (!first) return null;
       await this._rollCard(actor, first.html, { secret: account.alt });
       help = first.total >= rules.compDv;
@@ -251,7 +251,7 @@ export const SocialOps = {
     const proof = kit.media ? EVIDENCE[Math.floor(Number(evidence) || 0)] ?? 0 : 0;
     if (proof) mods.unshift({ value: proof, source: L("NEONHOME.Social.Mod.evidence") });
     if (kit.role?.rank) mods.unshift({ value: kit.role.rank, source: kit.role.label });
-    const res = await CPR.skillCheck(actor, "__Patchwork", { event, stat: "cool", flat: L("NEONHOME.Social.PushRoll"), mods });
+    const res = await CPR.skillCheck(actor, "__Patchwork", { event, stat: "cool", flat: L("NEONHOME.Social.PushRoll"), mods, secret: account.alt });
     if (!res) return null;
     await this._rollCard(actor, res.html, { secret: account.alt });
     return this._ask({ op: "push", post: postId, actor: actor.uuid, total: res.total, critFail: !!res.critFail });

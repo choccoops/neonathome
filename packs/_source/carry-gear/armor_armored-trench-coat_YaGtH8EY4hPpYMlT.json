@@ -11,10 +11,6 @@
       "value": "<p>Body armor: SP11 and no armor penalty, the class of Light Armorjack. Only your highest SP counts.</p><p>Hides one weapon that isn't concealable. That weapon takes no carry slots, and you draw it without taking the coat off. An Armored Trench Coat Upgrade (a Tech Upgrade) hides a second.</p><p>Searched, the hidden weapon is found at once, with any armor under the coat. A weapon scanner sees it, and a long coat can stand out in a crowd.</p><p><small>Item Compendium, Chapter 03</small></p>"
     },
     "favorite": false,
-    "source": {
-      "book": "Item Compendium (2070)",
-      "page": 0
-    },
     "revealed": true,
     "usage": "equipped",
     "isElectronic": false,
@@ -51,7 +47,13 @@
       "list": [],
       "usedSlots": 0,
       "slots": 3
-    }
+    },
+    "sources": [
+      {
+        "book": "Item Compendium (2070)",
+        "page": 0
+      }
+    ]
   },
   "effects": [],
   "flags": {
@@ -68,7 +70,7 @@
   },
   "_stats": {
     "systemId": "cyberpunk-red-core",
-    "systemVersion": "0.92.4",
-    "coreVersion": "12.331"
+    "systemVersion": "0.93.2",
+    "coreVersion": "13.351"
   }
 }

@@ -3,7 +3,7 @@ import { Compat } from "./compat.js";
 import { HomeSocket } from "./socket.js";
 import { Settings } from "./settings.js";
 import { CPR } from "./cpr.js";
-import { HomeStore } from "./home/store.js";
+import { HomeStore, docFrom } from "./home/store.js";
 import { HomeOps } from "./home/ops.js";
 import { RuleBlock } from "./home/rule-block.js";
 import { HomeApp } from "./apps/home-app.js";
@@ -41,7 +41,7 @@ import { MaintOps } from "./home/maint-ops.js";
 import { Downtime } from "./home/downtime.js";
 import { ItemConfig } from "./apps/item-config.js";
 import { RulesConfig } from "./apps/rules-config.js";
-import { isVasVehicle } from "./data/vehicles.js";
+import { isVehicleActor } from "./data/vehicles.js";
 import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
@@ -54,6 +54,7 @@ import { HeatApp } from "./apps/heat-app.js";
 import { HeatOps } from "./home/heat-ops.js";
 import { MessengerBridge } from "./home/messenger-ops.js";
 import { ProgramOps } from "./home/program-ops.js";
+import { registerItemPiles } from "./home/item-piles.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -69,8 +70,10 @@ registerFeature(SpendIP);
 registerFeature(Deck);
 registerFeature(Dive);
 
-// Item Piles makes its pile actors (containers in Cyberpunk RED) with Actor.create; see CPR.fixActorCreate.
+// Item Piles makes its pile actors with Actor.create; see CPR.fixActorCreate.
 Hooks.once("ready", () => CPR.fixActorCreate());
+// Item Piles knows nothing of Cyberpunk RED by itself on Foundry v13.
+Hooks.once("item-piles-ready", registerItemPiles);
 
 // With Neon Combat Manager, Encumbered and Overloaded are Neon Conditions too (the same status
 // ids): in its Condition Lab and token HUD, and applied through it (see HomeOps.syncEncumbrance).
@@ -96,6 +99,16 @@ Hooks.once("init", () => {
     open: (actor = null, tab = null) => (tab === "biomonitor" ? BiomonitorApp.open(actor) : HomeApp.open(actor, { tab })),
     /** Open the Biomonitor on this client (an Actor or uuid; default: your own character). */
     biomonitor: (actor = null) => BiomonitorApp.open(actor),
+    /**
+     * What an actor carries against its limit, by Neon At Home's weight rules: { current, max, status: "ok"|"heavy"|"over" }.
+     * For a vehicle, its cargo (Neon Vehicles' sheet shows it). Null when the weight rules are off.
+     */
+    weight(actor = null) {
+      const doc = typeof actor === "string" ? docFrom(actor) : actor;
+      if (!doc?.items || !Settings.weight.enabled) return null;
+      const { current, max, status } = isVehicleActor(doc) ? HomeStore.cargoOf(doc) : HomeOps.measure(doc).weight;
+      return { current, max, status };
+    },
     /** A character's rig: the deck they run, how it connects, its slots and what's slotted (see home/deck-ops.js). */
     rig: (actor) => DeckOps.rig(actor),
     /** Bring a character's Cybersuite up to date: a deck to hold if they have none, and its built-in quickhacks as Programs in it. */
@@ -597,10 +610,10 @@ Hooks.on("updateActor", (actor, changes, options) => {
  */
 function guardOfflineRolls(sheet, element) {
   const actor = sheet.actor ?? sheet.document;
-  const root = element?.[0] ?? element;
-  if (actor?.type !== "character" || !root?.addEventListener || root.dataset?.nahOffline) return;
-  root.dataset.nahOffline = "1";
-  root.addEventListener("click", (ev) => {
+  // the window element outlives its renders, so once is enough
+  if (actor?.type !== "character" || element.dataset.nahOffline) return;
+  element.dataset.nahOffline = "1";
+  element.addEventListener("click", (ev) => {
     const roll = ev.target?.closest?.(".rollable, [data-action='roll'], [data-roll-type]");
     const id = roll?.closest("[data-item-id]")?.dataset.itemId ?? roll?.dataset.itemId;
     const item = id ? actor.items.get(id) : null;
@@ -612,7 +625,6 @@ function guardOfflineRolls(sheet, element) {
     ui.notifications.warn(L(`NEONHOME.Condition.Blocked.${state}`, { item: item.name }));
   }, true);
 }
-Hooks.on("renderActorSheet", (sheet, html) => guardOfflineRolls(sheet, sheet.element ?? html));
 Hooks.on("renderActorSheetV2", (sheet, element) => guardOfflineRolls(sheet, element));
 
 /* ------------------------------------------ */
@@ -733,26 +745,23 @@ for (const hook of [`${NEON_HUB_ID}.downtimeChanged`, `${NEON_HUB_ID}.downtimeSt
 
 /** The "open your home" button on downtime cards. */
 function bindHomeCard(message, html) {
-  const root = html?.[0] ?? html;
-  if (!root?.querySelectorAll || !message.getFlag?.(MODULE_ID, "homeCard") || root.dataset?.nahHome) return;
-  if (root.dataset) root.dataset.nahHome = "1";
-  for (const button of root.querySelectorAll("[data-nah-home]")) {
+  if (!message.getFlag?.(MODULE_ID, "homeCard") || html.dataset.nahHome) return;
+  html.dataset.nahHome = "1";
+  for (const button of html.querySelectorAll("[data-nah-home]")) {
     button.addEventListener("click", (ev) => {
       ev.preventDefault();
       HomeApp.open(null, { tab: button.dataset.nahHome });
     });
   }
 }
-Hooks.on("renderChatMessage", (message, html) => bindHomeCard(message, html));
-Hooks.on("renderChatMessageHTML", (message, html) => bindHomeCard(message, html));
+Hooks.on("renderChatMessageHTML", bindHomeCard);
 
 /** The GM's buttons on a Relic's weekly card: roll the week as it was, or as a restful one. */
 function bindRelicCard(message, html) {
-  const root = html?.[0] ?? html;
-  if (!root?.querySelectorAll || root.dataset?.nahRelic) return;
-  const buttons = root.querySelectorAll("[data-nah-relic]");
+  if (html.dataset.nahRelic) return;
+  const buttons = html.querySelectorAll("[data-nah-relic]");
   if (!buttons.length) return;
-  if (root.dataset) root.dataset.nahRelic = "1";
+  html.dataset.nahRelic = "1";
   for (const button of buttons) {
     if (!game.user.isGM || message.getFlag?.(MODULE_ID, "relicDone")) {
       button.disabled = true;
@@ -770,8 +779,7 @@ function bindRelicCard(message, html) {
     });
   }
 }
-Hooks.on("renderChatMessage", (message, html) => bindRelicCard(message, html));
-Hooks.on("renderChatMessageHTML", (message, html) => bindRelicCard(message, html));
+Hooks.on("renderChatMessageHTML", bindRelicCard);
 
 // A week on the calendar (or the clock) with an engram awake: the lead GM is asked to roll it.
 let relicWatch = null;
@@ -794,12 +802,11 @@ for (const hook of ["updateItem", "deleteItem"]) {
 
 /** A fight on a Bulletin Board: the attacker's damage button on a hit, the GM's on the damage rolled. */
 function bindBoardCard(message, html) {
-  const root = html?.[0] ?? html;
   const hit = message.getFlag?.(MODULE_ID, BOARD_HIT);
   const dmg = message.getFlag?.(MODULE_ID, BOARD_DAMAGE);
-  if (!root?.querySelectorAll || (!hit && !dmg) || root.dataset?.nahBoard) return;
-  if (root.dataset) root.dataset.nahBoard = "1";
-  for (const button of root.querySelectorAll("[data-nah-board]")) {
+  if ((!hit && !dmg) || html.dataset.nahBoard) return;
+  html.dataset.nahBoard = "1";
+  for (const button of html.querySelectorAll("[data-nah-board]")) {
     const mine = button.dataset.nahBoard === "damage" ? !!hit && !hit.done && (game.user.isGM || !!fromUuidSync(hit.attacker)?.isOwner) : !!dmg && !dmg.done && game.user.isGM;
     if (!mine) {
       button.disabled = true;
@@ -812,21 +819,19 @@ function bindBoardCard(message, html) {
     });
   }
 }
-Hooks.on("renderChatMessage", (message, html) => bindBoardCard(message, html));
-Hooks.on("renderChatMessageHTML", (message, html) => bindBoardCard(message, html));
+Hooks.on("renderChatMessageHTML", bindBoardCard);
 
 /**
  * A fight with a Watcher: the runner's damage button on their hit, the GM's on damage rolled (or
  * an Effect) on a Watcher, and the GM's on a Watcher's Attacker that hit a runner.
  */
 function bindWatchCard(message, html) {
-  const root = html?.[0] ?? html;
   const hit = message.getFlag?.(MODULE_ID, WATCH_HIT);
   const dmg = message.getFlag?.(MODULE_ID, WATCH_DAMAGE);
   const strike = message.getFlag?.(MODULE_ID, WATCH_STRIKE);
-  if (!root?.querySelectorAll || (!hit && !dmg && !strike) || root.dataset?.nahWatch) return;
-  if (root.dataset) root.dataset.nahWatch = "1";
-  for (const button of root.querySelectorAll("[data-nah-watch]")) {
+  if ((!hit && !dmg && !strike) || html.dataset.nahWatch) return;
+  html.dataset.nahWatch = "1";
+  for (const button of html.querySelectorAll("[data-nah-watch]")) {
     const what = button.dataset.nahWatch;
     const mine = what === "damage" ? !!hit && !hit.done && (game.user.isGM || !!fromUuidSync(hit.attacker)?.isOwner)
       : what === "apply" ? !!dmg && !dmg.done && game.user.isGM
@@ -842,16 +847,14 @@ function bindWatchCard(message, html) {
     });
   }
 }
-Hooks.on("renderChatMessage", (message, html) => bindWatchCard(message, html));
-Hooks.on("renderChatMessageHTML", (message, html) => bindWatchCard(message, html));
+Hooks.on("renderChatMessageHTML", bindWatchCard);
 
-/** The GM's buttons on malfunction cards (v12 passes jQuery, v13 an element). */
+/** The GM's buttons on malfunction cards. */
 function bindMalfunctionCard(message, html) {
-  const root = html?.[0] ?? html;
   const data = message.getFlag?.(MODULE_ID, "malfunction");
-  if (!root?.querySelectorAll || !data || root.dataset?.nahMalf) return;
-  if (root.dataset) root.dataset.nahMalf = "1";
-  for (const button of root.querySelectorAll("[data-nah-malf]")) {
+  if (!data || html.dataset.nahMalf) return;
+  html.dataset.nahMalf = "1";
+  for (const button of html.querySelectorAll("[data-nah-malf]")) {
     if (!game.user.isGM || data.done) {
       button.disabled = true;
       if (!game.user.isGM) button.hidden = true;
@@ -864,8 +867,7 @@ function bindMalfunctionCard(message, html) {
     });
   }
 }
-Hooks.on("renderChatMessage", (message, html) => bindMalfunctionCard(message, html));
-Hooks.on("renderChatMessageHTML", (message, html) => bindMalfunctionCard(message, html));
+Hooks.on("renderChatMessageHTML", bindMalfunctionCard);
 
 /* ------------------------------------------ */
 /*  Entry points                              */
@@ -887,7 +889,7 @@ const guarded = async (fn) => {
     return null;
   }
 };
-const homeForActor = (actor) => actor?.type === "character" && !isVasVehicle(actor) && HomeStore.canManage(actor);
+const homeForActor = (actor) => actor?.type === "character" && !isVehicleActor(actor) && HomeStore.canManage(actor);
 const configForItem = (item) => game.user.isGM && !["skill", "role", "criticalInjury", "netarch"].includes(item?.type);
 
 /**
@@ -897,29 +899,18 @@ const configForItem = (item) => game.user.isGM && !["skill", "role", "criticalIn
 function sheetButtons(actor) {
   const mode = Settings.get("sheetButtons") ?? "none";
   if (mode === "none") return [];
-  const list = [{ key: "Open", label: "NEONHOME.Short", cls: "neon-home-open", icon: "fa-solid fa-house-chimney-window", open: () => HomeApp.open(actor) }];
+  const list = [{ key: "Open", label: "NEONHOME.Short", icon: "fa-solid fa-house-chimney-window", open: () => HomeApp.open(actor) }];
   if (mode === "home") return list;
-  list.push({ key: "Bio", label: "NEONHOME.Bio.Short", cls: "neon-home-bio", icon: "fa-solid fa-heart-pulse", open: () => BiomonitorApp.open(actor) });
-  if (Settings.get("perks") !== false) list.push({ key: "Perks", label: "NEONHOME.Perks.Short", cls: "neon-home-perks", icon: "fa-solid fa-diagram-project", open: () => PerksApp.open(actor) });
-  if (Settings.get("spendIp") !== false) list.push({ key: "Ip", label: "NEONHOME.IP.Short", cls: "neon-home-ip", icon: "fa-solid fa-angles-up", open: () => SpendIPApp.open(actor) });
+  list.push({ key: "Bio", label: "NEONHOME.Bio.Short", icon: "fa-solid fa-heart-pulse", open: () => BiomonitorApp.open(actor) });
+  if (Settings.get("perks") !== false) list.push({ key: "Perks", label: "NEONHOME.Perks.Short", icon: "fa-solid fa-diagram-project", open: () => PerksApp.open(actor) });
+  if (Settings.get("spendIp") !== false) list.push({ key: "Ip", label: "NEONHOME.IP.Short", icon: "fa-solid fa-angles-up", open: () => SpendIPApp.open(actor) });
   return list;
 }
 
-// CPR 0.92 sheets are Application V1.
-Hooks.on("getActorSheetHeaderButtons", (sheet, buttons) => {
-  const actor = sheet.actor ?? sheet.document;
-  if (!homeForActor(actor)) return;
-  buttons.unshift(...sheetButtons(actor).reverse().map((b) => ({ label: b.label, class: b.cls, icon: b.icon, onclick: b.open })));
-});
-Hooks.on("getItemSheetHeaderButtons", (sheet, buttons) => {
-  const item = sheet.item ?? sheet.document;
-  if (!configForItem(item)) return;
-  buttons.unshift({ label: "NEONHOME.Short", class: "neon-home-config", icon: "fa-solid fa-house-chimney-window", onclick: () => ItemConfig.open(item) });
-});
-// Application V2 sheets (a later CPR release on Foundry v13+).
+// In the sheet's header menu (the three dots), in the order listed.
 Hooks.on("getHeaderControlsActorSheetV2", (sheet, controls) => {
   if (!homeForActor(sheet.document)) return;
-  controls.unshift(...sheetButtons(sheet.document).reverse().map((b) => ({ label: b.label, icon: b.icon, action: `neonHome${b.key}`, onClick: b.open })));
+  controls.unshift(...sheetButtons(sheet.document).map((b) => ({ label: b.label, icon: b.icon, action: `neonHome${b.key}`, onClick: b.open })));
 });
 Hooks.on("getHeaderControlsItemSheetV2", (sheet, controls) => {
   if (!configForItem(sheet.document)) return;
@@ -928,8 +919,7 @@ Hooks.on("getHeaderControlsItemSheetV2", (sheet, controls) => {
 
 Hooks.on("renderActorDirectory", (app, html) => {
   if (!HomeStore.characters().length) return;
-  const root = Compat.element(html);
-  const actions = root?.querySelector(".header-actions");
+  const actions = html.querySelector(".header-actions");
   if (!actions || actions.querySelector(".neon-home-open")) return;
   const button = (cls, icon, label, open) => {
     const btn = document.createElement("button");
@@ -951,17 +941,11 @@ Hooks.on("renderActorDirectory", (app, html) => {
   if (HeatOps.on && game.user.isGM) button("neon-home-heat", "fa-solid fa-fire", "NEONHOME.Heat.Short", () => HeatApp.open());
 });
 
-/** A home button in the left toolbar's Token Controls. v12 passes an array, v13 an object. */
+/** A home button in the left toolbar's Token Controls. */
 Hooks.on("getSceneControlButtons", (controls) => {
   const tool = { name: "neonHome", title: "NEONHOME.Title", icon: "fa-solid fa-house-chimney-window", button: true, visible: true };
   const patchworkTool = { name: "neonPatchwork", title: "NEONHOME.Social.Title", icon: "fa-solid fa-seedling", button: true, visible: true };
-  if (Array.isArray(controls)) {
-    const tools = controls.find((c) => c.name === "token")?.tools;
-    tools?.push({ ...tool, onClick: () => HomeApp.open() });
-    if (SocialOps.on) tools?.push({ ...patchworkTool, onClick: () => SocialApp.open() });
-    return;
-  }
-  const token = controls.tokens ?? controls.token;
+  const token = controls.tokens;
   if (!token) return;
   token.tools.neonHome = { ...tool, order: Object.keys(token.tools).length, onChange: () => HomeApp.open() };
   if (SocialOps.on) token.tools.neonPatchwork = { ...patchworkTool, order: Object.keys(token.tools).length, onChange: () => SocialApp.open() };
@@ -971,7 +955,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
 Hooks.on("renderSceneControls", (app, html) => {
   if (canvas?.ready) return;
   for (const [name, open] of [["neonHome", () => HomeApp.open()], ["neonPatchwork", () => SocialApp.open()]]) {
-    const button = Compat.element(html)?.querySelector(`[data-tool="${name}"]`);
+    const button = html.querySelector(`[data-tool="${name}"]`);
     if (!button || button.dataset.neonHome) continue;
     button.dataset.neonHome = "1";
     button.addEventListener("click", (ev) => {
@@ -1016,15 +1000,14 @@ Hooks.once("ready", () => patchworkMail());
  * went viral, the "+1 Reputation" button. Everyone else sees neither.
  */
 function bindSocialCard(message, html) {
-  const root = html?.[0] ?? html;
   const flag = message.getFlag?.(MODULE_ID, SOCIAL_PUSH);
-  if (!root?.querySelectorAll || !flag || root.dataset?.nahSocial) return;
-  const ours = !!(message.author ?? message.user)?.isGM;
-  if (root.dataset) root.dataset.nahSocial = "1";
+  if (!flag || html.dataset.nahSocial) return;
+  const ours = !!message.author?.isGM;
+  html.dataset.nahSocial = "1";
   const mine = !game.user.isGM && !!fromUuidSync(flag.actor)?.isOwner;
-  if (!mine) for (const el of root.querySelectorAll("[data-nah-social-you]")) el.remove();
-  if (!game.user.isGM || !ours) for (const el of root.querySelectorAll("[data-nah-social-gm]")) el.remove();
-  for (const button of root.querySelectorAll("[data-nah-social]")) {
+  if (!mine) for (const el of html.querySelectorAll("[data-nah-social-you]")) el.remove();
+  if (!game.user.isGM || !ours) for (const el of html.querySelectorAll("[data-nah-social-gm]")) el.remove();
+  for (const button of html.querySelectorAll("[data-nah-social]")) {
     if (!game.user.isGM || !ours) {
       button.remove();
       continue;
@@ -1040,8 +1023,7 @@ function bindSocialCard(message, html) {
     });
   }
 }
-Hooks.on("renderChatMessage", (m, h) => bindSocialCard(m, h));
-Hooks.on("renderChatMessageHTML", (m, h) => bindSocialCard(m, h));
+Hooks.on("renderChatMessageHTML", bindSocialCard);
 
 /* ------------------------------------------ */
 /*  Perks                                     */

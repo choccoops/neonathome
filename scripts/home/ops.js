@@ -443,7 +443,7 @@ export const HomeOps = {
   },
 
   /**
-   * The Condition Lab & Triggler condition an effect carries. Read raw: Foundry v12's getFlag
+   * The Condition Lab & Triggler condition an effect carries. Read raw: Foundry's getFlag
    * throws for the scope of a module that isn't active.
    */
   _cltConditionId(effect) {
@@ -840,6 +840,7 @@ export const HomeOps = {
     const doc = docFrom(uuid);
     const isVehicle = doc?.documentName === "Item" ? doc.type === "vehicle" : doc?.documentName === "Actor" && doc !== actor && doc.type !== "container";
     if (!isVehicle) throw new Error(L("NEONHOME.Bay.NotVehicle"));
+    if (doc.documentName === "Actor" && HomeStore.onLoan(doc)) throw new Error(L("NEONHOME.Bay.OnLoan", { name: doc.name }));
     const home = HomeStore.home(actor);
     if (home.vehicles.some((v) => v.uuid === uuid)) return;
     const slots = HomeStore.bay(actor).slots;

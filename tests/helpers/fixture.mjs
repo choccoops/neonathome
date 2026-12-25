@@ -1,19 +1,20 @@
 /**
  * A character with a home for tests and previews: armor with upgrades, weapons with attachments,
- * a stash, a VAS vehicle in the bay, a bike on the street, an injury and some Syndromes.
+ * a stash, a vehicle with crew seats in the bay, a bike on the street, an injury and some Syndromes.
  * Import after tests/helpers/foundry.mjs.
  */
+import { NEW, OLD, gunAt, seated } from "./shapes.mjs";
 import { makeActor } from "./foundry.mjs";
 
 const M = "cpr-neon-at-home";
 
-export function buildFixture() {
+export function buildFixture({ shape = NEW } = {}) {
   const mods = () => ({
     attackmod: { type: "modifier", value: null }, damage: { type: "modifier", value: null }, rof: { type: "modifier", value: null },
     magazine: { type: "modifier", value: null }, slots: { type: "modifier", value: null }, secondaryWeapon: { configured: false }
   });
 
-  // The character's home stash and a VAS vehicle.
+  // The character's home stash and a vehicle with crew seats.
   const stash = makeActor({ name: "Vex's Stash", type: "container" }, [
     { _id: "stashRifle00000a", name: "Assault Rifle", type: "weapon", system: { equipped: "owned", weaponType: "assaultRifle", handsReq: 2, installedItems: { list: [], slots: 3 } } },
     { _id: "stashScope00000a", name: "Sniping Scope", type: "itemUpgrade", system: { type: "weapon", size: 1, modifiers: { ...mods(), attackmod: { type: "modifier", value: 1, isSituational: true } } } },
@@ -22,10 +23,10 @@ export function buildFixture() {
   const car = makeActor({
     name: "Thorton Galena",
     type: "character",
-    flags: { "mmutons-cyberpunk-red-vas": { positions: [{ id: "p1", name: "Driver", maxOccupants: 1, occupants: [], order: 1 }, { id: "p2", name: "Gunner", maxOccupants: 2, occupants: [], order: 2, canControlWeapons: true, bulletproofGlass: true, glassHp: 10, glassHpMax: 15 }] } },
+    flags: seated(shape, [{ id: "p1", name: "Driver", kind: "driver" }, { id: "p2", name: "Gunner", kind: "gunner", places: 2, fires: true, glass: { hp: 10, max: 15 } }]),
     system: { derivedStats: { hp: { value: 40, max: 50 } }, stats: { move: { value: 20 } } }
   }, [
-    { name: "Pintle MG", type: "weapon", system: { equipped: "owned", weaponType: "assaultRifle", installedItems: { list: [] } }, flags: { "mmutons-cyberpunk-red-vas": { mountedPosition: "p2" } } },
+    { name: "Pintle MG", type: "weapon", system: { equipped: "owned", weaponType: "assaultRifle", installedItems: { list: [] } }, flags: gunAt(shape, "p2") },
     { name: "Car Armor", type: "armor", system: { equipped: "equipped", isBodyLocation: true, bodyLocation: { sp: 13, ablation: 1 }, headLocation: { sp: 0, ablation: 0 } } },
     { name: "Spare Tire", type: "gear", system: { equipped: "owned", amount: 1 }, flags: { [M]: { item: { weight: 8 } } } }
   ]);
@@ -78,6 +79,7 @@ export function buildFixture() {
     { _id: "crit00000000000a", name: "Broken Ribs", type: "criticalInjury", system: { location: "body", quickFix: { type: "paramedic", dvParamedic: 13 }, treatment: { type: "paramedicSurgery", dvParamedic: 15, dvSurgery: 13 }, deathSaveIncrease: false } }
   ]);
   // Vex is driving.
-  car.flags["mmutons-cyberpunk-red-vas"].positions[0].occupants = [actor.uuid];
+  if (shape === NEW) car.flags[NEW].vehicle.seats[0].crew = [actor.uuid];
+  else car.flags[OLD].positions[0].occupants = [actor.uuid];
   return { actor, stash, car };
 }

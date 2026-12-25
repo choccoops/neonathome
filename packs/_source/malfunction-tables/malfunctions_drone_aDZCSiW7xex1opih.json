@@ -9,7 +9,7 @@
       "_id": "skHgdp8LlO3wWUnH",
       "_key": "!tables.results!aDZCSiW7xex1opih.skHgdp8LlO3wWUnH",
       "type": "text",
-      "text": "Friend or foe: its next Attack targets you or an ally. <em>(Until it happens)</em>",
+      "description": "Friend or foe: its next Attack targets you or an ally. <em>(Until it happens)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "PNsiHL5IvVjwDY8v",
       "_key": "!tables.results!aDZCSiW7xex1opih.PNsiHL5IvVjwDY8v",
       "type": "text",
-      "text": "Really friend or foe: it sees every target as friendly or hostile (the GM's choice). <em>(For 1 hour)</em>",
+      "description": "Really friend or foe: it sees every target as friendly or hostile (the GM's choice). <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "E6QwiEH4xf3MsgTb",
       "_key": "!tables.results!aDZCSiW7xex1opih.E6QwiEH4xf3MsgTb",
       "type": "text",
-      "text": "Short leash: it can't go more than 2 m/yds from its controlling signal or it shuts down. <em>(For 1 hour)</em>",
+      "description": "Short leash: it can't go more than 2 m/yds from its controlling signal or it shuts down. <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "mHoWOuFOhdo8gVs9",
       "_key": "!tables.results!aDZCSiW7xex1opih.mHoWOuFOhdo8gVs9",
       "type": "text",
-      "text": "Backdoor: countering it with Electronics/Security Tech takes 1 Action instead of 5 minutes. <em>(For 1 day)</em>",
+      "description": "Backdoor: countering it with Electronics/Security Tech takes 1 Action instead of 5 minutes. <em>(For 1 day)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "GSA7buhUDDLFSogL",
       "_key": "!tables.results!aDZCSiW7xex1opih.GSA7buhUDDLFSogL",
       "type": "text",
-      "text": "Comms fault: one of its options stops working. <em>(For 1 minute)</em>",
+      "description": "Comms fault: one of its options stops working. <em>(For 1 minute)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "XqN7EjwjeAtEgxQa",
       "_key": "!tables.results!aDZCSiW7xex1opih.XqN7EjwjeAtEgxQa",
       "type": "text",
-      "text": "Seizing up: its MOVE is halved (round up). <em>(For 1 hour)</em>",
+      "description": "Seizing up: its MOVE is halved (round up). <em>(For 1 hour)</em>",
       "img": "icons/svg/hazard.svg",
       "range": [
         6,

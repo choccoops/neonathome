@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeActor, asUser, dialogs } from "./helpers/foundry.mjs";
+import { NEW, SHAPES, seated } from "./helpers/shapes.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -190,8 +191,8 @@ test("with Condition Lab & Triggler, its condition is applied and removed, with 
   }
 });
 
-test("without Condition Lab & Triggler, effects it left behind don't break the check (Foundry v12)", async () => {
-  // Foundry v12's getFlag throws for an inactive module's scope (the mock does too).
+test("without Condition Lab & Triggler, effects it left behind don't break the check (an inactive scope)", async () => {
+  // Foundry's getFlag throws for an inactive module's scope (the mock does too).
   const CLT = "condition-lab-triggler";
   assert.equal(game.modules.get(CLT)?.active, undefined);
   const { actor } = setup();
@@ -373,23 +374,43 @@ test("the Weaponbench asks Neon Hub before a Range Table Modification goes in", 
   }
 });
 
-test("vehicles: add, park, swap and pick a ride", async () => {
+for (const shape of SHAPES) {
+  test(`${shape}: vehicles: add, park, swap and pick a ride`, async () => {
+    const { actor } = setup();
+    const a = makeActor({ name: "Car A", type: "character", flags: seated(shape, [{ id: "d", name: "Driver", kind: "driver" }]) });
+    const b = makeActor({ name: "Car B", type: "character", flags: seated(shape, [{ id: "d", name: "Driver", kind: "driver" }]) });
+    await HomeOps.updateHome(actor, { bayOverride: 1 });
+    await HomeOps.addVehicle(actor, a.uuid);
+    await HomeOps.addVehicle(actor, b.uuid);
+    let home = HomeStore.home(actor);
+    assert.equal(home.vehicles.find((v) => v.uuid === a.uuid).bay, 0);
+    assert.equal(home.vehicles.find((v) => v.uuid === b.uuid).bay, null);
+    await HomeOps.park(actor, b.uuid, 0);
+    home = HomeStore.home(actor);
+    assert.equal(home.vehicles.find((v) => v.uuid === b.uuid).bay, 0);
+    assert.equal(home.vehicles.find((v) => v.uuid === a.uuid).bay, null);
+    await HomeOps.setActive(actor, a.uuid);
+    assert.equal(HomeStore.home(actor).vehicles.find((v) => v.uuid === a.uuid).active, true);
+    await assert.rejects(() => HomeOps.addVehicle(actor, actor.uuid), /isn't a vehicle/);
+  });
+}
+
+test("a vehicle on loan from its driving seat isn't offered for the borrower's garage", async () => {
   const { actor } = setup();
-  const a = makeActor({ name: "Car A", type: "character", flags: { "mmutons-cyberpunk-red-vas": { positions: [] } } });
-  const b = makeActor({ name: "Car B", type: "character", flags: { "mmutons-cyberpunk-red-vas": { positions: [] } } });
-  await HomeOps.updateHome(actor, { bayOverride: 1 });
-  await HomeOps.addVehicle(actor, a.uuid);
-  await HomeOps.addVehicle(actor, b.uuid);
-  let home = HomeStore.home(actor);
-  assert.equal(home.vehicles.find((v) => v.uuid === a.uuid).bay, 0);
-  assert.equal(home.vehicles.find((v) => v.uuid === b.uuid).bay, null);
-  await HomeOps.park(actor, b.uuid, 0);
-  home = HomeStore.home(actor);
-  assert.equal(home.vehicles.find((v) => v.uuid === b.uuid).bay, 0);
-  assert.equal(home.vehicles.find((v) => v.uuid === a.uuid).bay, null);
-  await HomeOps.setActive(actor, a.uuid);
-  assert.equal(HomeStore.home(actor).vehicles.find((v) => v.uuid === a.uuid).active, true);
-  await assert.rejects(() => HomeOps.addVehicle(actor, actor.uuid), /isn't a vehicle/);
+  const car = makeActor({ name: "Loaner", type: "mook", flags: seated(NEW, [{ id: "d", name: "Driver", kind: "driver" }]) });
+  const offered = () => HomeStore.candidateVehicles(actor).some((a) => a.uuid === car.uuid);
+  car.flags[NEW].loans = { p1: { given: 3, before: null } };
+  asUser(false);
+  try {
+    assert.equal(offered(), false);
+    await assert.rejects(() => HomeOps.addVehicle(actor, car.uuid), /only yours while you're seated/);
+    delete car.flags[NEW].loans;
+    assert.equal(offered(), true, "their own is");
+  } finally {
+    asUser(true);
+  }
+  car.flags[NEW].loans = { p1: { given: 3, before: null } };
+  assert.equal(offered(), true, "a GM may");
 });
 
 test("Catharsis: gained falling into a tier, then takes the next loss", async () => {

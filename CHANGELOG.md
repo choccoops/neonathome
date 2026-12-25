@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.34.0
+
+Works with **Neon Vehicles**, our vehicle sheet for Foundry v13. Checked with unit tests; untested at a live table.
+
+- **The Vehicle Bay reads Neon Vehicles.** Seats, who's in them, their guns, bulletproof glass and fitted upgrades come from it.
+  Vehicles made with the older vehicle sheet module still show as before, with that module on or off.
+- **Cargo weight on the vehicle's own sheet.** `api.weight(actor)` is new: a vehicle's cargo or a character's load against its
+  limit, by your weight rules. Neon Vehicles' sheet shows it. The Vehicle Bay, the Loadout and that sheet share one calculation.
+- **A borrowed car isn't yours to keep.** A player who has full access to a vehicle only because they're driving it isn't
+  offered it for their garage.
+- The note about a missing vehicle sheet names Neon Vehicles, and shows only when neither module is on.
+
+## 1.33.0
+
+**Needs Foundry v13 and Cyberpunk RED - CORE 0.93.** 1.32.0 is the last release for Foundry v12.
+Back up your world, update Foundry and Cyberpunk RED and let the system's migration finish, then
+update Neon At Home. Homes, stashes, syndromes, perks, settings and gear flags carry over as they are.
+
+- **Gear keeps what's installed in it.** Cyberpunk RED 0.93 moved where an item on the move carries
+  its attachments: stowing, handing over and dropping gear follow it, down to the options in the
+  popup gun in a cyberarm. Something dropped in a pile before the update is still put back together.
+- **Dice are back on roll cards.** Cyberpunk RED's cards for Neon At Home's Checks show their dice
+  again, and Dice So Nice rolls them, for whoever the roll mode allows (an alt account's Checks stay
+  with its player and the GM).
+- **Microtech Hydra.** Gives back the die a natural 1 took off, which the system now counts as a
+  negative number.
+- **Item Piles.** Its Foundry v13 releases have no settings for Cyberpunk RED, so Neon At Home
+  registers the system with it. Settings a world already has are kept. Needs Item Piles 3.2.33.
+- **Character sheet buttons** (Home, Biomonitor, Perks, Spend IP) and the item settings are in the
+  menu at the top of the sheet, where Foundry v13 puts them.
+- **Fabricated and salvaged items come empty.** The system would now add copies of the upgrades in
+  the item they were modelled on. Items sourced, or found in a File or a Data Cache, bring theirs.
+- **Vehicle Bay and Loadout** open with MMuton's Weight System off.
+- **Compendiums** are in Cyberpunk RED 0.93's and Foundry v13's data format; ids are unchanged.
+- MMuton's Vehicle Actor Sheet, which has no Foundry v13 release, is no longer recommended on
+  install. Vehicles made with it still show their seats, mounts and upgrades.
+
 ## 1.32.0
 
 Patchwork's push, rewritten to the Core Rules (Chapter 14, *Patchwork: Pushing a Patch*): the GM

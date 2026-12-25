@@ -4,7 +4,7 @@
     <img src="{{img}}" alt="" {{#if canOpen}}data-action="bayOpen"{{/if}}>
     <div>
       <h4 {{#if canOpen}}data-action="bayOpen"{{/if}}>{{name}}</h4>
-      <small>{{#if isItem}}{{localize "NEONHOME.Bay.ItemVehicle"}}{{else}}{{#if vas}}{{localize "NEONHOME.Bay.VasVehicle"}}{{else}}{{localize "NEONHOME.Bay.ActorVehicle"}}{{/if}}{{/if}}</small>
+      <small>{{#if isItem}}{{localize "NEONHOME.Bay.ItemVehicle"}}{{else}}{{#if seated}}{{localize "NEONHOME.Bay.SeatedVehicle"}}{{else}}{{localize "NEONHOME.Bay.ActorVehicle"}}{{/if}}{{/if}}</small>
     </div>
     {{#if active}}<span class="nah-badge nah-badge-live"><i class="fa-solid fa-key"></i> {{localize "NEONHOME.Bay.Active"}}</span>{{/if}}
   </header>
@@ -76,7 +76,7 @@
     </div>
     {{/if}}
   </section>
-  {{#unless bay.vasActive}}<p class="nah-note"><i class="fa-solid fa-circle-info"></i> {{localize "NEONHOME.Bay.NoVas"}}</p>{{/unless}}
+  {{#unless bay.vehicleSheet}}<p class="nah-note"><i class="fa-solid fa-circle-info"></i> {{localize "NEONHOME.Bay.NoSheet"}}</p>{{/unless}}
   {{#if bay.moved}}<p class="nah-warn"><i class="fa-solid fa-triangle-exclamation"></i> {{localize "NEONHOME.Bay.Moved" n=bay.moved}}</p>{{/if}}
 
   <div class="nah-bays">

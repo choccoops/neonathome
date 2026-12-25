@@ -9,7 +9,7 @@
       "_id": "nVTgSyCKkKHCSVP1",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.nVTgSyCKkKHCSVP1",
       "type": "text",
-      "text": "A corp security sweep. DV15 Stealth to slip out with the haul; caught, it's confiscated or it's a firefight.",
+      "description": "A corp security sweep. DV15 Stealth to slip out with the haul; caught, it's confiscated or it's a firefight.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "pA6jiTWXY6NdTnGA",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.pA6jiTWXY6NdTnGA",
       "type": "text",
-      "text": "An NCPD cruiser makes a show of it: a 50eb \"fine\" or a night in a cell.",
+      "description": "An NCPD cruiser makes a show of it: a 50eb \"fine\" or a night in a cell.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "8bTO8z07QARLqT9N",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.8bTO8z07QARLqT9N",
       "type": "text",
-      "text": "Maelstrom strays from next door want a cut: 20% of the haul, or trouble.",
+      "description": "Maelstrom strays from next door want a cut: 20% of the haul, or trouble.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "k5qEt5MGFGZMY9cO",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.k5qEt5MGFGZMY9cO",
       "type": "text",
-      "text": "A yard crew foreman who'll look the other way for 50eb, and point you at a fresh drop (+2 to your roll).",
+      "description": "A yard crew foreman who'll look the other way for 50eb, and point you at a fresh drop (+2 to your roll).",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "8JiAEeOJ63gAbvNg",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.8JiAEeOJ63gAbvNg",
       "type": "text",
-      "text": "A chrome dump from a ripperdoc who went under: your haul can be Cyberware, whatever you were after.",
+      "description": "A chrome dump from a ripperdoc who went under: your haul can be Cyberware, whatever you were after.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "MD6RFvJMzr8QRbOY",
       "_key": "!tables.results!9y1fKFouP6wLPgx6.MD6RFvJMzr8QRbOY",
       "type": "text",
-      "text": "A reactor scrap pile that tests clean. Your haul is worth one row higher on the table, if you made at least 50eb.",
+      "description": "A reactor scrap pile that tests clean. Your haul is worth one row higher on the table, if you made at least 50eb.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         6,

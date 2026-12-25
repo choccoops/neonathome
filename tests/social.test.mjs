@@ -667,9 +667,9 @@ test("the window: a timeline, a locked story for who doesn't subscribe, the GM's
   await assert.rejects(SocialOps.post(id, { text: "off" }), /switched off/);
   await game.settings.set(M, "patchwork", true);
   // the sidebar and toolbar launchers
-  const tools = [{ name: "token", tools: [] }];
-  callHook("getSceneControlButtons", tools);
-  assert.ok(tools[0].tools.some((t) => t.name === "neonPatchwork"));
+  const controls = { tokens: { tools: {} } };
+  callHook("getSceneControlButtons", controls);
+  assert.ok(controls.tokens.tools.neonPatchwork);
   assert.deepEqual([...missingKeys].filter((k) => k.includes("Social")), []);
 });
 

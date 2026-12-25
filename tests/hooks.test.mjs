@@ -77,7 +77,7 @@ test("the character sheet won't roll offline cyberware", async () => {
     rifle("rifle", "equipped")
   ]);
   const root = { dataset: {}, addEventListener(type, fn, capture) { this.click = fn; this.capture = capture; } };
-  callHook("renderActorSheet", { actor }, [root]);
+  callHook("renderActorSheetV2", { document: actor }, root);
   assert.equal(root.capture, true, "caught before the sheet's own handler");
   const click = (itemId) => {
     const roll = { dataset: { itemId, rollType: "attack" } };

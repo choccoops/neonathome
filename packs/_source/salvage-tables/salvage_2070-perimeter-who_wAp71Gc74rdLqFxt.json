@@ -9,7 +9,7 @@
       "_id": "jykXOBajJvh2jw4r",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.jykXOBajJvh2jw4r",
       "type": "text",
-      "text": "Raiders squatting the motel you picked. 1d6+2 boosters with scavenged guns.",
+      "description": "Raiders squatting the motel you picked. 1d6+2 boosters with scavenged guns.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "8pUztyxnobgvNh7E",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.8pUztyxnobgvNh7E",
       "type": "text",
-      "text": "A merc crew clearing an old NUSA bunker for a client. Stay out of their way, or get hired for a day (100eb).",
+      "description": "A merc crew clearing an old NUSA bunker for a client. Stay out of their way, or get hired for a day (100eb).",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "sw6flRbCawgiCF6k",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.sw6flRbCawgiCF6k",
       "type": "text",
-      "text": "Somebody's unexploded ordnance marker, and the somebody who's watching it. DV15 Basic Tech to clear it; it's worth 100eb of parts if you do.",
+      "description": "Somebody's unexploded ordnance marker, and the somebody who's watching it. DV15 Basic Tech to clear it; it's worth 100eb of parts if you do.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "oHJSp23kygoeEOXi",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.oHJSp23kygoeEOXi",
       "type": "text",
-      "text": "A Nomad trader caravan passing through: sell your haul at full price, Destroyed or not, one item.",
+      "description": "A Nomad trader caravan passing through: sell your haul at full price, Destroyed or not, one item.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "sd4mDX5HurGc9ngc",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.sd4mDX5HurGc9ngc",
       "type": "text",
-      "text": "An old service station with its storeroom intact: add a 50eb General Gear find to your haul.",
+      "description": "An old service station with its storeroom intact: add a 50eb General Gear find to your haul.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "atSgrzpmIG7PJ5SZ",
       "_key": "!tables.results!wAp71Gc74rdLqFxt.atSgrzpmIG7PJ5SZ",
       "type": "text",
-      "text": "A ghost town with a pawnshop nobody looted: take what you find, at the better worth of two rolls.",
+      "description": "A ghost town with a pawnshop nobody looted: take what you find, at the better worth of two rolls.",
       "img": "icons/svg/mystery-man.svg",
       "range": [
         6,

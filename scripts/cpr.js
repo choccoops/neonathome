@@ -1,6 +1,7 @@
 import { MODULE_ID, CHECKED, SYSTEM_ID } from "./constants.js";
 import { Compat } from "./compat.js";
 import { roleKey } from "./data/ip.js";
+import { getInstallTree, setInstallTree, emptyInstalled } from "./data/install-tree.js";
 
 /** Operation options for writes Neon At Home has already checked against the carry rules. */
 const checked = (extra = {}) => ({ ...extra, [MODULE_ID]: { [CHECKED]: true } });
@@ -11,7 +12,7 @@ const EQUIPPABLE = ["armor", "clothing", "cyberdeck", "drug", "gear", "weapon"];
 const STACKABLE = ["ammo", "clothing", "drug", "gear"];
 
 /**
- * The Cyberpunk RED - CORE behaviour Neon At Home relies on, verified against the v0.92.4 source:
+ * The Cyberpunk RED - CORE behaviour Neon At Home relies on, verified against the v0.93.2 source:
  * equip states, armor tracking, installing upgrades, moving items between actors with their
  * installed items, and the Humanity ledger. Each checks before use so a system update that renames
  * something degrades instead of throwing.
@@ -110,11 +111,9 @@ export const CPR = {
     if (this.isEquippable(item) && equipped) data.system.equipped = equipped;
     const tree = item.system.installedItems?.list?.length && typeof item.createInstalledObjectData === "function";
     if (tree && !split) {
-      data.flags ??= {};
-      data.flags.cprInstallTree = item.createInstalledObjectData();
-    } else if (data.system.installedItems) {
-      data.system.installedItems.list = [];
-      data.system.installedItems.usedSlots = 0;
+      setInstallTree(data, item.createInstalledObjectData());
+    } else {
+      emptyInstalled(data);
     }
     // Untrack worn armor before it leaves.
     if (item.type === "armor" && item.system.equipped === "equipped") await this.setEquipped(source, item, "owned");
@@ -127,6 +126,22 @@ export const CPR = {
     }
     await this.removeWithInstalled(item);
     return created ?? null;
+  },
+
+  /**
+   * A copy of an item (from the sidebar, a compendium or a sheet) to give a character, with what's
+   * installed in it: RED makes those from the install tree, and stops with an error on an id it
+   * can't find, so contents that can't be found are left out.
+   */
+  copyData(item) {
+    const data = item.toObject();
+    const list = data.system?.installedItems?.list ?? [];
+    if (!list.length) return data;
+    const tree = getInstallTree(data);
+    if (tree?.length) return setInstallTree(data, tree);
+    const from = item.parent?.items ?? game.items;
+    if (typeof item.createInstalledObjectData === "function" && list.every((id) => from?.get?.(id))) return setInstallTree(data, item.createInstalledObjectData());
+    return emptyInstalled(data);
   },
 
   /**
@@ -225,7 +240,7 @@ export const CPR = {
   /* ---------------------------------------- */
 
   /**
-   * Cyberpunk RED 0.92's container, mook, demon and Black ICE actors don't return the new actor from
+   * Cyberpunk RED's container, mook, demon and Black ICE actors don't return the new actor from
    * Actor.create (character actors do). Modules that make actors and then use them, like Item Piles
    * building its default pile actor (a container in Cyberpunk RED), break on that. Each of those
    * create() calls is wrapped to hand back the actor it made.
@@ -275,15 +290,57 @@ export const CPR = {
   },
 
   /**
+   * After a Cyberpunk RED roll is made: the dice on screen, the LUCK it used, and its card.
+   *
+   * The card goes inside Neon At Home's own message, so the roll isn't attached to that message:
+   * attached, Foundry would show other players a "privately rolled some dice" stand-in for each
+   * whispered card, and Cyberpunk RED would put an apply-damage button on ours. Instead Dice So
+   * Nice is handed the dice here, as Cyberpunk RED did for its own rolls until 0.92.
+   * @param {object} opts - { item: the item it was rolled with, secret: only this user and the GMs see the dice }
+   * @returns {Promise<string>} the card's HTML
+   */
+  async _finishRoll(actor, roll, { item = null, secret = false } = {}) {
+    await this._showDice(roll, secret);
+    // Consume LUCK as the character sheet does.
+    const luck = Number(roll.luck) || 0;
+    if (luck > 0) {
+      const have = Number(getProperty(actor, "system.stats.luck.value")) || 0;
+      await actor.update({ "system.stats.luck.value": Math.max(0, have - luck) });
+    }
+    if (!roll.rollCard) return "";
+    // What Cyberpunk RED's RenderRollCard gives its card: the actor (names on the modifiers' lines) and the dice.
+    roll.entityData = { actor: actor.id, token: null, tokens: [], item: item?.id ?? null };
+    roll.actor = actor;
+    roll.criticalCard = typeof roll.wasCritical === "function" ? roll.wasCritical() : false;
+    roll.diceHTML = typeof roll.render === "function" ? await roll.render() : "";
+    return Compat.renderTemplate(roll.rollCard, roll);
+  },
+
+  /** Show a roll's dice with Dice So Nice, when it's on, to whoever the roll mode allows. */
+  async _showDice(roll, secret = false) {
+    if (typeof game.dice3d?.showForRoll !== "function") return;
+    const mode = game.settings.get("core", "rollMode");
+    const gms = () => game.users.filter((u) => u.isGM).map((u) => u.id);
+    const whisper = mode === "selfroll" ? [game.user.id]
+      : secret || mode === "gmroll" ? [...new Set([...gms(), game.user.id])]
+        : mode === "blindroll" ? gms() : null;
+    try {
+      await game.dice3d.showForRoll(roll, game.user, true, whisper, mode === "blindroll");
+    } catch (err) {
+      console.warn(`${MODULE_ID} | Dice So Nice couldn't show a roll`, err);
+    }
+  },
+
+  /**
    * Roll a skill check through Cyberpunk RED's own roll: its roll dialog (unless Ctrl-clicked,
    * per the system's setting), LUCK, situational modifiers, critical dice, and its roll card.
    * Without the skill it's the skill's STAT alone.
    * @param {object} [opts] - { event: the click, for the dialog; stat: when the skill is missing;
-   *   mods: extra bonuses [{ value, source }] }
+   *   mods: extra bonuses [{ value, source }]; secret: its dice are for this user and the GMs only }
    * @returns {Promise<{total: number, html: string, critFail: boolean, critSuccess: boolean}|null>}
    *   null when the dialog was cancelled
    */
-  async skillCheck(actor, skillName, { event = null, stat = "tech", mods = [], flat = "" } = {}) {
+  async skillCheck(actor, skillName, { event = null, stat = "tech", mods = [], flat = "", secret = false } = {}) {
     const skill = flat ? null : this.skill(actor, skillName);
     let roll = null;
     if (skill && typeof skill.createRoll === "function") roll = skill.createRoll("skill", actor);
@@ -306,15 +363,7 @@ export const CPR = {
     }
     if (skill && typeof skill.confirmRoll === "function") roll = await skill.confirmRoll(roll);
     await roll.roll();
-    // Consume LUCK as the character sheet does.
-    const luck = Number(roll.luck) || 0;
-    if (luck > 0) {
-      const have = Number(getProperty(actor, "system.stats.luck.value")) || 0;
-      await actor.update({ "system.stats.luck.value": Math.max(0, have - luck) });
-    }
-    roll.entityData = { actor: actor.id, token: null, item: skill?.id ?? null };
-    roll.criticalCard = typeof roll.wasCritical === "function" ? roll.wasCritical() : false;
-    const html = roll.rollCard ? await Compat.renderTemplate(roll.rollCard, roll) : "";
+    const html = await this._finishRoll(actor, roll, { item: skill, secret });
     return {
       total: Number(roll.resultTotal) || 0,
       html,
@@ -367,21 +416,15 @@ export const CPR = {
       if (!go) return null;
     }
     await roll.roll();
-    const luck = Number(roll.luck) || 0;
-    if (luck > 0) {
-      const have = Number(getProperty(actor, "system.stats.luck.value")) || 0;
-      await actor.update({ "system.stats.luck.value": Math.max(0, have - luck) });
-    }
-    roll.entityData = { actor: actor.id, token: null, item: deck.id };
-    roll.criticalCard = typeof roll.wasCritical === "function" ? roll.wasCritical() : false;
-    const html = roll.rollCard ? await Compat.renderTemplate(roll.rollCard, roll) : "";
+    const html = await this._finishRoll(actor, roll, { item: deck });
     return {
       total: Number(roll.resultTotal) || 0,
       html,
       critFail: typeof roll.wasCritFail === "function" ? roll.wasCritFail() : false,
       critSuccess: typeof roll.wasCritSuccess === "function" ? roll.wasCritSuccess() : false,
-      // the second d10 a natural 1 took off (0 when criticals aren't being worked out)
-      critRoll: Number(roll.criticalRoll) || 0
+      // the second d10 a natural 1 took off or a natural 10 added, always positive (Cyberpunk RED
+      // gives a fumble's as a negative number; 0 with no critical)
+      critRoll: Math.abs(Number(roll.criticalRoll) || 0)
     };
   },
 

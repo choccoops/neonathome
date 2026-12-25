@@ -43,7 +43,7 @@ for (const set of sets) {
         _id: rid,
         _key: `!tables.results!${tableId}.${rid}`,
         type: "text",
-        text,
+        description: text,
         img: kind === "categories" ? "icons/svg/item-bag.svg" : kind === "who" ? "icons/svg/mystery-man.svg" : "icons/svg/hazard.svg",
         range: [i + 1, i + 1],
         weight: 1,

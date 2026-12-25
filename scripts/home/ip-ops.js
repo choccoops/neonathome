@@ -131,7 +131,7 @@ export const IPOps = {
   _sound(key) {
     const src = Settings.get(key);
     if (!src) return;
-    const helper = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
+    const helper = foundry.audio?.AudioHelper;
     try {
       helper?.play({ src, volume: 0.5, autoplay: true, loop: false }, false);
     } catch (err) {

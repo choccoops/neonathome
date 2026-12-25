@@ -1213,7 +1213,7 @@ test("a Data Cache with the GM's own datashard, a table of the GM's, and Night C
   const drawn = [];
   registryTable("RollTable.mine", {
     name: "My paydata", results: [],
-    draw: async (o) => (drawn.push(o), { roll: { total: 3 }, results: [{ text: "<b>Gang payroll</b>. Who the Maelstrom pays, and when. Worth about 1,250eb.", flags: {} }] })
+    draw: async (o) => (drawn.push(o), { roll: { total: 3 }, results: [{ name: "", description: "<b>Gang payroll</b>. Who the Maelstrom pays, and when. Worth about 1,250eb.", flags: {} }] })
   });
   await game.settings.set(M, "paydataTable", "RollTable.mine");
   // and Night City Messenger running: the item is converted and the text written as its entry
@@ -1249,7 +1249,7 @@ test("a Data Cache with the GM's own datashard, a table of the GM's, and Night C
     await DiveOps.jackOut(a);
   }
   // the module's own rows, reworded by the GM in a world copy: theirs where they wrote, the module's where they didn't
-  assert.deepEqual(CacheOps._read({ text: "", flags: { [M]: { paydata: "greyOps" } } }), { key: "greyOps", name: "Grey ops", what: "The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding.", worth: 1000 });
+  assert.deepEqual(CacheOps._read({ name: "", description: "", flags: { [M]: { paydata: "greyOps" } } }), { key: "greyOps", name: "Grey ops", what: "The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding.", worth: 1000 });
   assert.deepEqual(CacheOps._read({ name: "Dirt", description: "<p>On a councilman. 2000eb to the right buyer.</p>", flags: { [M]: { paydata: "greyOps" } } }), { key: "greyOps", name: "Dirt", what: "On a councilman. 2000eb to the right buyer.", worth: 2000 });
   assert.equal(CacheOps._read({ text: "Nothing but static" }).worth, null);
 });

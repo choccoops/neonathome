@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { totalUpgrade, effectiveWeapon, socketLayout, benefits, canAttach, canDetach } from "../scripts/data/attachments.js";
 import { normalizeHome, baySlots, layoutBay, freeBay, neonHubHomes, neonHubHousehold } from "../scripts/data/home.js";
-import { itemVehicleStats, actorVehicleStats, isVasVehicle } from "../scripts/data/vehicles.js";
+import { itemVehicleStats, actorVehicleStats, isVehicleActor } from "../scripts/data/vehicles.js";
+import { SHAPES, fitted, gunAt, seated } from "./helpers/shapes.mjs";
 
 const M = "cpr-neon-at-home";
 const up = (id, mods = {}, { size = 1, type = "weapon", flag } = {}) => ({
@@ -93,26 +94,31 @@ test("Neon Hub homes and households", () => {
   assert.equal(neonHubHousehold(setting, "Actor.b"), null);
 });
 
-test("vehicle stats from items and VAS actors", () => {
+test("vehicle stats from items and vehicle actors", () => {
   const car = { type: "vehicle", system: { sdp: 50, seats: 2, speedCombat: 20, installedItems: { slots: 3 } } };
   const seats = up("s", { seats: { type: "modifier", value: 2 } }, { type: "vehicle" });
   const st = itemVehicleStats(car, [seats]);
   assert.equal(st.seats, 4);
   assert.equal(st.sdp, 50);
-  const vas = {
-    flags: { "mmutons-cyberpunk-red-vas": { positions: [{ id: "p1", name: "Driver", maxOccupants: 1, occupants: ["Actor.x"], order: 1 }, { id: "p2", name: "Gunner", maxOccupants: 2, occupants: [], order: 2, bulletproofGlass: true, glassHp: 5, glassHpMax: 10 }] } },
-    system: { derivedStats: { hp: { value: 30, max: 50 } }, stats: { move: { value: 12 } } },
-    items: [
-      { _id: "w", type: "weapon", name: "MG", flags: { "mmutons-cyberpunk-red-vas": { mountedPosition: "p2" } } },
-      { _id: "ar", type: "armor", system: { equipped: "equipped", bodyLocation: { sp: 13, ablation: 2 } }, flags: {} }
-    ]
-  };
-  assert.equal(isVasVehicle(vas), true);
-  const a = actorVehicleStats(vas, (u) => ({ name: u, img: "" }));
-  assert.equal(a.seatCount, 3);
-  assert.equal(a.crew, 1);
-  assert.equal(a.mounted, 1);
-  assert.equal(a.sp, 11);
-  assert.equal(a.seats[1].glass.max, 10);
-  assert.equal(a.seats[1].weapons[0].name, "MG");
+  for (const shape of SHAPES) {
+    const van = {
+      flags: seated(shape, [{ id: "p1", name: "Driver", kind: "driver", crew: ["Actor.x"] }, { id: "p2", name: "Gunner", kind: "gunner", places: 2, glass: { hp: 5, max: 10 } }]),
+      system: { derivedStats: { hp: { value: 30, max: 50 } }, stats: { move: { value: 12 } } },
+      items: [
+        { _id: "w", type: "weapon", name: "MG", flags: gunAt(shape, "p2") },
+        { _id: "l", type: "weapon", name: "Loose", flags: {} },
+        { _id: "n", type: "itemUpgrade", name: "NOS", flags: fitted(shape) },
+        { _id: "s", type: "itemUpgrade", name: "Spare", flags: {} },
+        { _id: "c", type: "cyberware", name: "Chrome", flags: fitted(shape, "cyberware") },
+        { _id: "ar", type: "armor", system: { equipped: "equipped", bodyLocation: { sp: 13, ablation: 2 } }, flags: {} }
+      ]
+    };
+    assert.equal(isVehicleActor(van), true, shape);
+    const a = actorVehicleStats(van, (u) => ({ name: u, img: "" }));
+    assert.deepEqual([a.seatCount, a.crew, a.mounted, a.weapons, a.sp], [3, 1, 1, 2, 11], shape);
+    assert.deepEqual([a.seats[0].glass, a.seats[1].glass], [null, { value: 5, max: 10 }], shape);
+    assert.deepEqual(a.seats[1].weapons.map((w) => w.name), ["MG"], shape);
+    assert.deepEqual(a.upgrades.map((u) => u.name), ["NOS", "Chrome"], shape);
+  }
+  assert.equal(isVehicleActor({ flags: {} }), false);
 });

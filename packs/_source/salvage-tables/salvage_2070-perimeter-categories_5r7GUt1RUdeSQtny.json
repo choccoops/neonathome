@@ -9,7 +9,7 @@
       "_id": "Gc5lxmPwNUqqylZ5",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.Gc5lxmPwNUqqylZ5",
       "type": "text",
-      "text": "Weapons",
+      "description": "Weapons",
       "img": "icons/svg/item-bag.svg",
       "range": [
         1,
@@ -23,7 +23,7 @@
       "_id": "A2it5k9izCGJNHpQ",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.A2it5k9izCGJNHpQ",
       "type": "text",
-      "text": "Armor",
+      "description": "Armor",
       "img": "icons/svg/item-bag.svg",
       "range": [
         2,
@@ -37,7 +37,7 @@
       "_id": "gOZ3u0fPEqMRy5Iv",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.gOZ3u0fPEqMRy5Iv",
       "type": "text",
-      "text": "General Gear",
+      "description": "General Gear",
       "img": "icons/svg/item-bag.svg",
       "range": [
         3,
@@ -51,7 +51,7 @@
       "_id": "T9LKPk7571mpQM4n",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.T9LKPk7571mpQM4n",
       "type": "text",
-      "text": "General Gear",
+      "description": "General Gear",
       "img": "icons/svg/item-bag.svg",
       "range": [
         4,
@@ -65,7 +65,7 @@
       "_id": "D5sZuBuZA92sE39L",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.D5sZuBuZA92sE39L",
       "type": "text",
-      "text": "Weapons",
+      "description": "Weapons",
       "img": "icons/svg/item-bag.svg",
       "range": [
         5,
@@ -79,7 +79,7 @@
       "_id": "THNzL0o4CjsIWKpB",
       "_key": "!tables.results!5r7GUt1RUdeSQtny.THNzL0o4CjsIWKpB",
       "type": "text",
-      "text": "Cyberware",
+      "description": "Cyberware",
       "img": "icons/svg/item-bag.svg",
       "range": [
         6,

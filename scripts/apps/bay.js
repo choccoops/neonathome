@@ -1,9 +1,7 @@
-import { MODULE_ID, TEMPLATE_PATH, NEON_HUB_ID } from "../constants.js";
-import { Settings } from "../settings.js";
+import { TEMPLATE_PATH, NEON_HUB_ID } from "../constants.js";
 import { HomeStore, docFrom } from "../home/store.js";
 import { HomeOps } from "../home/ops.js";
 import { Downtime } from "../home/downtime.js";
-import { computeWeight } from "../data/weight.js";
 import { DnD } from "./home-app.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -31,17 +29,10 @@ function card(v, actor) {
   }
   const s = v.stats;
   const hpPct = s.hp.max ? Math.max(0, Math.min(100, Math.round((s.hp.value / s.hp.max) * 100))) : 0;
-  const weightRules = Settings.weight;
-  let cargo = null;
-  if (weightRules.enabled) {
-    const cap = Number(v.doc.getFlag(MODULE_ID, "cargo")) || Number(v.doc.getFlag("mmutons-cyberpunk-red-weight-system", "vehicleCapacity")) || null;
-    const w = computeWeight(Array.from(v.doc.items), weightRules, { moduleId: MODULE_ID, vehicle: true, cargo: cap, actorInstalled: Array.from(v.doc.system?.installedItems?.list ?? []) });
-    cargo = { current: w.current, max: w.max, pct: Math.min(100, w.pct), status: w.status };
-  }
   return {
     ...base,
     isActor: true,
-    vas: v.vas,
+    seated: v.seated,
     hp: s.hp,
     hpPct,
     hpState: hpPct <= 25 ? "critical" : hpPct < 100 ? "hurt" : "ok",
@@ -64,7 +55,7 @@ function card(v, actor) {
     mounted: s.mounted,
     upgrades: s.upgrades.map((u) => ({ name: u.name, img: u.img })),
     injuries: s.injuries.map((i) => i.name),
-    cargo
+    cargo: HomeStore.cargoOf(v.doc)
   };
 }
 
@@ -96,7 +87,7 @@ export const Bay = {
         moved: moved.length,
         active: active ? active.name : null,
         candidates: HomeStore.candidateVehicles(actor).map((a) => ({ uuid: a.uuid, name: a.name })),
-        vasActive: HomeStore.vasActive(),
+        vehicleSheet: HomeStore.vehicleSheet(),
         hubActive: !!game.modules.get(NEON_HUB_ID)?.active,
         canManage: HomeStore.canManage(actor)
       }

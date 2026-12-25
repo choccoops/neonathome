@@ -1,8 +1,10 @@
-import { MODULE_ID, HOME_FLAG, PSYCHE_FLAG, STASH_FLAG, NEON_HUB_ID, VAS_ID } from "../constants.js";
+import { MODULE_ID, HOME_FLAG, PSYCHE_FLAG, STASH_FLAG, NEON_HUB_ID, MMUTON_WEIGHT_ID } from "../constants.js";
 import { Settings } from "../settings.js";
 import { normalizeHome, baySlots, layoutBay, neonHubHomes, neonHubHousehold } from "../data/home.js";
 import { normalizePsyche } from "../data/syndromes.js";
-import { isVasVehicle, actorVehicleStats, itemVehicleStats } from "../data/vehicles.js";
+import { isVehicleActor, actorVehicleStats, itemVehicleStats } from "../data/vehicles.js";
+import { computeWeight } from "../data/weight.js";
+import { VehicleSource } from "../vehicle-source.js";
 
 /** A world actor, item or token actor from a uuid, without awaiting. */
 export function docFrom(uuid) {
@@ -102,7 +104,7 @@ export const HomeStore = {
       doc,
       name: doc.name,
       img: doc.img,
-      vas: isVasVehicle(doc),
+      seated: isVehicleActor(doc),
       stats: actorVehicleStats(doc, resolve),
       canOpen: doc.testUserPermission(game.user, "OBSERVER")
     };
@@ -115,10 +117,10 @@ export const HomeStore = {
     return { bay, vehicles, ...layoutBay(vehicles, bay.slots) };
   },
 
-  /** VAS vehicle actors this user could add to a garage (not already in it). */
+  /** Vehicle actors this user could add to a garage: not already in it, and not only lent to them while they sit in it. */
   candidateVehicles(actor) {
     const taken = new Set(this.home(actor).vehicles.map((v) => v.uuid));
-    return game.actors.filter((a) => isVasVehicle(a) && !taken.has(a.uuid) && (game.user.isGM || a.isOwner))
+    return game.actors.filter((a) => isVehicleActor(a) && !taken.has(a.uuid) && (game.user.isGM || (a.isOwner && !this.onLoan(a))))
       .sort((a, b) => a.name.localeCompare(b.name));
   },
 
@@ -127,7 +129,28 @@ export const HomeStore = {
     return this.home(actor).vehicles.some((v) => v.uuid === uuid);
   },
 
-  vasActive() {
-    return !!game.modules.get(VAS_ID)?.active;
+  /** Has this user (never a GM) the vehicle only for as long as they're seated in it? */
+  onLoan(actor) {
+    return !game.user.isGM && VehicleSource.isOnLoan(game.user, actor);
+  },
+
+  /** Is a vehicle sheet module on? */
+  vehicleSheet() {
+    return VehicleSource.active();
+  },
+
+  /**
+   * What a vehicle's cargo weighs and how much it takes: the vehicle's own limit, else the one MMuton's Weight
+   * System gave it, else the rules'. Null when the weight rules are off.
+   * @returns {{ current: number, max: number, pct: number, status: "ok"|"heavy"|"over" }|null}
+   */
+  cargoOf(vehicle) {
+    const rules = Settings.weight;
+    if (!rules.enabled) return null;
+    const cargo = Number(vehicle.flags?.[MODULE_ID]?.cargo) || Number(vehicle.flags?.[MMUTON_WEIGHT_ID]?.vehicleCapacity) || null;
+    const { current, max, pct, status } = computeWeight(Array.from(vehicle.items), rules, {
+      moduleId: MODULE_ID, vehicle: true, cargo, actorInstalled: Array.from(vehicle.system?.installedItems?.list ?? [])
+    });
+    return { current, max, pct: Math.min(100, pct), status };
   }
 };

@@ -5,7 +5,6 @@ export const TEMPLATE_PATH = `modules/${MODULE_ID}/templates`;
 
 /** Modules Neon At Home reads from when they're active. */
 export const NEON_HUB_ID = "cpr-neon-hub";
-export const VAS_ID = "mmutons-cyberpunk-red-vas";
 export const MMUTON_WEIGHT_ID = "mmutons-cyberpunk-red-weight-system";
 export const ITEM_PILES_ID = "item-piles";
 

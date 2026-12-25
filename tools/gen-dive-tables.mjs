@@ -28,7 +28,7 @@ const results = PAYDATA.map((row, i) => {
     _id: rid,
     _key: `!tables.results!${tableId}.${rid}`,
     type: "text",
-    text: `<strong>${words.name}</strong>. ${words.what} ${worth}`,
+    description: `<strong>${words.name}</strong>. ${words.what} ${worth}`,
     img: "icons/svg/item-bag.svg",
     range: [i + 1, i + 1],
     weight: 1,

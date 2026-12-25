@@ -9,7 +9,7 @@
       "_id": "VouJVjtR16hIIVVj",
       "_key": "!tables.results!R45752M3o0L4qXVj.VouJVjtR16hIIVVj",
       "type": "text",
-      "text": "<strong>Exclusive blueprints</strong>. Design files and teardown notes for something not on the market yet. A Tech, or a rival maker, would pay well for a look. Worth about 500eb.",
+      "description": "<strong>Exclusive blueprints</strong>. Design files and teardown notes for something not on the market yet. A Tech, or a rival maker, would pay well for a look. Worth about 500eb.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         1,
@@ -28,7 +28,7 @@
       "_id": "67OyaGnVrGaaidZu",
       "_key": "!tables.results!R45752M3o0L4qXVj.67OyaGnVrGaaidZu",
       "type": "text",
-      "text": "<strong>Manifest</strong>. A month of what went in and out of some site, crew or hauler. Tedious reading, unless a Fixer knows which line counts. Worth about 100eb.",
+      "description": "<strong>Manifest</strong>. A month of what went in and out of some site, crew or hauler. Tedious reading, unless a Fixer knows which line counts. Worth about 100eb.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         2,
@@ -47,7 +47,7 @@
       "_id": "sZDrpf5cgWaOlk8e",
       "_key": "!tables.results!R45752M3o0L4qXVj.sZDrpf5cgWaOlk8e",
       "type": "text",
-      "text": "<strong>Bank records</strong>. A ledger of payments whose owner never wanted them read by anyone else. Worth about 500eb.",
+      "description": "<strong>Bank records</strong>. A ledger of payments whose owner never wanted them read by anyone else. Worth about 500eb.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         3,
@@ -66,7 +66,7 @@
       "_id": "gLuXTPoCWrkREsNX",
       "_key": "!tables.results!R45752M3o0L4qXVj.gLuXTPoCWrkREsNX",
       "type": "text",
-      "text": "<strong>Database</strong>. Rows of people: names, numbers, customer lists. Most of it is noise; one contact in it is worth the dive. Worth about 100eb.",
+      "description": "<strong>Database</strong>. Rows of people: names, numbers, customer lists. Most of it is noise; one contact in it is worth the dive. Worth about 100eb.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         4,
@@ -85,7 +85,7 @@
       "_id": "T2qwCxivwqR2lLlb",
       "_key": "!tables.results!R45752M3o0L4qXVj.T2qwCxivwqR2lLlb",
       "type": "text",
-      "text": "<strong>Grey ops</strong>. The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding. Worth about 1,000eb.",
+      "description": "<strong>Grey ops</strong>. The off-the-books side of someone's business: payoffs, leverage, hidden money, stolen know-how. Dangerous to be seen holding. Worth about 1,000eb.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         5,
@@ -104,7 +104,7 @@
       "_id": "jWE3mNWuXPAxARXL",
       "_key": "!tables.results!R45752M3o0L4qXVj.jWE3mNWuXPAxARXL",
       "type": "text",
-      "text": "<strong>[REDACTED]</strong>. Something nobody outside a very small room was supposed to lay eyes on. Move it on quickly, or bury it. Nobody can say what it's worth.",
+      "description": "<strong>[REDACTED]</strong>. Something nobody outside a very small room was supposed to lay eyes on. Move it on quickly, or bury it. Nobody can say what it's worth.",
       "img": "icons/svg/item-bag.svg",
       "range": [
         6,

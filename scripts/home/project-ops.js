@@ -1,4 +1,5 @@
 import { MODULE_ID } from "../constants.js";
+import { emptyInstalled } from "../data/install-tree.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { MaintOps } from "./maint-ops.js";
@@ -489,7 +490,7 @@ export const ProjectOps = {
           verdict = L("NEONHOME.ShardProgram.Done", { name: esc(actor.name), program: esc(p.data.program.name), item: esc(shard?.name ?? ""), n: p.data.total ?? "?" });
           break;
         }
-        const data = foundry.utils.deepClone(p.data.item ?? {});
+        const data = emptyInstalled(foundry.utils.deepClone(p.data.item ?? {}));
         if (data.system?.equipped) data.system.equipped = "owned";
         await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
         verdict = L("NEONHOME.Project.Done.fabricate", { name: esc(actor.name), item: esc(data.name) });

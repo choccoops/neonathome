@@ -293,10 +293,8 @@ function askBreak(actor, list) {
     content,
     classes: ["neon-home-dialog"],
     rejectClose: false,
-    // v12 passes the dialog's HTML element, v13 the dialog itself
-    render: (event, arg) => {
-      const root = arg instanceof HTMLElement ? arg : arg?.element ?? event?.target?.element;
-      const form = root?.querySelector("form") ?? root;
+    render: (event, dialog) => {
+      const form = dialog.element.querySelector("form") ?? dialog.element;
       const cause = form?.querySelector("[name=cause]");
       if (!cause) return;
       const sync = () => {
