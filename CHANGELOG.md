@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.35.3
+
+Checked against Foundry 13.351's and Cyberpunk RED 0.93.3's own code.
+
+- **Fixed: gear put in a stash could lose what made it different.** Cyberpunk RED adds gear to a stack with the same name (in a stash always, on a character while their sheet is open), so a damaged piece, a blueprint, a datashard or a program shard could melt into a plain one. Those are kept apart now; plain gear still stacks.
+- **Fixed: things that should have been forgotten came back.** The GM's Unconfirm on a perk, Recount ranks, Reset caches on a NET Architecture, and clearing a setting in an item's Neon At Home window now stick. A dive's record no longer keeps floors from the architecture before.
+- **Fixed: the 24-hour lockouts** after a failed Inscribe or a lost Track now hold.
+- **Fixed: a fortress overseer's NET Actions** are counted, so it runs out of them like any other Watcher.
+- **Fixed: training a Skill with a dot in its name** (a school or a place, "St. Kitts") no longer loses each week's progress.
+- **Fixed: linking a blueprint to another item** replaces the old one instead of mixing the two.
+- **Players can only ask the GM's client for what's theirs.** Who sent a request is now read from Foundry's server, not from the request; gear can't be moved out of another player's character by listing it as a vehicle or stash; treating a patient only ever takes away Critical Injuries; only a GM can open Neon At Home windows on other screens.
+- Perk effects aren't written again on every change because Foundry stores their text with other quotation marks.
+- An empty line on some of Patchwork's cards is gone.
+- `npm run check` now flags hook listeners that could cancel something by accident.
+
 ## 1.35.2
 
 - **Dark Urge and the Lace drugs.** A drug that gives back its Humanity Loss when you resist (White Lace, Black Lace) gives

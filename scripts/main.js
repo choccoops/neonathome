@@ -407,8 +407,9 @@ Hooks.once("ready", () => {
   ProgramOps.init();
   SocialOps.init();
   SocialNews.init();
-  HomeSocket.on("openPatchwork", ({ view, post }) => SocialApp.open({ view, post }));
-  HomeSocket.on("openHome", ({ tab }) => (tab === "biomonitor" ? BiomonitorApp.open() : HomeApp.open(null, { tab })));
+  // (only the GM opens windows on someone else's screen)
+  HomeSocket.on("openPatchwork", ({ view, post }, sender) => sender?.isGM && SocialApp.open({ view, post }));
+  HomeSocket.on("openHome", ({ tab }, sender) => sender?.isGM && (tab === "biomonitor" ? BiomonitorApp.open() : HomeApp.open(null, { tab })));
   if (game.user.isGM && game.system.id !== SYSTEM_ID) ui.notifications.warn(L("NEONHOME.Error.WrongSystem", { system: game.system.title }));
 });
 

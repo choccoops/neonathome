@@ -1,4 +1,5 @@
 import { MODULE_ID, TEMPLATE_PATH } from "../constants.js";
+import { flagKey } from "../flags.js";
 import { CPR } from "../cpr.js";
 import { Settings } from "../settings.js";
 import { MaintOps } from "../home/maint-ops.js";
@@ -520,7 +521,7 @@ function panel(actor, id, p, { roles, state }) {
       if (hasElementary && academic) fields.push(field("focus", "NEONHOME.Train.Field.focus", { select: true, options: opt(["0", "1"], p.focus ? "1" : "0", (v) => L(v === "1" ? "NEONHOME.Train.Focus" : "NEONHOME.Train.NoFocus")) }));
       const chip = p.chip === "1" || p.chip === true;
       const week = trainingWeek(t, { level: lvl, double, academic, chip, elementary: hasElementary && academic && (p.focus === "1" || p.focus === true), founder: isFounder(PerkOps.record(actor), skill) });
-      const banked = LifeOps.progress(actor)[skill.name] ?? 0;
+      const banked = LifeOps.progress(actor)[flagKey(skill.name)] ?? 0;
       const ncu = LifeOps.ncu(actor);
       time = t.side ? null : MIN.week;
       fact("NEONHOME.Train.Fact.progress", L("NEONHOME.Train.Progress", { have: banked, need: lvl < 10 ? levelCost(lvl + 1, double) : "—", level: lvl + 1 }));

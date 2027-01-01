@@ -1,4 +1,5 @@
 import { MODULE_ID, SYSTEM_ID } from "../constants.js";
+import { setFlagWhole } from "../flags.js";
 import { Compat } from "../compat.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
@@ -14,6 +15,10 @@ import {
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
+
+/** The same HTML, whichever way it's written: Foundry's server rewrites &#x27; as ' and <br> as <br /> when it stores it. */
+const plain = (html) => String(html ?? "").replace(/<br\s*\/?>/g, "<br>").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&#x3D;/g, "=").replace(/&#x60;/g, "`");
+const sameText = (a, b) => plain(a) === plain(b);
 
 export { PERKS_FLAG };
 /** ActiveEffect flag: the perk an effect is (its id), and that Neon At Home switched it off. */
@@ -49,7 +54,7 @@ export const PerkOps = {
   },
 
   async _save(actor, record) {
-    await actor.setFlag(MODULE_ID, PERKS_FLAG, record);
+    await setFlagWhole(actor, PERKS_FLAG, record);
   },
 
   /**
@@ -484,7 +489,7 @@ export const PerkOps = {
       if (now !== JSON.stringify(data.changes.map((c) => [c.key, Number(c.value)]))) {
         Object.assign(update, { changes: data.changes, [`flags.${SYSTEM_ID}.changes.cats`]: data.cats, [`flags.${SYSTEM_ID}.changes.situational`]: data.situational });
       }
-      if ((e.description ?? "") !== description) update.description = description;
+      if (!sameText(e.description, description)) update.description = description;
       const ours = !!e.getFlag(MODULE_ID, PERK_DORMANT);
       if (asleep && !e.disabled) Object.assign(update, { disabled: true, [`flags.${MODULE_ID}.${PERK_DORMANT}`]: true });
       else if (!asleep && ours) Object.assign(update, { disabled: false, [`flags.${MODULE_ID}.-=${PERK_DORMANT}`]: null });

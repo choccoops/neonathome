@@ -2,6 +2,7 @@ import { MODULE_ID, CHECKED, SYSTEM_ID } from "./constants.js";
 import { Compat } from "./compat.js";
 import { roleKey } from "./data/ip.js";
 import { getInstallTree, setInstallTree, emptyInstalled } from "./data/install-tree.js";
+import { normalizeItemFlag } from "./data/item-flag.js";
 
 /** Operation options for writes Neon At Home has already checked against the carry rules. */
 const checked = (extra = {}) => ({ ...extra, [MODULE_ID]: { [CHECKED]: true } });
@@ -11,8 +12,18 @@ const { getProperty, hasProperty, deepClone } = foundry.utils;
 const EQUIPPABLE = ["armor", "clothing", "cyberdeck", "drug", "gear", "weapon"];
 const STACKABLE = ["ammo", "clothing", "drug", "gear"];
 
+/** Neon At Home's flags that make a piece of gear itself, not one more of its name. */
+const OWN_FLAGS = ["datashard", "shardProgram", "blueprint", "art", "iconic", "makerUpgrade", "rebuildTier"];
+
+/** What tells one piece of gear from another of the same name: what's written on it, and its condition. */
+function marks(data) {
+  const ours = data.flags?.[MODULE_ID] ?? {};
+  const { condition, hidden, emp, malfunction } = normalizeItemFlag(ours.item);
+  return JSON.stringify([condition, hidden, emp, malfunction, ...OWN_FLAGS.map((k) => ours[k] ?? null), data.flags?.["night-city-messenger"] ?? null]);
+}
+
 /**
- * The Cyberpunk RED - CORE behaviour Neon At Home relies on, verified against the v0.93.2 source:
+ * The Cyberpunk RED - CORE behaviour Neon At Home relies on, verified against the v0.93.2 source and 0.93.3 as installed:
  * equip states, armor tracking, installing upgrades, moving items between actors with their
  * installed items, and the Humanity ledger. Each checks before use so a system update that renames
  * something degrades instead of throwing.
@@ -119,13 +130,28 @@ export const CPR = {
     if (item.type === "armor" && item.system.equipped === "equipped") await this.setEquipped(source, item, "owned");
 
     // createInstalled: CPR's own default, which passing options would otherwise drop.
-    const [created] = await target.createEmbeddedDocuments("Item", [data], checked({ createInstalled: true }));
+    const created = await this.give(target, data, checked());
     if (split) {
       await item.update({ "system.amount": total - qty });
-      return created ?? null;
+      return created;
     }
     await this.removeWithInstalled(item);
-    return created ?? null;
+    return created;
+  },
+
+  /**
+   * Put an item on an actor, as CPR does. CPR adds gear to a stack with the same type and name (in a
+   * container always, on a character while their sheet is open) whatever else is different about it: a
+   * damaged piece, a blueprint or a datashard is kept apart here.
+   * @returns {Promise<Item|null>} the item, or the stack it went onto
+   */
+  async give(target, data, context = {}) {
+    const stack = this.isStackable(data) ? target.items.find((i) => i.type === data.type && i.name === data.name) : null;
+    const apart = stack && marks(stack) !== marks(data);
+    // createInstalled: CPR's own default, which passing options would otherwise drop.
+    const [made] = (await target.createEmbeddedDocuments("Item", [data], { createInstalled: true, ...context, ...(apart ? { CPRsplitStack: true } : {}) })) ?? [];
+    // (for a stack CPR gives back its id, not the item)
+    return target.items.get(made?.id) ?? made ?? null;
   },
 
   /**

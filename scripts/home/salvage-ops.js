@@ -312,7 +312,7 @@ export const SalvageOps = {
     const ours = (data.flags[MODULE_ID] ??= {});
     ours.item = { ...(ours.item ?? {}), condition: "destroyed", hidden: false, malfunction: null };
     ours.salvaged = this._haulSource(actor, h);
-    await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
+    await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
     const next = await this._spend(actor, h, price, data.name);
     await this._takenCard(actor, next, `${data.name} (${L("NEONHOME.Condition.destroyed")})`);
     return next;

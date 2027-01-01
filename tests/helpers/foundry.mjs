@@ -33,6 +33,44 @@ const setProperty = (obj, p, v) => {
   o[keys.at(-1)] = v;
 };
 
+const isPlain = (v) => !!v && typeof v === "object" && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
+/** As Foundry v13's expandObject: every key with a dot in it is split, however deep it is, in arrays too. */
+const expand = (v) => {
+  if (Array.isArray(v)) return v.map(expand);
+  if (!isPlain(v)) return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) setProperty(out, k, expand(x));
+  return out;
+};
+/** As Foundry v13's applySpecialKeys: what's left of an object that goes in whole. */
+const settle = (v) => {
+  if (Array.isArray(v)) return v.map(settle);
+  if (!isPlain(v)) return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) if (!k.startsWith("-=")) out[k.startsWith("==") ? k.slice(2) : k] = settle(x);
+  return out;
+};
+const merge = (target, changes) => {
+  for (const [k, v] of Object.entries(changes)) {
+    if (k.startsWith("-=")) {
+      if (v !== null) throw new Error("Removing a key using the -= deletion syntax requires the value of that deletion key to be null");
+      delete target[k.slice(2)];
+    } else if (k.startsWith("==")) target[k.slice(2)] = settle(v);
+    else if (isPlain(v) && target[k] && typeof target[k] === "object" && !Array.isArray(target[k])) merge(target[k], v);
+    else target[k] = settle(v);
+  }
+  return target;
+};
+/**
+ * As Document#update in Foundry v13: objects are merged into what's there (a key left out of the new
+ * one stays), arrays and everything else replaced, "-=key": null removes and "==key" replaces whole.
+ */
+export const applyUpdate = (doc, changes) => {
+  // a flag read before an update isn't changed by it: the document's flags are made anew
+  if (doc.flags) doc.flags = clone(doc.flags);
+  return merge(doc, expand(clone(changes)));
+};
+
 let idCounter = 0;
 export const randomID = () => `id${String(++idCounter).padStart(14, "0")}`;
 
@@ -121,10 +159,7 @@ globalThis.Item = {
     item.visible = true;
     item.system ??= {};
     flagMethods(item);
-    item.update = async (changes) => {
-      for (const [k, v] of Object.entries(changes)) setProperty(item, k, clone(v));
-      return item;
-    };
+    item.update = async (changes) => applyUpdate(item, changes);
     item.toObject = () => clone({ _id: item._id, name: item.name, type: item.type, img: item.img, system: item.system, flags: item.flags });
     registry.set(item.uuid, item);
     game.items.set(item.id, item);
@@ -139,10 +174,7 @@ globalThis.ChatMessage = {
   create: async (data) => {
     const msg = { ...data, flags: data.flags ?? {} };
     msg.getFlag = (scope, key) => msg.flags?.[scope]?.[key];
-    msg.setFlag = async (scope, key, value) => {
-      msg.flags[scope] ??= {};
-      msg.flags[scope][key] = clone(value);
-    };
+    msg.setFlag = async (scope, key, value) => applyUpdate(msg, { flags: { [scope]: { [key]: value } } });
     chat.push(msg);
     return msg;
   },
@@ -232,7 +264,7 @@ globalThis.game = {
     has: (k) => typeof lookup(k) === "string"
   },
   user: users[0],
-  users: Object.assign(users, { activeGM: users[0] }),
+  users: Object.assign(users, { activeGM: users[0], get: (id) => users.find((u) => u.id === id) }),
   time: { worldTime: 0 },
   modules: new Map([[MODULE_ID, { active: true }]]),
   actors: new Collection(),
@@ -269,8 +301,8 @@ function flagMethods(doc) {
     return doc.flags?.[scope]?.[key];
   };
   doc.setFlag = async (scope, key, value) => {
-    doc.flags[scope] ??= {};
-    doc.flags[scope][key] = clone(value);
+    checkScope(scope);
+    return applyUpdate(doc, { flags: { [scope]: { [key]: value } } });
   };
   doc.unsetFlag = async (scope, key) => {
     delete doc.flags?.[scope]?.[key];
@@ -315,23 +347,11 @@ export function makeItem(actor, data) {
   item.effects = effects;
   item.updateEmbeddedDocuments = async (type, updates) => {
     for (const u of updates) {
-      const e = item.effects.get(u._id);
-      for (const [k, v] of Object.entries(u)) {
-        if (k === "_id") continue;
-        const m = /^(.*)\.-=(\w+)$/.exec(k);
-        if (m) delete foundry.utils.getProperty(e, m[1])?.[m[2]];
-        else setProperty(e, k, clone(v));
-      }
+      const { _id, ...changes } = u;
+      applyUpdate(item.effects.get(_id), changes);
     }
   };
-  item.update = async (changes) => {
-    for (const [k, v] of Object.entries(changes)) {
-      const m = /^(.*)\.-=(\w+)$/.exec(k);
-      if (m) delete foundry.utils.getProperty(item, m[1])?.[m[2]];
-      else setProperty(item, k, clone(v));
-    }
-    return item;
-  };
+  item.update = async (changes) => applyUpdate(item, changes);
   // CPR's container mixin, as far as Neon At Home uses it.
   const installed = () => (item.system.installedItems?.list ?? []).map((id) => actor.items.get(id)).filter(Boolean);
   item.availableInstallSlots = () => (item.system.installedItems?.slots ?? 0) - installed().reduce((n, i) => n + (i.system.size ?? 1), 0);
@@ -386,16 +406,14 @@ export function makeActor(data, items = []) {
   actor.items = new Collection();
   actor.effects = new Collection();
   actor.ownership = { default: 0 };
+  actor.apps = {}; // the open windows it's shown in
   flagMethods(actor);
   actor.sheet = { render() {} };
   for (const d of items) {
     const item = makeItem(actor, d);
     actor.items.set(item.id, item);
   }
-  actor.update = async (changes) => {
-    for (const [k, v] of Object.entries(changes)) setProperty(actor, k, clone(v));
-    return actor;
-  };
+  actor.update = async (changes) => applyUpdate(actor, changes);
   actor.updateTrackedArmor = async (loc, id = null) => {
     const key = `currentArmor${loc[0].toUpperCase()}${loc.slice(1)}`;
     setProperty(actor, `system.externalData.${key}.id`, id ?? "");
@@ -410,20 +428,24 @@ export function makeActor(data, items = []) {
           checkScope(scope);
           return e.flags?.[scope]?.[key];
         };
-        e.update = async (c) => Object.entries(c).forEach(([k, v]) => {
-          const parts = k.split(".");
-          if (parts.at(-1).startsWith("-=")) {
-            const parent = getProperty(e, parts.slice(0, -1).join("."));
-            if (parent) delete parent[parts.at(-1).slice(2)];
-          } else setProperty(e, k, clone(v));
-        });
+        e.update = async (c) => applyUpdate(e, c);
         e.delete = async () => actor.effects.delete(e.id);
         actor.effects.set(e.id, e);
         return e;
       });
     }
     const created = [];
+    // Gear goes onto a stack of the same type and name, whatever its flags: in a container always, on a
+    // character while their sheet is open. What comes back for it is its id, not the item.
+    const stacked = [];
+    const stacks = (actor.type === "container" || Object.keys(actor.apps).length) && !context.CPRsplitStack;
     for (const data of list.filter((i) => !i.system?.core)) {
+      const onto = stacks && ["ammo", "clothing", "drug", "gear"].includes(data.type) ? actor.items.find((i) => i.type === data.type && i.name === data.name) : null;
+      if (onto) {
+        onto.system.amount = (parseInt(onto.system.amount, 10) || 1) + (parseInt(data.system?.amount, 10) || 1);
+        stacked.push({ id: onto.id, system: {} });
+        continue;
+      }
       const { _id, ...rest } = data;
       const item = makeItem(actor, rest);
       actor.items.set(item.id, item);
@@ -446,7 +468,7 @@ export function makeActor(data, items = []) {
       const copies = await actor.createEmbeddedDocuments("Item", clone(sources), { keepId: false });
       item.system.installedItems.list = copies.map((i) => i.id);
     }
-    return created;
+    return created.concat(stacked);
   };
   actor.deleteEmbeddedDocuments = async (type, ids) => {
     if (type === "ActiveEffect") {
@@ -466,8 +488,8 @@ export function makeActor(data, items = []) {
   actor.updateEmbeddedDocuments = async (type, updates) => {
     const docs = type === "ActiveEffect" ? actor.effects : actor.items;
     for (const u of updates) {
-      const item = docs.get(u._id);
-      for (const [k, v] of Object.entries(u)) if (k !== "_id") setProperty(item, k, clone(v));
+      const { _id, ...changes } = u;
+      applyUpdate(docs.get(_id), changes);
     }
   };
   registry.set(actor.uuid, actor);

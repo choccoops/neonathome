@@ -146,7 +146,7 @@ export const BoardOps = {
         if (source?.documentName === "Item") {
           const data = CPR.copyData(source);
           for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
-          await actor.createEmbeddedDocuments("Item", [data]);
+          await CPR.give(actor, data);
           secret = L("NEONHOME.Dive.Board.Got.file", { file: esc(source.name) });
         } else {
           const made = await CacheOps.makeShard(actor, { name: label, what: offer.text, worth: offer.price || null, source: from, from: arch.name });

@@ -43,7 +43,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 | Requirement | Version |
 | --- | --- |
 | Foundry VTT | v13 (1.32.0 is the last release for v12) |
-| Cyberpunk RED - CORE | 0.93 (checked against the 0.93.2 source) |
+| Cyberpunk RED - CORE | 0.93 (checked against 0.93.3) |
 | [Neon Hub](https://github.com/choccoops/neonredlanding) | optional: vehicle bays from the character's home or household |
 | Neon Vehicles | optional: crew seats, mounted weapons and upgrades on vehicle actors. Its sheet shows a vehicle's cargo weight by Neon At Home's rules. Vehicles made with the older [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) show in the Vehicle Bay too, with either module on or off |
 | [MMuton's CPR Weight System](https://github.com/MMuton/MMutons-Cyberpunk-Red-Weight-System) | optional: item weights set there are used here |

@@ -86,7 +86,7 @@ export const MakerOps = {
       },
       flags: { [MODULE_ID]: { blueprint: { name: piece.name, category, value, text: "", skill: "Cybertech", inventor: actor.name, makes } } }
     };
-    const [bp] = await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
+    const bp = await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
     await ChatMessage.create({ content: HomeOps._card("fa-solid fa-scroll", L("NEONHOME.Medtech.Blueprinted", { name: esc(actor.name), item: esc(piece.name) })), speaker: ChatMessage.getSpeaker({ actor }) });
     return bp;
   }

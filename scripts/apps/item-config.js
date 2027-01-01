@@ -1,4 +1,5 @@
 import { MODULE_ID, TEMPLATE_PATH, ITEM_FLAG } from "../constants.js";
+import { setFlagWhole } from "../flags.js";
 import { CATEGORIES, ARMOR_CLASSES, POOL_ACCEPTS, UPGRADE_LOCATIONS, UPGRADE_EFFECTS, EXEMPT, normalizeItemFlag } from "../data/item-flag.js";
 import { KINDS, TABLE_KEYS, isMaintainable, kindOf, tableOf } from "../data/maintenance.js";
 import { describeCarry, describeArmor, isSubdermalPocket } from "../data/capacity.js";
@@ -131,7 +132,7 @@ export class ItemConfig extends HandlebarsApplicationMixin(ApplicationV2) {
       attachment: { benefits: f.attachment?.benefits, fixed: f.attachment?.fixed },
       maint: f.maint ? { kind: f.maint.kind, table: f.maint.table, exempt: f.maint.exempt } : existing.maint
     });
-    await this.item.setFlag(MODULE_ID, ITEM_FLAG, flag);
+    await setFlagWhole(this.item, ITEM_FLAG, flag);
     // Iconic (can't be Destroyed without its owner's say-so; fabricated only from its blueprint)
     if (!!data.iconic !== !!this.item.getFlag(MODULE_ID, "iconic")) {
       if (data.iconic) await this.item.setFlag(MODULE_ID, "iconic", true);
@@ -178,7 +179,7 @@ export class ItemConfig extends HandlebarsApplicationMixin(ApplicationV2) {
     const makes = doc.toObject();
     for (const k of ["_id", "folder", "sort", "ownership", "_stats"]) delete makes[k];
     if (makes.system?.equipped) makes.system.equipped = "owned";
-    await this.item.setFlag(MODULE_ID, "blueprint", { ...bp, makes });
+    await setFlagWhole(this.item, "blueprint", { ...bp, makes });
     ui.notifications.info(L("NEONHOME.Blueprint.LinkedNote", { item: makes.name, blueprint: this.item.name }));
     this.render();
   }

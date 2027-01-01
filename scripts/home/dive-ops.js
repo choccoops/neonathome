@@ -1,4 +1,5 @@
 import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
+import { flagKey, replacing, setFlagWhole } from "../flags.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { HQ } from "./hq.js";
@@ -243,7 +244,7 @@ export const DiveOps = {
       const f = fortressProblem(edited, all, (u) => this.arch(fromUuidSync(u)));
       if (f) throw new RuleBlock(this._fortressError(f));
     }
-    await item.update({ "system.floors": cprFloors(arch), [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
+    await item.update({ "system.floors": cprFloors(arch), [`flags.${MODULE_ID}.${ARCH_FLAG}`]: replacing(item.getFlag(MODULE_ID, ARCH_FLAG), arch) });
     await this._relayout(item.uuid, arch);
   },
 
@@ -261,7 +262,7 @@ export const DiveOps = {
       const dive = this.dive(a);
       if (!dive) continue;
       const changes = {};
-      if (dive.arch === uuid) changes[`flags.${MODULE_ID}.${DIVE_FLAG}.layout`] = arch;
+      if (dive.arch === uuid) changes[`flags.${MODULE_ID}.${DIVE_FLAG}.layout`] = replacing(a.getFlag(MODULE_ID, DIVE_FLAG).layout, arch);
       for (const key of ["above", "visited"]) {
         if (dive[key].some((l) => l.arch === uuid)) changes[`flags.${MODULE_ID}.${DIVE_FLAG}.${key}`] = dive[key].map((l) => (l.arch === uuid ? { ...l, layout: arch } : l));
       }
@@ -274,7 +275,7 @@ export const DiveOps = {
    * runner: a Data Cache emptied, a post on a Bulletin Board), and to the dives of everyone in it.
    */
   async _write(item, arch) {
-    await item.update({ [`flags.${MODULE_ID}.${ARCH_FLAG}`]: arch });
+    await setFlagWhole(item, ARCH_FLAG, arch);
     await this._relayout(item.uuid, arch);
   },
 
@@ -401,7 +402,7 @@ export const DiveOps = {
   },
 
   async _save(actor, dive) {
-    await actor.setFlag(MODULE_ID, DIVE_FLAG, dive);
+    await setFlagWhole(actor, DIVE_FLAG, dive);
   },
 
   _log(dive, text) {
@@ -850,8 +851,8 @@ export const DiveOps = {
 
   /** A Watcher's NET Actions this runner's Turn: { used, total, ran } (the Demon keeps none: as before). */
   watcherBudget(dive, w) {
-    const t = dive.turn.watch[w.key] ?? { used: 0, ran: [] };
-    return { used: t.used, total: watcherActions(w.iface, dive.turn.watchSlow[w.key] ?? 0), ran: t.ran };
+    const t = dive.turn.watch[flagKey(w.key)] ?? { used: 0, ran: [] };
+    return { used: t.used, total: watcherActions(w.iface, dive.turn.watchSlow[flagKey(w.key)] ?? 0), ran: t.ran };
   },
 
   /**
@@ -1261,7 +1262,7 @@ export const DiveOps = {
     if (!source || source.documentName !== "Item") throw new RuleBlock(L("NEONHOME.Dive.Need.shard"));
     const data = CPR.copyData(source);
     for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
-    await actor.createEmbeddedDocuments("Item", [data]);
+    await CPR.give(actor, data);
     st.taken = true;
     const verdict = L("NEONHOME.Dive.Downloaded", { name: esc(actor.name), file: esc(source.name) });
     this._log(dive, verdict);
@@ -1645,7 +1646,7 @@ export const DiveOps = {
   _watcherSpend(dive, w, n, ran = null) {
     const b = this.watcherBudget(dive, w);
     if (b.used + n > b.total) throw new RuleBlock(L("NEONHOME.Dive.Watch.noActions", { who: this._watcherName(w), used: b.used, total: b.total, n }));
-    dive.turn.watch[w.key] = { used: b.used + n, ran: ran ? [...b.ran, ran] : b.ran };
+    dive.turn.watch[flagKey(w.key)] = { used: b.used + n, ran: ran ? [...b.ran, ran] : b.ran };
   },
 
   /**
@@ -1960,7 +1961,7 @@ export const DiveOps = {
       const attacker = await Promise.resolve(fromUuid(by)).catch(() => null);
       const d = attacker ? this.dive(attacker) : null;
       if (d) {
-        d.watchSlowed[key] = (d.watchSlowed[key] ?? 0) + 1;
+        d.watchSlowed[flagKey(key)] = (d.watchSlowed[flagKey(key)] ?? 0) + 1;
         await this._save(attacker, d);
         lines.push(L("NEONHOME.Dive.Watch.slowed", { who: esc(who), name: esc(attacker.name) }));
       }
@@ -2335,15 +2336,15 @@ export const DiveOps = {
 
   /** A 24-hour lockout still running (world time): a failed Inscribe in an architecture, a lost Track of a runner. */
   _lockedOut(actor, kind, id) {
-    return (Number(actor.getFlag?.(MODULE_ID, LOCKS_FLAG)?.[kind]?.[id]) || 0) > now();
+    return (Number(actor.getFlag?.(MODULE_ID, LOCKS_FLAG)?.[kind]?.[flagKey(id)]) || 0) > now();
   },
 
   async _lockOut(actor, kind, id) {
     const all = foundry.utils.deepClone(actor.getFlag(MODULE_ID, LOCKS_FLAG) ?? {});
     // the ones that have run out go
     for (const k of Object.keys(all)) for (const [i, until] of Object.entries(all[k] ?? {})) if ((Number(until) || 0) <= now()) delete all[k][i];
-    (all[kind] ??= {})[id] = now() + LOCKOUT_SECONDS;
-    await actor.setFlag(MODULE_ID, LOCKS_FLAG, all);
+    (all[kind] ??= {})[flagKey(id)] = now() + LOCKOUT_SECONDS;
+    await setFlagWhole(actor, LOCKS_FLAG, all);
   },
 
   /**

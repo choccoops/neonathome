@@ -492,7 +492,7 @@ export const ProjectOps = {
         }
         const data = emptyInstalled(foundry.utils.deepClone(p.data.item ?? {}));
         if (data.system?.equipped) data.system.equipped = "owned";
-        await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
+        await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
         verdict = L("NEONHOME.Project.Done.fabricate", { name: esc(actor.name), item: esc(data.name) });
         if (p.data.blueprint) verdict += ` <small>${L("NEONHOME.Blueprint.From", { blueprint: esc(p.data.blueprint) })}</small>`;
         break;
@@ -507,7 +507,7 @@ export const ProjectOps = {
         // the design, as a blueprint the character keeps (and can sell or hand over); a drug invention
         // begun under the old recipe rules ends as one too
         const data = blueprintData(p, actor);
-        await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } });
+        await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
         verdict = `${L("NEONHOME.Project.Done.invent", { name: esc(actor.name), category: L(`NEONHOME.Maint.Price.${p.data.category}`), blueprint: esc(data.name) })}<br><em>${esc(p.data.text)}</em>`;
         break;
       }

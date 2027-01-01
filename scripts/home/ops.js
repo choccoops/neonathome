@@ -1,4 +1,5 @@
 import { MODULE_ID, NEON_HUB_ID, HOME_FLAG, PSYCHE_FLAG, STASH_FLAG, EFFECT_FLAG, ENCUMBRANCE_FLAG, ENCUMBRANCE_STATUS, CLT_ID, NCM_ID, SYSTEM_ID, CHECKED } from "../constants.js";
+import { setFlagWhole } from "../flags.js";
 import { Compat } from "../compat.js";
 import { HomeSocket } from "../socket.js";
 import { CPR } from "../cpr.js";
@@ -13,6 +14,7 @@ import { cyberwareMap } from "../data/cyberware.js";
 import { traumaMap } from "../data/injuries.js";
 import { itemStates } from "../data/condition.js";
 import { itemFlag } from "../data/item-flag.js";
+import { isVehicleActor } from "../data/vehicles.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -287,7 +289,15 @@ export const HomeOps = {
     const actor = docFrom(payload.actor);
     if (!actor || !actor.testUserPermission(user, "OWNER")) throw new Error(L("NEONHOME.Error.NotYours"));
     const home = HomeStore.home(actor);
-    const allowed = (uuid) => uuid === actor.uuid || uuid === home.stash || home.vehicles.some((v) => v.uuid === uuid);
+    // what's on the player's own sheet says where their home is; whose it is, the stash and the vehicle say
+    const theirs = (doc) => doc?.testUserPermission?.(user, "OWNER");
+    const allowed = (uuid) => {
+      const doc = docFrom(uuid);
+      if (uuid === actor.uuid || theirs(doc)) return true;
+      if (uuid === home.stash) return doc?.getFlag?.(MODULE_ID, STASH_FLAG) === actor.uuid;
+      // (never another player's character)
+      return home.vehicles.some((v) => v.uuid === uuid) && (isVehicleActor(doc) || !doc?.hasPlayerOwner);
+    };
     if (!allowed(payload.from) || !allowed(payload.to)) throw new Error(L("NEONHOME.Error.NotYours"));
     return this._doTransfer(payload);
   },
@@ -606,8 +616,11 @@ export const HomeOps = {
   /** Write part of an item's Neon At Home flag. */
   async _patchFlag(item, patch) {
     const flag = { ...(item.getFlag(MODULE_ID, "item") ?? {}) };
+    // a 1.4.0 beta's cyberware state, kept as what it is now
+    if (flag.cyberState === "broken") flag.condition ||= "destroyed";
+    if (flag.cyberState === "emp") flag.emp ??= true;
     delete flag.cyberState;
-    await item.setFlag(MODULE_ID, "item", { ...flag, ...patch });
+    await setFlagWhole(item, "item", { ...flag, ...patch });
   },
 
   /**

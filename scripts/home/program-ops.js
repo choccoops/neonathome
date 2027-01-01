@@ -1,3 +1,4 @@
+import { CPR } from "../cpr.js";
 import { MODULE_ID } from "../constants.js";
 import { HomeSocket } from "../socket.js";
 import { RuleBlock } from "./rule-block.js";
@@ -87,7 +88,7 @@ export const ProgramOps = {
       system: { description: { value: this.describe(spec, dv, actor.name) }, price: { market: programPrice(spec) }, amount: 1, equipped: "owned", concealable: { concealable: true, isConcealed: false } },
       flags: { [MODULE_ID]: { [PROGRAM_FLAG]: { ...spec, total: dv, maker: actor.name, made: date, messenger: false } } }
     };
-    const item = (await actor.createEmbeddedDocuments("Item", [data], { [MODULE_ID]: { checked: true } }))?.[0] ?? null;
+    const item = await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
     if (!item || !game.modules.get(NC_MESSENGER)?.active) return item;
     try {
       const payload = { item: item.uuid };

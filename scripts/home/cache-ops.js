@@ -155,7 +155,7 @@ export const CacheOps = {
       system: { description: { value: body }, price: { market: Number(worth) || 0 } },
       flags: { [MODULE_ID]: { datashard: { paydata: String(paydata || ""), name: String(name), worth: worth ?? null, arch: String(arch), floor: String(floor), source: String(source), date: day } } }
     };
-    const item = (await actor.createEmbeddedDocuments("Item", [data]))?.[0] ?? null;
+    const item = await CPR.give(actor, data);
     if (item) await this._toMessenger(item, { subject: name, body, from: from || source, source, date: day });
     return item;
   },
@@ -239,7 +239,7 @@ export const CacheOps = {
     if (placed?.documentName === "Item") {
       const data = CPR.copyData(placed);
       for (const k of ["_id", "folder", "sort", "ownership"]) delete data[k];
-      got = (await actor.createEmbeddedDocuments("Item", [data]))?.[0] ?? null;
+      got = await CPR.give(actor, data);
       verdict = L("NEONHOME.Dive.Cache.placed", { name: esc(actor.name), cache: esc(cacheName), shard: esc(placed.name) });
     } else {
       const pay = await this.rollPaydata(actor);
