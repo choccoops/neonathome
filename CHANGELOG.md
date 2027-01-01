@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.6
+
+Found live testing every module on a GM and a player client.
+
+- **One "No room to carry it" pop-up, not a stack.** Going into a Full Body Conversion (Neon Hub: Full Borg) adds some 28 pieces of cyberware at once, and each one raised its own pop-up. Arrivals are now checked once they've settled: items that end up installed don't count, and several loose items arriving together share one pop-up.
+- **GM-only refusals say "Only the GM can do that."** Awarding Perk Points or Inspiration as a player said "Only the GM can change whether gear works."
+
 ## 1.35.5
 
 Found running the player checks live with two clients.
