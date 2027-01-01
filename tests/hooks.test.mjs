@@ -43,6 +43,58 @@ test("the sheet's equip toggle can't carry past the slots; checked writes and th
   await game.settings.set(M, "enforceCarry", "block");
 });
 
+test("things arriving past the carry slots are warned about once per burst, and only if they take slots", async (t) => {
+  asUser(true);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gear = (id) => ({ _id: id, name: `Gear ${id}`, type: "gear", system: { equipped: "carried", amount: 1 } });
+  const chrome = (id) => ({ _id: id, name: `Chrome ${id}`, type: "cyberware", system: { installedItems: { list: [] } } });
+  // Unarmored, full: three carried rifles and one gear = 10 of 10.
+  const full = () => makeActor({ name: "Mule", type: "character", system: { installedItems: { list: [] }, stats: { body: { value: 6 } } } },
+    [rifle("a", "carried"), rifle("b", "carried"), rifle("c", "carried"), gear("d")]);
+  const arrive = async (actor, list, options = {}) => {
+    const made = await actor.createEmbeddedDocuments("Item", list);
+    for (const item of made) callHook("createItem", item, options, game.user.id);
+    return made;
+  };
+  const shown = () => {
+    t.mock.timers.tick(500);
+    return dialogs.shown.splice(0).map((d) => d.content);
+  };
+  dialogs.shown.length = 0;
+
+  let actor = full();
+  await arrive(actor, [gear("e")]);
+  let said = shown();
+  assert.equal(said.length, 1);
+  assert.match(said[0], /<b>Gear e<\/b> has been added, and Mule is now at <b>11<\/b> of 10/);
+
+  // already over: what takes no slots says nothing, what does is still warned about
+  await arrive(actor, [{ name: "Brawling", type: "skill", system: {} }, { name: "Broken Ribs", type: "criticalInjury", system: {} }, rifle("f", "owned")]);
+  assert.equal(shown().length, 0);
+  await arrive(actor, [gear("g")]);
+  assert.equal(shown().length, 1);
+
+  // a burst is one pop-up with the count
+  actor = full();
+  await arrive(actor, [gear("e"), gear("f"), gear("g")]);
+  said = shown();
+  assert.equal(said.length, 1);
+  assert.match(said[0], /<b>3 items<\/b> have been added \(the last one: <b>Gear g<\/b>\), and Mule is now at <b>13<\/b> of 10/);
+
+  // a Full Body Conversion: created loose, installed by a later update
+  actor = full();
+  const made = await arrive(actor, Array.from({ length: 28 }, (_, i) => chrome(`c${i}`)));
+  t.mock.timers.tick(400);
+  actor.system.installedItems.list = made.map((i) => i.id);
+  callHook("updateActor", actor, { system: { installedItems: { list: actor.system.installedItems.list } } }, {}, game.user.id);
+  assert.equal(shown().length, 0);
+
+  // checked writes, and someone else's, aren't this client's to warn about
+  const [extra] = await arrive(actor, [gear("h")], { [M]: { checked: true } });
+  callHook("createItem", extra, {}, "someone");
+  assert.equal(shown().length, 0);
+});
+
 test("an effect carrying the encumbrance change gets CPR's change flags as it's created", () => {
   const effect = {
     name: "Encumbered (CLT)",
