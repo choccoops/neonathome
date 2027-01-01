@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.5
+
+Found running the player checks live with two clients.
+
+- **Spend IP cards show their second line** when another module has a Handlebars helper called `sub` (Night City Messenger does); it showed "NaN".
+
 ## 1.35.4
 
 Checked from the players' side: what each part does when a player is the one clicking. Checked with unit tests; untested at
