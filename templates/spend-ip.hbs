@@ -6,7 +6,7 @@
       <b>{{name}}</b>
       {{#if difficult}}<span class="nah-ip-tag" data-tooltip="{{localize 'NEONHOME.IP.DifficultTip'}}">×2</span>{{/if}}
     </header>
-    <small class="nah-ip-card-line">{{#if sub}}{{sub}} &middot; {{/if}}{{levelLabel}} &middot; {{#if max}}<em class="is-max">{{localize "NEONHOME.IP.Max"}}</em>{{else}}<em>{{localize "NEONHOME.IP.CostN" n=cost}}</em>{{/if}}</small>
+    <small class="nah-ip-card-line">{{#if sub}}{{this.sub}} &middot; {{/if}}{{levelLabel}} &middot; {{#if max}}<em class="is-max">{{localize "NEONHOME.IP.Max"}}</em>{{else}}<em>{{localize "NEONHOME.IP.CostN" n=cost}}</em>{{/if}}</small>
     {{#if desc}}<p>{{desc}}</p>{{/if}}
     <span class="nah-ip-pips">{{#each pips}}<i class="{{#if on}}on{{/if}}"></i>{{/each}}</span>
   </div>
