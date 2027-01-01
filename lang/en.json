@@ -635,7 +635,7 @@
         "borgware": "Borgware",
         "other": "Other"
       },
-      "GMOnly": "Only the GM can change whether gear works.",
+      "GMOnly": "Only the GM can do that.",
       "Injury": {
         "emp": "{injury} (EMP'd {limb})",
         "destroyed": "{injury} (Destroyed {limb})",
