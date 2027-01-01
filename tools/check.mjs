@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { looseListeners } from "./stoppable.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 let failed = 0;
@@ -67,6 +68,12 @@ for (const file of scripts) {
   if (file.endsWith("install-tree.js")) continue; // it reads the old place on purpose
   const src = await readFile(file, "utf8");
   for (const [re, why] of GONE) if (re.test(src)) fail(`${path.relative(root, file)}: ${re.source}: ${why}`);
+}
+// A listener that returns false by accident cancels what the hook is about, for everyone after it
+for (const file of scripts) {
+  for (const { line, hook } of looseListeners(await readFile(file, "utf8"))) {
+    fail(`${path.relative(root, file)}:${line}: a ${hook} listener returns its expression, and false cancels: give it a { body } (or a stoppable-ok comment)`);
+  }
 }
 // Vehicle data: only the source file knows whose flags it's in.
 for (const file of scripts.filter((f) => !f.endsWith(path.join("scripts", "vehicle-source.js")))) {

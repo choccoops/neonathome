@@ -653,7 +653,7 @@ export const SocialOps = {
       : L("NEONHOME.Social.Push.GmTop", { total: sum }))}${button ? ` ${button}` : ""}</p>`;
     // an alt's card is signed with the handle, never the character behind it
     const data = {
-      content: this._card(`${lines.join("<br>")}</p>${you}${forGm}<p hidden>`),
+      content: this._card(`${lines.join("<br>")}</p>${you}${forGm}<p class="nah-none">`),
       speaker: account.alt || !actor ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls,
       flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor?.uuid ?? "", post: post.id, tier, rep: reward.reputation, given: false } } }
@@ -704,7 +704,7 @@ export const SocialOps = {
     const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(L("NEONHOME.Social.Publish.Gm", { parts: parts.join(", "), target }))}${
       believed ? ` ${esc(L("NEONHOME.Social.Publish.ImpactLine", { impact: L(`NEONHOME.Social.Publish.Impact.${band}`) }))}` : ""}</p>`;
     await ChatMessage.create({
-      content: this._card(`${line}</p>${forGm}<p hidden>`, "fa-solid fa-newspaper"),
+      content: this._card(`${line}</p>${forGm}<p class="nah-none">`, "fa-solid fa-newspaper"),
       speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls: [roll]
     });

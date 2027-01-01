@@ -514,7 +514,7 @@ export const DowntimeOps = {
       return 0;
     }
     if (op === "deleteInjury") {
-      if (patient.items.get(injury)) await patient.deleteEmbeddedDocuments("Item", [injury]);
+      if (patient.items.get(injury)?.type === "criticalInjury") await patient.deleteEmbeddedDocuments("Item", [injury]);
       return 0;
     }
     if (op === "humanity") return CPR.changeHumanity(patient, Math.max(0, Math.floor(Number(amount) || 0)), reason);

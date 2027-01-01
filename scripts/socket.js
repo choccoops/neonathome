@@ -12,7 +12,8 @@ export class HomeSocket {
   static #queue = Promise.resolve();
 
   static init() {
-    game.socket.on(SOCKET_NAME, (msg) => this.#onMessage(msg));
+    // who sent it is the second argument, from the server: what a message says about its sender proves nothing
+    game.socket.on(SOCKET_NAME, (msg, userId) => this.#onMessage(msg, userId));
   }
 
   static register(op, handler) {
@@ -29,7 +30,7 @@ export class HomeSocket {
     if (!targets || targets.includes(game.user.id)) this.#runEvent(event, payload, game.user);
     const others = targets ? targets.filter((id) => id !== game.user.id) : null;
     if (others && !others.length) return;
-    game.socket.emit(SOCKET_NAME, { kind: "event", event, payload, userIds: others, senderId: game.user.id });
+    game.socket.emit(SOCKET_NAME, { kind: "event", event, payload, userIds: others });
   }
 
   static async request(op, payload, { timeout = 180_000 } = {}) {
@@ -42,8 +43,8 @@ export class HomeSocket {
         this.#pending.delete(requestId);
         reject(new Error(game.i18n.localize("NEONHOME.Error.Timeout")));
       }, timeout);
-      this.#pending.set(requestId, { resolve, reject, timer });
-      game.socket.emit(SOCKET_NAME, { kind: "request", requestId, op, payload, senderId: game.user.id, gmId: gm.id });
+      this.#pending.set(requestId, { resolve, reject, timer, gmId: gm.id });
+      game.socket.emit(SOCKET_NAME, { kind: "request", requestId, op, payload, gmId: gm.id });
     });
   }
 
@@ -65,11 +66,11 @@ export class HomeSocket {
     }
   }
 
-  static async #onMessage(msg) {
+  static async #onMessage(msg, senderId) {
     if (!msg || typeof msg !== "object") return;
     if (msg.kind === "request") {
       if (msg.gmId !== game.user.id) return;
-      const user = game.users.get(msg.senderId);
+      const user = game.users.get(senderId);
       let reply;
       try {
         if (!user) throw new Error("Unknown user");
@@ -78,13 +79,13 @@ export class HomeSocket {
         console.warn(`${MODULE_ID} | request "${msg.op}" from ${user?.name} failed:`, err);
         reply = { ok: false, error: err?.message ?? String(err) };
       }
-      game.socket.emit(SOCKET_NAME, { kind: "response", requestId: msg.requestId, targetId: msg.senderId, ...reply });
+      game.socket.emit(SOCKET_NAME, { kind: "response", requestId: msg.requestId, targetId: senderId, ...reply });
       return;
     }
     if (msg.kind === "response") {
       if (msg.targetId !== game.user.id) return;
       const pending = this.#pending.get(msg.requestId);
-      if (!pending) return;
+      if (!pending || pending.gmId !== senderId) return;
       clearTimeout(pending.timer);
       this.#pending.delete(msg.requestId);
       if (msg.ok) pending.resolve(msg.result);
@@ -93,7 +94,7 @@ export class HomeSocket {
     }
     if (msg.kind === "event") {
       if (Array.isArray(msg.userIds) && !msg.userIds.includes(game.user.id)) return;
-      await this.#runEvent(msg.event, msg.payload, game.users.get(msg.senderId));
+      await this.#runEvent(msg.event, msg.payload, game.users.get(senderId));
     }
   }
 }

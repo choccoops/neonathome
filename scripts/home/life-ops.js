@@ -1,4 +1,5 @@
 import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
+import { flagKey } from "../flags.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { Downtime } from "./downtime.js";
@@ -44,7 +45,7 @@ export const LifeOps = {
   /*  Training                                */
   /* ---------------------------------------- */
 
-  /** Training Progress banked toward each Skill's next level: { [skill name]: progress }. */
+  /** Training Progress banked toward each Skill's next level: { [flagKey(skill name)]: progress }. */
   progress(actor) {
     const raw = actor?.getFlag?.(MODULE_ID, TRAINING_FLAG);
     return raw && typeof raw === "object" ? { ...raw } : {};
@@ -116,10 +117,10 @@ export const LifeOps = {
       const hp = CPR.hp(actor);
       await actor.update({ "system.derivedStats.hp.value": Math.max(0, hp.value - dmg.total) });
     }
-    const banked = (this.progress(actor)[s.name] ?? 0) + week.progress;
+    const banked = (this.progress(actor)[flagKey(s.name)] ?? 0) + week.progress;
     const after = applyProgress(s.level, banked, s.double);
     if (after.up) await skill.update({ "system.level": after.level });
-    await actor.update({ [`flags.${MODULE_ID}.${TRAINING_FLAG}.${s.name}`]: after.progress });
+    await actor.update({ [`flags.${MODULE_ID}.${TRAINING_FLAG}.${flagKey(s.name)}`]: after.progress });
     const pushText = pushed ? ` ${L(`NEONHOME.Train.Push.${pushed}`)}` : "";
     await ChatMessage.create({
       content: `${html}${HomeOps._card("fa-solid fa-graduation-cap", L(after.up ? "NEONHOME.Train.LevelUp" : "NEONHOME.Train.Card", {
@@ -161,11 +162,11 @@ export const LifeOps = {
     if (!skill) throw new RuleBlock(L("NEONHOME.Train.PickSkill"));
     const s = skillInfo(skill);
     if (s.level >= 10) return null;
-    const have = this.progress(actor)[s.name] ?? 0;
+    const have = this.progress(actor)[flagKey(s.name)] ?? 0;
     const gap = Math.max(0, levelCost(s.level + 1, s.double) - have);
     const ip = Number(foundry.utils.getProperty(actor, "system.improvementPoints.value")) || 0;
     if (ip < gap) throw new RuleBlock(L("NEONHOME.Train.NoIp", { name: actor.name, n: gap }));
-    await actor.update({ "system.improvementPoints.value": ip - gap, [`flags.${MODULE_ID}.${TRAINING_FLAG}.${s.name}`]: 0 });
+    await actor.update({ "system.improvementPoints.value": ip - gap, [`flags.${MODULE_ID}.${TRAINING_FLAG}.${flagKey(s.name)}`]: 0 });
     await skill.update({ "system.level": s.level + 1 });
     await ChatMessage.create({ content: HomeOps._card("fa-solid fa-graduation-cap", L("NEONHOME.Train.ToppedOff", { name: esc(actor.name), skill: esc(s.name), n: gap, level: s.level + 1 })), speaker: ChatMessage.getSpeaker({ actor }) });
     return { level: s.level + 1, spent: gap };
@@ -220,7 +221,7 @@ export const LifeOps = {
       const data = CPR.copyData(doc);
       for (const k of ["_id", "folder", "sort", "ownership", "_stats"]) delete data[k];
       if (data.system?.equipped) data.system.equipped = "owned";
-      await actor.createEmbeddedDocuments("Item", [data], { createInstalled: true, [MODULE_ID]: { checked: true } });
+      await CPR.give(actor, data, { [MODULE_ID]: { checked: true } });
     }
     await DowntimeOps._post(actor, res?.html ?? "", {
       icon: "fa-solid fa-truck-ramp-box", title: label, dv: s.check ? SOURCING_DV[category] : null, total: res?.total ?? null, ok,
@@ -251,7 +252,7 @@ export const LifeOps = {
     await DowntimeOps._pay(actor, job.eb, label);
     const ok = res.total >= job.dv;
     if (ok) {
-      await actor.createEmbeddedDocuments("Item", [{
+      await CPR.give(actor, {
         name: L("NEONHOME.Art.Item", { title: name }),
         type: "gear",
         img: "icons/svg/sun.svg",
@@ -262,7 +263,7 @@ export const LifeOps = {
           equipped: "owned"
         },
         flags: { [MODULE_ID]: { art: { quality: q, humanity: job.humanity, skill, artist: actor.name } } }
-      }], { [MODULE_ID]: { checked: true } });
+      }, { [MODULE_ID]: { checked: true } });
     }
     await DowntimeOps._post(actor, res.html, {
       icon: "fa-solid fa-palette", title: label, dv: job.dv, total: res.total, ok,
