@@ -96,6 +96,7 @@ export const ProgramOps = {
       else await HomeSocket.request("programShard", payload);
     } catch (err) {
       console.warn(`${MODULE_ID} | the program shard is made, but Night City Messenger didn't take it (it stays a plain item)`, err);
+      ui.notifications.warn(L("NEONHOME.ShardProgram.NotInMessenger", { item: item.name }));
     }
     return item;
   },

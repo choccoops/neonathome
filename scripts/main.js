@@ -35,6 +35,7 @@ import { Bench } from "./apps/bench.js";
 import { Maintenance } from "./apps/maintenance.js";
 import { DowntimeTab } from "./apps/downtime.js";
 import { DowntimeOps } from "./home/downtime-ops.js";
+import { PatientOps } from "./home/patient-ops.js";
 import { ProjectOps } from "./home/project-ops.js";
 import { SalvageOps } from "./home/salvage-ops.js";
 import { MaintOps } from "./home/maint-ops.js";
@@ -46,6 +47,7 @@ import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
 import { RelicOps } from "./home/relic-ops.js";
+import { RELIC_FLAG } from "./data/relic.js";
 import { UrgeOps } from "./home/urge-ops.js";
 import { URGE_FLAG } from "./data/urge.js";
 import { SocialApp } from "./apps/social-app.js";
@@ -286,8 +288,11 @@ Hooks.once("init", () => {
       sleep: (actor) => guarded(() => RelicOps.sleep(actor))
     },
     /** GM: give a character Inspiration. */
-    awardInspiration: (actor, n = 1) => HomeOps.updatePsyche(actor, (p) => {
-      p.inspiration = Math.max(0, (Number(p.inspiration) || 0) + n);
+    awardInspiration: (actor, n = 1) => guarded(() => {
+      if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
+      return HomeOps.updatePsyche(actor, (p) => {
+        p.inspiration = Math.max(0, (Number(p.inspiration) || 0) + n);
+      });
     }),
     /** GM: give Inspiration to the selected tokens' characters (or the Actors given), announced in chat. */
     giveInspiration: (actors = null, n = 1) => guarded(() => HomeOps.giveInspiration(actors ?? selectedCharacters(), n)),
@@ -399,7 +404,7 @@ Hooks.once("ready", () => {
   Compat.loadTemplates(features().map((f) => f.template));
   HomeSocket.init();
   HomeOps.init();
-  DowntimeOps.init();
+  PatientOps.init();
   BoardOps.init();
   CacheOps.init();
   HeldOps.init();
@@ -811,6 +816,17 @@ const watchRelic = () => {
 Hooks.on(`${NEON_HUB_ID}.calendarChanged`, watchRelic);
 Hooks.on("updateWorldTime", watchRelic);
 Hooks.once("ready", watchRelic);
+Hooks.on("updateActor", (actor, changes) => {
+  if (foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${RELIC_FLAG}`)) watchRelic();
+});
+// A stash follows its character to whoever plays them.
+Hooks.on("updateActor", (actor, changes) => {
+  if (changes.ownership) HomeOps.syncStashOwners(actor).catch((err) => console.warn(`${MODULE_ID} | ${actor.name}'s stash kept its old owners`, err));
+});
+Hooks.once("ready", async () => {
+  if (!HomeOps.isLeadGM) return;
+  for (const a of game.actors.filter((x) => x.type === "character")) await HomeOps.syncStashOwners(a).catch((err) => console.warn(`${MODULE_ID} | ${a.name}'s stash kept its old owners`, err));
+});
 /** The buttons on a Dark Urge's weekly card: roll the itch, or give in. They work until that week is settled. */
 function bindUrgeCard(message, html) {
   const buttons = html.querySelectorAll("[data-nah-urge]");
@@ -1053,16 +1069,17 @@ Hooks.once(`${NC_MESSENGER}.apiReady`, () => patchworkMail());
 Hooks.once("ready", () => patchworkMail());
 
 /**
- * The traction card is one message read two ways: the poster's players see Patchwork's notice to
- * them ("Your Patch is trending"), the GM sees the roll against the DVs and, for a Patch that
- * went viral, the "+1 Reputation" button. Everyone else sees neither.
+ * A pushed Patch is two messages. Everyone's has Patchwork's notice to the poster ("Your Patch is
+ * trending"), shown to their players only; the roll against the DVs and, for a Patch that went
+ * viral, the "+1 Reputation" button are whispered to the GM. (Before 1.35.4 it was one message,
+ * with the GM's part taken out here: those cards still work.)
  */
 function bindSocialCard(message, html) {
   const flag = message.getFlag?.(MODULE_ID, SOCIAL_PUSH);
   if (!flag || html.dataset.nahSocial) return;
   const ours = !!message.author?.isGM;
   html.dataset.nahSocial = "1";
-  const mine = !game.user.isGM && !!fromUuidSync(flag.actor)?.isOwner;
+  const mine = !game.user.isGM && !!fromUuidSync(flag.actor ?? SocialOps.state.accounts[flag.account]?.actor ?? "")?.isOwner;
   if (!mine) for (const el of html.querySelectorAll("[data-nah-social-you]")) el.remove();
   if (!game.user.isGM || !ours) for (const el of html.querySelectorAll("[data-nah-social-gm]")) el.remove();
   for (const button of html.querySelectorAll("[data-nah-social]")) {
@@ -1165,8 +1182,8 @@ Hooks.on("updateCombat", (combat, changes) => {
 // 2070's corrections to Maximum Humanity follow the chrome installed and the lifestyle
 const maxHumPending = new Map();
 const queueMaxHumanity = (actor) => {
-  if (!(actor instanceof Actor) || actor.type !== "character" || !actor.isOwner) return;
-  if (game.user.isGM && game.users.some((u) => u.active && !u.isGM && actor.testUserPermission(u, "OWNER"))) return;
+  // one client per character, as for perks: two writing it at once would each add a line to the ledger
+  if (!(actor instanceof Actor) || actor.type !== "character" || !actor.isOwner || !PerkOps.leads(actor)) return;
   clearTimeout(maxHumPending.get(actor.id));
   maxHumPending.set(actor.id, setTimeout(() => {
     maxHumPending.delete(actor.id);

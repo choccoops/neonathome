@@ -3,6 +3,7 @@ import { emptyInstalled } from "../data/install-tree.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { MaintOps } from "./maint-ops.js";
+import { PatientOps } from "./patient-ops.js";
 import { Downtime, formatMinutes } from "./downtime.js";
 import { DowntimeOps, workSkill } from "./downtime-ops.js";
 import { PRICE_CATEGORIES, fieldExpertise, KINDS, kindOf, armorRepair, vehicleRepair, shopLabor } from "../data/maintenance.js";
@@ -157,6 +158,7 @@ export const ProjectOps = {
     const item = owner.items.get(itemId);
     const job = armorRepair(item);
     if (!job) return null;
+    await PatientOps.agree(worker, owner, "repairArmor", itemId);
     const project = normalizeProject({
       id: foundry.utils.randomID(), kind: "repair", label: L("NEONHOME.Project.ArmorLabel", { item: item.name }), img: item.img,
       skill: "Basic Tech", dv: job.dv, minutes: job.minutes, materials: 0, data: { owner: owner.uuid, item: itemId, armor: true }
@@ -173,6 +175,7 @@ export const ProjectOps = {
     const hp = vehicle.system?.derivedStats?.hp ?? {};
     const job = vehicleRepair(hp.value, hp.max);
     if (!job) return null;
+    await PatientOps.agree(worker, vehicle, "repairVehicle");
     const project = normalizeProject({
       id: foundry.utils.randomID(), kind: "repair", label: L("NEONHOME.Project.VehicleLabel", { item: vehicle.name }), img: vehicle.img,
       skill: KINDS[kindOf({ type: "vehicle", name: vehicle.name, flags: {}, system: {} }, MODULE_ID)]?.skill ?? "Land Vehicle Tech",
@@ -195,18 +198,21 @@ export const ProjectOps = {
       target = vehicle;
       const hp = vehicle?.system?.derivedStats?.hp ?? {};
       labor = vehicleRepair(hp.value, hp.max)?.labor ?? 0;
-      change = { op: "repairVehicle" };
+      change = ["repairVehicle", ""];
     } else {
       const item = owner?.items?.get(itemId);
       if (!item) throw new RuleBlock(L("NEONHOME.Error.NotFound"));
       target = owner;
       labor = what === "armor" ? armorRepair(item)?.labor ?? 0 : shopLabor(Number(item.system?.price?.market) || 0);
-      change = { op: what === "armor" ? "repairArmor" : "repair", item: itemId };
+      change = [what === "armor" ? "repairArmor" : "repair", itemId];
     }
     if (!labor || !target) return null;
     const name = what === "vehicle" ? vehicle.name : owner.items.get(itemId).name;
+    DowntimeOps._canAfford(worker, labor);
+    await PatientOps.agree(worker, target, ...change);
+    // fixed first, paid for once it is
+    await PatientOps.apply(worker, target, ...change);
     await DowntimeOps._pay(worker, labor, L("NEONHOME.Project.ShopLabel", { item: name }));
-    await DowntimeOps._patient(worker, target, change);
     await ChatMessage.create({ content: HomeOps._card("fa-solid fa-shop", L("NEONHOME.Project.Shopped", { name: esc(worker.name), item: esc(name), eb: `${labor.toLocaleString()}eb` })), speaker: ChatMessage.getSpeaker({ actor: worker }) });
     return { labor };
   },
@@ -375,6 +381,7 @@ export const ProjectOps = {
     if (!item || !e) throw new RuleBlock(L("NEONHOME.Error.NotFound"));
     if (e.condition === "dbr") throw new RuleBlock(L("NEONHOME.Maint.BeyondRepair", { item: esc(item.name) }));
     if (e.condition !== "destroyed") return null;
+    await PatientOps.agree(worker, owner, "repair", itemId);
     const project = normalizeProject({
       id: foundry.utils.randomID(), kind: "repair", label: L("NEONHOME.Project.RepairLabel", { item: item.name }), img: item.img,
       skill: e.skill, dv: e.repair.dv, minutes: e.repair.minutes, materials: 0, data: { owner: owner.uuid, item: itemId }
@@ -481,7 +488,8 @@ export const ProjectOps = {
 
   /** The meter's full: make the item, apply the upgrade, write up the invention, or fix the item. */
   async _complete(actor, p) {
-    await this._drop(actor, p.id);
+    // a repair to someone else's gear goes through them (or the GM) first: until it does, it stays to be finished
+    if (p.kind !== "repair") await this._drop(actor, p.id);
     let verdict = "";
     switch (p.kind) {
       case "fabricate": {
@@ -514,13 +522,15 @@ export const ProjectOps = {
       case "repair": {
         if (p.data.vehicle) {
           const vehicle = await fromUuid(p.data.vehicle);
-          if (vehicle) await DowntimeOps._patient(actor, vehicle, { op: "repairVehicle" });
+          if (vehicle) await PatientOps.apply(actor, vehicle, "repairVehicle");
+          await this._drop(actor, p.id);
           verdict = L("NEONHOME.Project.Done.repair", { name: esc(actor.name), item: esc(vehicle?.name ?? "") });
           break;
         }
         const owner = await fromUuid(p.data.owner);
         const item = owner?.items?.get(p.data.item);
-        if (owner && item) await DowntimeOps._patient(actor, owner, { op: p.data.armor ? "repairArmor" : "repair", item: item.id });
+        if (owner && item) await PatientOps.apply(actor, owner, p.data.armor ? "repairArmor" : "repair", item.id);
+        await this._drop(actor, p.id);
         verdict = L(p.data.armor ? "NEONHOME.Project.Done.armor" : "NEONHOME.Project.Done.repair", { name: esc(actor.name), item: esc(item?.name ?? "") });
         break;
       }

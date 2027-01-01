@@ -834,6 +834,8 @@
     },
     "Error": {
       "NoGM": "This needs a GM online.",
+      "GMLeft": "The GM left before answering. Try again when one is back.",
+      "NotYourCard": "That card is {user}'s: they, or the GM, roll from it.",
       "Timeout": "The GM didn't answer in time.",
       "NotFound": "That item or actor is gone.",
       "Open": "The home window couldn't open. The details are in the console (F12).",
@@ -866,7 +868,30 @@
         "dbr": "{item} is Destroyed Beyond Repair and can't be used."
       }
     },
+    "Patient": {
+      "Asking": "Asking whether {patient} agrees...",
+      "Title": "{patient}: do you agree?",
+      "Hint": "No answer in {n} seconds counts as no.",
+      "Yes": "Agree",
+      "No": "Refuse",
+      "Refused": "{patient}: they said no. Nothing was spent on it.",
+      "NoAnswer": "{patient}: nobody answered in time. Nothing was done to them.",
+      "Ask": {
+        "treat": "<b>{doctor}</b> wants to treat <b>{patient}</b>: {what}.",
+        "therapy": "<b>{doctor}</b> wants to give <b>{patient}</b> therapy: {what}. It takes a week of {patient}'s downtime.",
+        "dose": "<b>{doctor}</b> wants to give <b>{patient}</b> a dose of Immunosuppressant.",
+        "sculpt": "<b>{doctor}</b> wants to bodysculpt <b>{patient}</b>: {what}.",
+        "repair": "<b>{doctor}</b> wants to repair <b>{patient}</b>'s {what}.",
+        "repairArmor": "<b>{doctor}</b> wants to repair <b>{patient}</b>'s armor: {what}.",
+        "repairVehicle": "<b>{doctor}</b> wants to repair <b>{patient}</b>."
+      },
+      "Sculpt": {
+        "standard": "a new look, at no Humanity Loss",
+        "exotic": "an exotic look, at 4d6 Humanity Loss"
+      }
+    },
     "Maint": {
+      "NotYours": "{item} isn't yours to work on.",
       "Title": "Maintenance",
       "CycleKicker": "Cycle",
       "Cycle": {
@@ -1485,6 +1510,7 @@
       "Roll": "Roll the check",
       "ToCheck": "To the check ({time})",
       "AllOfIt": "All of it ({time})",
+      "Finish": "Hand it back",
       "One": {
         "hour": "1 hour",
         "day": "1 day",
@@ -2823,6 +2849,10 @@
         "Budget": "NET Actions {used}/{total}"
       },
       "Held": {
+        "NoGMTitle": "Your Control Nodes",
+        "NoGMAsk": "No GM is online to record the Control Nodes your Virus keeps. Jack Out now and you lose them. Jack Out anyway?",
+        "notKept": "You're out, but the Control Nodes your Virus should keep weren't recorded: {why}",
+        "notTaken": "The node is yours for this dive, but its old holder is still on record: {why}",
         "restored": "Still theirs from before, by a Virus: the Control Nodes on floors {floors} start taken.",
         "tookOver": "The node was {from}'s: their hold on it is over.",
         "heldNote": "{name} holds it through a Virus: Control has to beat the higher of the node's DV and the Virus's {dv}.",
@@ -3477,6 +3507,7 @@
         "NoText": "There's nothing to post.",
         "BadImage": "That isn't a picture Patchwork can show (png, jpg, webp, gif, avif or svg).",
         "NotYours": "Only the character who posted a Patch can push it.",
+        "TooHigh": "{total} is more than {name} can roll.",
         "Pushed": "That Patch has already been pushed.",
         "NotMedia": "Only a Media publishes a story: it takes Credibility.",
         "Published": "That story has already been published. It takes new information to publish it again, as a new Patch.",
@@ -3778,6 +3809,7 @@
       }
     },
     "ShardProgram": {
+      "NotInMessenger": "{item} is made, but it couldn't be put in Night City Messenger. It stays a plain item.",
       "Label": "Program: {name}",
       "ItemName": "Shard: {name}",
       "Pick": "Pick a program to write.",

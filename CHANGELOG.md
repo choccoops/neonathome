@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.35.4
+
+Checked from the players' side: what each part does when a player is the one clicking. Checked with unit tests; untested at
+a live table.
+
+- **A Medtech asks first.** Treating, giving therapy or an Immunosuppressant to, bodysculpting, or repairing something of a
+  character the player doesn't own now asks that character's player, or the GM when they aren't on, before anything is
+  spent. Closing the question, or 90 seconds without an answer, is a no. Your own characters need nobody's word.
+- **Humanity given or taken by a Medtech is rolled on the GM's client**, from the therapy's own dice. A request can't name an
+  amount any more.
+- **Patchwork's GM half is a message of its own**, whispered to the GM: the roll against the next DV and the +1 Reputation
+  button after a push, and the sum after a Media publishes.
+- **Fixed: players could read the GM's line on a Media's Publish card.**
+- **Fixed: a repair paid for, or finished, before the owner's side went through.** A shop repair is paid for once it's done. A
+  finished repair that's refused stays in Projects with a **Hand it back** button.
+- **Fixed: Jacking Out with no GM online silently lost the Control Nodes a Virus keeps.** The runner is asked first, and told
+  if they weren't recorded.
+- **Fixed: a request waited three minutes when the GM left.** It says so at once. Rules that stop a request show as warnings,
+  not errors.
+- **Fixed: a damage button on someone else's card** rolled its dice and then failed. It now says whose card it is first.
+- **Fixed: Maintenance on gear that isn't yours** spent the time and rolled before failing.
+- **Fixed: two players who own one character** could each write its Maximum Humanity.
+- **Fixed: a character given to another player kept the old player's stash.** The new player now owns the stash too.
+- **Fixed: tracking a runner told the whole table that someone rolled dice.**
+- **Gear moves in and out of a vehicle the player doesn't own only when the GM put it in their garage.** Vehicles like that
+  added before this version need the GM to take them out of the garage and add them again.
+- **Patchwork refuses a total the character couldn't roll**, for a push or a Library Search.
+- Only the GM can use the Relic's Dramatic Moment and sleep, or award Inspiration, from a script too. A crewmate who teaches
+  is one of your own characters.
+
 ## 1.35.3
 
 Checked against Foundry 13.351's and Cyberpunk RED 0.93.3's own code.

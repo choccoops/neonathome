@@ -1,7 +1,7 @@
 /** Trace & Heat (Core Rules, Chapter 10, Part 3): the arithmetic, the Messenger feed, the heat command, countdowns, terminal presets and the GM's tracker, against mock documents. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, chat, loadTemplates, render, missingKeys } from "./helpers/foundry.mjs";
+import { makeActor, asUser, chat, loadTemplates, render, missingKeys, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const NCM = "night-city-messenger";
@@ -25,6 +25,7 @@ function onDay(day) {
 }
 const offHub = () => game.modules.delete("cpr-neon-hub");
 async function fresh() {
+  asUser(true);
   await game.settings.set(M, "heat", {});
   for (const [k, v] of [["heatTracker", true], ["heatFeed", true], ["heatPlayers", true], ["heatFade", 10], ["heatHot", 50], ["heatKnown", 100]]) await game.settings.set(M, k, v);
   asUser(true);
@@ -176,7 +177,7 @@ test("HeatOps: players see their bands, never the number, unless the GM hides th
   const b = HeatOps.bands(a);
   assert.deepEqual(b.map((x) => [x.name, x.band, x.label]), [["Kang Tao", "hot", "Hot"]]);
   assert.ok(!("value" in b[0]), "no number");
-  await game.settings.set(M, "heatPlayers", false);
+  await asGM(() => game.settings.set(M, "heatPlayers", false));
   assert.deepEqual(HeatOps.bands(a), []);
   asUser(true);
   assert.equal(HeatOps.bands(a).length, 1, "the GM always sees");
@@ -338,10 +339,10 @@ test("the heat command: the band with this terminal's owner, never the number", 
     const out = registered[0].run({ actorId: a.id, itemUuid: t.uuid });
     assert.deepEqual(out, ["Arasaka: HOT", "  They're looking for you."]);
     assert.ok(!/70/.test(out.join(" ")));
-    const other = await terminal("Militech");
+    const other = await asGM(() => terminal("Militech"));
     assert.equal(registered[0].run({ actorId: a.id, itemUuid: other.uuid })[0], "Militech: COLD");
-    assert.match(registered[0].run({ actorId: a.id, itemUuid: (await terminal("")).uuid }), /isn't looking/);
-    await game.settings.set(M, "heatPlayers", false);
+    assert.match(registered[0].run({ actorId: a.id, itemUuid: (await asGM(() => terminal(""))).uuid }), /isn't looking/);
+    await asGM(() => game.settings.set(M, "heatPlayers", false));
     assert.match(registered[0].run({ actorId: a.id, itemUuid: t.uuid }), /to themselves/);
     asUser(true);
   } finally {
@@ -459,7 +460,7 @@ test("the tracker renders every view, and the Deck shows a player their bands", 
   assert.deepEqual(ctx.deck.heat.bands.map((b) => [b.name, b.band]), [["Arasaka", "hot"]]);
   const html = render("deck.hbs", ctx);
   assert.ok(html.includes("Arasaka") && !html.includes(">60<"));
-  await game.settings.set(M, "heatPlayers", false);
+  await asGM(() => game.settings.set(M, "heatPlayers", false));
   ctx = await Deck.prepare({ uiState: {} }, a);
   assert.equal(ctx.deck.heat, null, "hidden from players");
   asUser(true);

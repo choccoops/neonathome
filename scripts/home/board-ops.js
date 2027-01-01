@@ -257,6 +257,7 @@ export const BoardOps = {
     if (!hit || hit.done) return null;
     const actor = await fromUuid(hit.attacker);
     if (!actor || !(game.user.isGM || actor.isOwner)) throw new RuleBlock(L("NEONHOME.Dive.Board.Fight.NotYours"));
+    HomeOps.ownCard(message);
     const p = hit.program ? actor.items.get(hit.program) : null;
     let n = 0;
     let html = "";

@@ -1,5 +1,4 @@
 import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
-import { HomeSocket } from "../socket.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
 import { MaintOps } from "./maint-ops.js";
@@ -7,6 +6,7 @@ import { Downtime, formatMinutes } from "./downtime.js";
 import { KINDS, kindOf } from "../data/maintenance.js";
 import { TRAINING, PERK_BY_ID } from "../data/perks.js";
 import { PerkOps } from "./perk-ops.js";
+import { PatientOps } from "./patient-ops.js";
 import { restDay, REST_PLACES } from "../data/living.js";
 import { PHARMA_ABILITY } from "../data/drugs.js";
 import {
@@ -30,11 +30,6 @@ export const workSkill = (item, moduleId = MODULE_ID) => KINDS[kindOf(item, modu
  * roll is cancelled), Cyberpunk RED's own roll, the result applied, a card in chat.
  */
 export const DowntimeOps = {
-  init() {
-    HomeSocket.register("downtimePatient", (payload, user) => this._gmPatient(payload, user));
-    HomeSocket.register("downtimePatientWeek", (payload, user) => this._gmPatientWeek(payload, user));
-  },
-
   /**
    * Players act in downtime. Every action's time is spent from the character's downtime (with Neon
    * Hub, their share of its call), so the GM needs the character in it too.
@@ -65,7 +60,17 @@ export const DowntimeOps = {
       throw err;
     }
     if (!res) await Downtime.refund(spent);
-    return res;
+    return res ? { ...res, spent } : res;
+  },
+
+  /** What the roll does to the patient; if it can't be done after all, the time comes back. */
+  async _onPatient(res, actor, who, kind, detail) {
+    try {
+      return await PatientOps.apply(actor, who, kind, detail, { total: res.total });
+    } catch (err) {
+      await Downtime.refund(res.spent);
+      throw err;
+    }
   },
 
   /** A TECH roll with a role sub-ability's rank as the skill (a Medtech's Surgery or Medical Tech). */
@@ -192,13 +197,15 @@ export const DowntimeOps = {
     const o = opts[Math.floor(Number(option) || 0)] ?? opts[0];
     if (!o) throw new RuleBlock(L("NEONHOME.Downtime.NoTreatment", { injury: hurt.name }));
     if (o.ability && !CPR.abilityRank(actor, "Surgery Skill")) throw new RuleBlock(L("NEONHOME.Downtime.NeedsSurgery", { name: actor.name }));
+    Downtime.require(actor, quick ? 1 : TREATMENT_MINUTES);
+    await PatientOps.agree(actor, who, "treat", hurt.id);
     const label = L("NEONHOME.Downtime.TreatLabel", { injury: hurt.name, patient: who.name });
     const res = await this._timedRoll(actor, quick ? 1 : TREATMENT_MINUTES, label, { action: "treat", injury: hurt.uuid }, () => (o.ability
       ? this._abilityCheck(actor, "Surgery Skill", L("NEONHOME.Downtime.Surgery"), event)
       : CPR.skillCheck(actor, o.skill, { event })));
     if (!res) return null;
     const ok = res.total >= o.dv;
-    if (ok) await this._patient(actor, who, { op: "deleteInjury", injury: hurt.id });
+    if (ok) await this._onPatient(res, actor, who, "treat", hurt.id);
     await this._post(actor, res.html, {
       icon: "fa-solid fa-kit-medical", title: label, dv: o.dv, total: res.total, ok,
       verdict: L(`NEONHOME.Downtime.Treat.${ok ? "ok" : "fail"}`, { name: esc(actor.name), patient: esc(who.name), injury: esc(hurt.name) })
@@ -308,27 +315,20 @@ export const DowntimeOps = {
     const label = L("NEONHOME.Downtime.TherapyLabel", { therapy: L(`NEONHOME.Downtime.Therapy.${therapy}`), patient: who.name });
     // a week for the patient too (p.230): they have to be in this downtime with the week left
     Downtime.require(who, MIN.week);
+    Downtime.require(actor, MIN.week);
+    await PatientOps.agree(actor, who, "therapy", therapy);
     // a patient on an Immunosuppressant: +2, until a failed Check spends it
     const dosed = this.immuno(who);
     const mods = dosed?.bonus ? [{ value: IMMUNO.therapy, source: L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`) }] : [];
     const res = await this._timedRoll(actor, MIN.week, label, { action: "therapy", patient: who.uuid }, () => this._abilityCheck(actor, "Medical Tech Skill", L("NEONHOME.Downtime.MedicalTech"), event, mods));
     if (!res) return null;
-    // the roll's made: the patient's week goes in their log (through the GM if this user can't)
-    const week = { label, data: { action: "therapy", doctor: actor.uuid } };
-    if (who.isOwner || game.user.isGM) await Downtime.spend(who, MIN.week, week);
-    else await HomeSocket.request("downtimePatientWeek", { doctor: actor.uuid, patient: who.uuid, label });
+    // the roll's made: the patient's week goes in their log, and the Humanity comes back (rolled where it's done)
+    const { ok, n: healed = 0, spentDose = false } = await this._onPatient(res, actor, who, "therapy", therapy);
     await this._pay(actor, t.materials, label);
-    const ok = res.total >= t.dv;
-    let healed = 0;
-    if (ok && t.heal) {
-      const roll = await new Roll(t.heal).evaluate();
-      healed = await this._patient(actor, who, { op: "humanity", amount: roll.total, reason: label });
-    }
-    if (!ok && dosed?.bonus) await this._patient(actor, who, { op: "immunoSpent" });
     await this._post(actor, res.html, {
       icon: "fa-solid fa-couch", title: label, dv: t.dv, total: res.total, ok,
       verdict: L(`NEONHOME.Downtime.TherapyResult.${ok ? (t.heal ? "ok" : "addiction") : "fail"}`, { name: esc(actor.name), patient: esc(who.name), n: healed })
-        + (!ok && dosed?.bonus ? ` <small>${L("NEONHOME.Immuno.Spent", { patient: esc(who.name) })}</small>` : "")
+        + (spentDose ? ` <small>${L("NEONHOME.Immuno.Spent", { patient: esc(who.name) })}</small>` : "")
     });
     return { ok, healed, immuno: !!dosed?.bonus };
   },
@@ -357,23 +357,26 @@ export const DowntimeOps = {
     this._requireRole(actor, "medtech");
     const who = game.actors.get(patient);
     if (!who) throw new RuleBlock(L("NEONHOME.Downtime.PickPatient"));
-    const name = L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`);
-    const dose = actor.items.find((i) => i.type === "drug" && i.name.toLowerCase() === name.toLowerCase() && (Number(i.system?.amount) || 0) >= 1);
-    if (!dose) throw new RuleBlock(L("NEONHOME.Immuno.NoDose", { name: actor.name }));
-    if (this.immuno(who)) throw new RuleBlock(L("NEONHOME.Immuno.TooSoon", { patient: who.name }));
-    if (this._onBlockers(who)) throw new RuleBlock(L("NEONHOME.Immuno.Blockers", { patient: who.name }));
-    const left = (Number(dose.system?.amount) || 0) - 1;
-    if (left > 0) await dose.update({ "system.amount": left });
-    else await actor.deleteEmbeddedDocuments("Item", [dose.id]);
-    const roll = await new Roll(IMMUNO.humanity).evaluate();
-    const gained = await this._patient(actor, who, { op: "humanity", amount: roll.total, reason: name });
-    const at = Number(game.time?.worldTime) || 0;
-    await this._patient(actor, who, { op: "immuno", data: { at, until: at + IMMUNO.minutes * 60, gained } });
+    const job = [actor, who, "dose"];
+    PatientOps._check({ doctor: actor, patient: who, kind: "dose" });
+    await PatientOps.agree(...job);
+    const { n: gained, rolled, roll } = await PatientOps.apply(...job);
     await ChatMessage.create({
-      content: HomeOps._card("fa-solid fa-shield-virus", L("NEONHOME.Immuno.Dosed", { name: esc(actor.name), patient: esc(who.name), n: gained, rolled: roll.total })),
-      speaker: ChatMessage.getSpeaker({ actor }), rolls: [roll]
+      content: HomeOps._card("fa-solid fa-shield-virus", L("NEONHOME.Immuno.Dosed", { name: esc(actor.name), patient: esc(who.name), n: gained, rolled })),
+      speaker: ChatMessage.getSpeaker({ actor }), rolls: this._rolls(roll)
     });
     return { ok: true, gained };
+  },
+
+  /** The dose of Immunosuppressant a Medtech carries. */
+  _doseOf(actor) {
+    const name = L(`NEONHOME.Downtime.Drug.${IMMUNO.key}`).toLowerCase();
+    return actor.items.find((i) => i.type === "drug" && i.name.toLowerCase() === name && (Number(i.system?.amount) || 0) >= 1) ?? null;
+  },
+
+  /** Dice that may have been rolled on the GM's client, for a card. */
+  _rolls(data) {
+    return data && typeof Roll.fromData === "function" ? [Roll.fromData(data)] : [];
   },
 
   /** World time moved: an Immunosuppressant that ran its two weeks takes back the Humanity it gave. */
@@ -486,82 +489,5 @@ export const DowntimeOps = {
       speaker: ChatMessage.getSpeaker({ actor })
     });
     return { sixes };
-  },
-
-  /* ---------------------------------------- */
-  /*  Patients                                */
-  /* ---------------------------------------- */
-
-  /**
-   * Change a patient (or the owner of something repaired): take away a treated injury, restore
-   * Humanity, or set a repaired item working. Directly when this user owns them, otherwise through
-   * the GM.
-   * @returns {Promise<number>} for Humanity, how much came back
-   */
-  async _patient(doctor, patient, change) {
-    if (patient.isOwner) return this._applyPatient(patient, change);
-    return HomeSocket.request("downtimePatient", { doctor: doctor.uuid, patient: patient.uuid, change });
-  },
-
-  async _applyPatient(patient, { op, injury, item, amount = 0, reason = "", data = null }) {
-    if (op === "immuno") {
-      await patient.setFlag(MODULE_ID, IMMUNO_FLAG, { at: Number(data?.at) || 0, until: Number(data?.until) || 0, gained: Math.max(0, Math.floor(Number(data?.gained) || 0)) });
-      return 0;
-    }
-    if (op === "immunoSpent") {
-      const raw = patient.getFlag(MODULE_ID, IMMUNO_FLAG);
-      if (raw) await patient.setFlag(MODULE_ID, IMMUNO_FLAG, { ...raw, spent: true });
-      return 0;
-    }
-    if (op === "deleteInjury") {
-      if (patient.items.get(injury)?.type === "criticalInjury") await patient.deleteEmbeddedDocuments("Item", [injury]);
-      return 0;
-    }
-    if (op === "humanity") return CPR.changeHumanity(patient, Math.max(0, Math.floor(Number(amount) || 0)), reason);
-    if (op === "humanityLoss") return CPR.changeHumanity(patient, -Math.max(0, Math.floor(Number(amount) || 0)), reason);
-    if (op === "repairArmor") {
-      const it = patient.items.get(item);
-      if (!it) return 0;
-      const s = it.system ?? {};
-      const update = {};
-      if (s.bodyLocation) update["system.bodyLocation.ablation"] = 0;
-      if (s.headLocation) update["system.headLocation.ablation"] = 0;
-      if (s.shieldHitPoints) update["system.shieldHitPoints.value"] = Number(s.shieldHitPoints.max) || 0;
-      await it.update(update);
-      return 0;
-    }
-    if (op === "repairVehicle") {
-      const max = Number(patient.system?.derivedStats?.hp?.max) || 0;
-      if (max) await patient.update({ "system.derivedStats.hp.value": max });
-      return 0;
-    }
-    if (op === "repair") {
-      const it = patient.items.get(item);
-      if (!it) return 0;
-      await HomeOps._patchFlag(it, { condition: "", hidden: false, cause: "", malfunction: null });
-      await HomeOps.syncOfflineEffects(patient);
-      return 0;
-    }
-    throw new Error(`Unknown patient change: ${op}`);
-  },
-
-  /** GM side: a patient's week of therapy, spent for a player whose Medtech is treating them. */
-  async _gmPatientWeek({ doctor: doctorUuid, patient: patientUuid, label }, user) {
-    const doctor = await fromUuid(doctorUuid);
-    const patient = await fromUuid(patientUuid);
-    if (!doctor || !patient) throw new Error(L("NEONHOME.Error.NotFound"));
-    if (!doctor.testUserPermission(user, "OWNER")) throw new Error(L("NEONHOME.Error.NoPermission"));
-    await Downtime.spend(patient, MIN.week, { label: String(label ?? ""), data: { action: "therapy", doctor: doctor.uuid } });
-    return true;
-  },
-
-  /** GM side: a player's character treating someone the player doesn't own. */
-  async _gmPatient({ doctor: doctorUuid, patient: patientUuid, change }, user) {
-    const doctor = await fromUuid(doctorUuid);
-    const patient = await fromUuid(patientUuid);
-    if (!doctor || !patient) throw new Error(L("NEONHOME.Error.NotFound"));
-    if (!doctor.testUserPermission(user, "OWNER")) throw new Error(L("NEONHOME.Error.NoPermission"));
-    if (!["deleteInjury", "humanity", "humanityLoss", "repair", "repairArmor", "repairVehicle", "immuno", "immunoSpent"].includes(change?.op)) throw new Error("Not allowed");
-    return this._applyPatient(patient, change);
   }
 };

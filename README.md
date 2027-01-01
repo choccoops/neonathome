@@ -245,7 +245,7 @@ character is using.
 A vehicle actor made with **Neon Vehicles** (or the older vehicle sheet module) shows its HP, SP, MOVE, its
 seats with who's in them and what weapons they control, bulletproof glass, mounted upgrades and critical
 injuries; **Open** opens its sheet. A vehicle a player has only while they drive it isn't theirs to add. Vehicle
-actors also appear as storage in the Loadout, with a cargo weight limit (a vehicle's own
+actors also appear as storage in the Loadout (one the player doesn't own: only when the GM put it in the garage), with a cargo weight limit (a vehicle's own
 `flags.cpr-neon-at-home.cargo`, else MMuton's per-vehicle capacity, else the rules' default). From a script,
 `game.modules.get("cpr-neon-at-home").api.weight(actor)` gives `{ current, max, status }` for a vehicle's cargo or
 what a character carries, or null with the weight rules off; Neon Vehicles' sheet uses it.
@@ -453,7 +453,9 @@ the character's downtime: with Neon Hub, into its downtime log (the tab shows th
 and the time is given back if a roll is cancelled). The time is the character's, so an action only
 happens when they're in the downtime with that much left, whoever clicks it (the GM too): nothing
 is free. Without Neon Hub, downtime is untimed, but the GM's switch still has to be on. Therapy
-takes the patient's week as well. Rolls are Cyberpunk RED's own skill rolls, with
+takes the patient's week as well. Treating, dosing, bodysculpting or repairing for a character the
+player doesn't own asks that character's player first, or the GM when they aren't on, before anything
+is spent; no answer in 90 seconds is a no. It needs a GM online. Rolls are Cyberpunk RED's own skill rolls, with
 its dialog, LUCK and modifiers. A Medtech's materials come out of the character's eurobucks, in the
 wealth ledger; a Tech's are **Tech Materials** items (below). Role actions appear only for the character's Roles (from the role items on their sheet).
 
@@ -984,12 +986,12 @@ three more things:
   believed when the die doesn't beat the Media's Believability (2 in 10 at Rank 1-2, 3 at 3-4, 4
   at 5-6, 5 at 7-8, 6 at 9, 7 at 10), plus the evidence (+1 or +3), plus the Patch's traction (+1
   if it Trended, +2 if it went Viral or better), so push first. Once per Patch. The card names the
-  audience the Rank reaches, and gives the GM the sum and, for a believed story, what the book
+  audience the Rank reaches, and a whisper gives the GM the sum and, for a believed story, what the book
   says it can change. The Patch then wears a **Believed** or **Not believed** badge.
 
-The dice for followers and tips are rolled in the chat card. That one card reads two ways: the
-poster's player also sees Patchwork's notice to them ("Your Patch is trending"), and the GM sees
-the roll against the next DV and the Reputation button. Reputation is never given
+The dice for followers and tips are rolled in the chat card, where the poster's player also sees
+Patchwork's notice to them ("Your Patch is trending"). The roll against the next DV and the
+Reputation button are whispered to the GM in a message of their own. Reputation is never given
 automatically. The rules are in the Core Rules (Chapter 14, *Patchwork: Pushing a Patch*), and
 every number can be changed in the **Rules** view.
 

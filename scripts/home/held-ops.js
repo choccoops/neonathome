@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants.js";
 import { HomeSocket } from "../socket.js";
 import { HomeOps, RuleBlock } from "./ops.js";
+import { Compat } from "../compat.js";
 import { DiveOps } from "./dive-ops.js";
 import { floorOf, fortress, watchersOf } from "../data/netarch.js";
 import { HELD_FLAG, normalizeHeld, keptAtJackOut, applyHold, releaseHold, holderOf, heldBy, beatsVirus, rootOf } from "../data/held.js";
@@ -126,6 +127,12 @@ export const HeldOps = {
     if (!this.plan(dive, await this._all(dive)).length) return null;
     const payload = { what: "keep", actor: actor.uuid };
     return game.user.isGM ? this._gm(payload, game.user) : HomeSocket.request("diveHeld", payload);
+  },
+
+  /** Can what a dive would keep be recorded now (nothing to keep, or a GM's on to do it)? */
+  async canKeep(actor, dive) {
+    if (game.user.isGM || Compat.activeGM || !dive?.virusHolds?.length) return true;
+    return !this.plan(dive, await this._all(dive)).length;
   },
 
   /** The record's entry for a floor when someone other than this runner holds it (null: nobody else does). */

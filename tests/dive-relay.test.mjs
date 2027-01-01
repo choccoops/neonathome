@@ -7,7 +7,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys, dialogs } from "./helpers/foundry.mjs";
+import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys, dialogs, withGM, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -57,15 +57,6 @@ async function chain(...layouts) {
   return items;
 }
 
-/** The GM's client answering a player's request over the socket (the test's GM is this process). */
-async function withGM(fn) {
-  game.users.activeGM.isSelf = true;
-  try {
-    return await fn();
-  } finally {
-    delete game.users.activeGM.isSelf;
-  }
-}
 
 /* ------------------------------------------ */
 /*  Pure                                      */

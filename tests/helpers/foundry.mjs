@@ -110,9 +110,39 @@ export const dialogs = {
   }
 };
 
+/**
+ * Who may write what, as Foundry v13's server has it: a GM anything; a player the documents they own
+ * (an item or effect goes by its actor), the messages they wrote, and no world setting or world document.
+ */
+const LEVELS = { NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 };
+const deny = (action, doc) => {
+  throw new Error(`User ${game.user.name} lacks permission to ${action} ${doc.documentName ?? "document"} [${doc.id ?? ""}]`);
+};
+const mayWrite = (doc, action = "update") => {
+  if (!game.user.isGM && !doc.isOwner) deny(action, doc);
+};
+const gmOnly = (action, documentName) => {
+  if (!game.user.isGM) deny(action, { documentName });
+};
+function permissions(doc) {
+  doc.testUserPermission = (user, level = "OWNER") => {
+    if (user?.isGM) return true;
+    if (doc.parent) return doc.parent.testUserPermission(user, level);
+    return (doc.ownership?.[user?.id] ?? doc.ownership?.default ?? 0) >= (LEVELS[level] ?? level);
+  };
+  let set = null; // (a test may say so outright)
+  Object.defineProperty(doc, "isOwner", {
+    configurable: true,
+    enumerable: false,
+    get: () => set ?? doc.testUserPermission(game.user, "OWNER"),
+    set: (v) => (set = v)
+  });
+}
+
 /** uuid -> document */
 export const registry = new Map();
 const settingsStore = new Map();
+const settingScope = new Map();
 
 globalThis.Handlebars = Handlebars;
 globalThis.CONST = { ACTIVE_EFFECT_MODES: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, OVERRIDE: 5 } };
@@ -150,6 +180,7 @@ globalThis.Actor = class Actor {};
 /** World items (NET Architectures): Item.create puts one in game.items. */
 globalThis.Item = {
   async create(data) {
+    gmOnly("create", "Item");
     const item = { effects: [], flags: {}, img: "icons/svg/item-bag.svg", ...clone(data) };
     item._id ??= randomID();
     item.id = item._id;
@@ -159,7 +190,7 @@ globalThis.Item = {
     item.visible = true;
     item.system ??= {};
     flagMethods(item);
-    item.update = async (changes) => applyUpdate(item, changes);
+    item.update = async (changes) => (mayWrite(item), applyUpdate(item, changes));
     item.toObject = () => clone({ _id: item._id, name: item.name, type: item.type, img: item.img, system: item.system, flags: item.flags });
     registry.set(item.uuid, item);
     game.items.set(item.id, item);
@@ -174,7 +205,11 @@ globalThis.ChatMessage = {
   create: async (data) => {
     const msg = { ...data, flags: data.flags ?? {} };
     msg.getFlag = (scope, key) => msg.flags?.[scope]?.[key];
-    msg.setFlag = async (scope, key, value) => applyUpdate(msg, { flags: { [scope]: { [key]: value } } });
+    // its author and the GMs are the ones who may change it
+    msg.documentName = "ChatMessage";
+    msg.author = msg.user = game.user;
+    Object.defineProperty(msg, "isOwner", { configurable: true, get: () => game.user.isGM || msg.author === game.user });
+    msg.setFlag = async (scope, key, value) => (mayWrite(msg), applyUpdate(msg, { flags: { [scope]: { [key]: value } } }));
     chat.push(msg);
     return msg;
   },
@@ -253,6 +288,8 @@ globalThis.foundry = {
   }
 };
 
+globalThis.CONFIG ??= {};
+CONFIG.queries ??= {};
 const users = [{ id: "gm", name: "GM", isGM: true, active: true }, { id: "p1", name: "Player", isGM: false, active: true }];
 globalThis.game = {
   release: { generation: 13 },
@@ -271,6 +308,7 @@ globalThis.game = {
   items: new Collection(),
   settings: {
     register(scope, key, data) {
+      settingScope.set(key, data.scope);
       if (!settingsStore.has(key)) settingsStore.set(key, clone(data.default));
     },
     registerMenu() {},
@@ -280,6 +318,7 @@ globalThis.game = {
       return settingsStore.get(key);
     },
     async set(scope, key, value) {
+      if (settingScope.get(key) === "world") gmOnly("update", `Setting ${key}`);
       settingsStore.set(key, value);
     }
   }
@@ -302,13 +341,14 @@ function flagMethods(doc) {
   };
   doc.setFlag = async (scope, key, value) => {
     checkScope(scope);
+    mayWrite(doc);
     return applyUpdate(doc, { flags: { [scope]: { [key]: value } } });
   };
   doc.unsetFlag = async (scope, key) => {
+    mayWrite(doc);
     delete doc.flags?.[scope]?.[key];
   };
-  doc.isOwner = true;
-  doc.testUserPermission = () => true;
+  permissions(doc);
 }
 
 /** Where CPR 0.93 keeps (and only looks for) what's installed in an item on the move. */
@@ -346,12 +386,13 @@ export function makeItem(actor, data) {
   }
   item.effects = effects;
   item.updateEmbeddedDocuments = async (type, updates) => {
+    mayWrite(item);
     for (const u of updates) {
       const { _id, ...changes } = u;
       applyUpdate(item.effects.get(_id), changes);
     }
   };
-  item.update = async (changes) => applyUpdate(item, changes);
+  item.update = async (changes) => (mayWrite(item), applyUpdate(item, changes));
   // CPR's container mixin, as far as Neon At Home uses it.
   const installed = () => (item.system.installedItems?.list ?? []).map((id) => actor.items.get(id)).filter(Boolean);
   item.availableInstallSlots = () => (item.system.installedItems?.slots ?? 0) - installed().reduce((n, i) => n + (i.system.size ?? 1), 0);
@@ -397,6 +438,32 @@ export function asUser(isGM) {
   game.user = isGM ? users[0] : users[1];
 }
 
+/** Do something as the GM (what a test sets up), then go back to who it was. */
+export async function asGM(fn) {
+  const me = game.user;
+  game.user = users[0];
+  try {
+    return await fn();
+  } finally {
+    game.user = me;
+  }
+}
+
+/** With a GM on: a player's request runs its handler as the GM's client would, for the player who sent it. */
+export async function withGM(fn) {
+  const { HomeSocket } = await import("../../scripts/socket.js");
+  const real = HomeSocket.request;
+  HomeSocket.request = async (op, payload) => {
+    const sender = game.user;
+    return asGM(() => HomeSocket.run(op, JSON.parse(JSON.stringify(payload)), sender));
+  };
+  try {
+    return await fn();
+  } finally {
+    HomeSocket.request = real;
+  }
+}
+
 export function makeActor(data, items = []) {
   const actor = Object.assign(Object.create(globalThis.Actor.prototype), { flags: {}, img: "icons/svg/mystery-man.svg", system: {}, ...clone(data) });
   actor._id ??= randomID();
@@ -405,7 +472,8 @@ export function makeActor(data, items = []) {
   actor.uuid = `Actor.${actor.id}`;
   actor.items = new Collection();
   actor.effects = new Collection();
-  actor.ownership = { default: 0 };
+  // the player's, unless a test says whose it is
+  actor.ownership ??= { default: 0, p1: 3 };
   actor.apps = {}; // the open windows it's shown in
   flagMethods(actor);
   actor.sheet = { render() {} };
@@ -413,7 +481,7 @@ export function makeActor(data, items = []) {
     const item = makeItem(actor, d);
     actor.items.set(item.id, item);
   }
-  actor.update = async (changes) => applyUpdate(actor, changes);
+  actor.update = async (changes) => (mayWrite(actor), applyUpdate(actor, changes));
   actor.updateTrackedArmor = async (loc, id = null) => {
     const key = `currentArmor${loc[0].toUpperCase()}${loc.slice(1)}`;
     setProperty(actor, `system.externalData.${key}.id`, id ?? "");
@@ -421,6 +489,7 @@ export function makeActor(data, items = []) {
   actor.canHoldWeapon = () => true;
   // As CPR 0.93.2's CPRActor#createEmbeddedDocuments: its own default options go once any are passed.
   actor.createEmbeddedDocuments = async (type, list, context = { createInstalled: true }) => {
+    mayWrite(actor);
     if (type === "ActiveEffect") {
       return list.map((data) => {
         const e = { ...clone(data), id: randomID() };
@@ -428,8 +497,8 @@ export function makeActor(data, items = []) {
           checkScope(scope);
           return e.flags?.[scope]?.[key];
         };
-        e.update = async (c) => applyUpdate(e, c);
-        e.delete = async () => actor.effects.delete(e.id);
+        e.update = async (c) => (mayWrite(actor), applyUpdate(e, c));
+        e.delete = async () => (mayWrite(actor), actor.effects.delete(e.id));
         actor.effects.set(e.id, e);
         return e;
       });
@@ -471,6 +540,7 @@ export function makeActor(data, items = []) {
     return created.concat(stacked);
   };
   actor.deleteEmbeddedDocuments = async (type, ids) => {
+    mayWrite(actor, "delete");
     if (type === "ActiveEffect") {
       for (const id of ids) actor.effects.delete(id);
       return;
@@ -486,6 +556,7 @@ export function makeActor(data, items = []) {
     if (actor.system?.installedItems?.list) actor.system.installedItems.list = actor.system.installedItems.list.filter((id) => !ids.includes(id));
   };
   actor.updateEmbeddedDocuments = async (type, updates) => {
+    mayWrite(actor);
     const docs = type === "ActiveEffect" ? actor.effects : actor.items;
     for (const u of updates) {
       const { _id, ...changes } = u;

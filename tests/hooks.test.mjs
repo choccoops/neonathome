@@ -1,7 +1,7 @@
 /** The Foundry hooks Neon At Home registers: encumbered MOVE, and the carry limit on the sheet. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, dialogs, callHook } from "./helpers/foundry.mjs";
+import { makeActor, asUser, dialogs, callHook, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -37,10 +37,10 @@ test("the sheet's equip toggle can't carry past the slots; checked writes and th
   assert.equal(callHook("preUpdateItem", actor.items.get("a"), { system: { equipped: "owned" } }, {}, game.user.id), true, "putting things down is fine");
   // someone else's update is their client's business
   assert.equal(callHook("preUpdateItem", item, { system: { equipped: "carried" } }, {}, "someone"), true);
-  await game.settings.set(M, "enforceCarry", "warn");
+  await asGM(() => game.settings.set(M, "enforceCarry", "warn"));
   assert.equal(callHook("preUpdateItem", item, { system: { equipped: "carried" } }, {}, game.user.id), true);
-  await game.settings.set(M, "enforceCarry", "block");
   asUser(true);
+  await game.settings.set(M, "enforceCarry", "block");
 });
 
 test("an effect carrying the encumbrance change gets CPR's change flags as it's created", () => {
