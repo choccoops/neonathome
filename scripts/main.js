@@ -577,16 +577,36 @@ Hooks.on("preUpdateItem", (item, changes, options, userId) => {
   return false;
 });
 
-/** Things arriving on a character (bought, looted, dropped on the sheet) aren't refused, but warned about. */
-Hooks.on("preCreateItem", (item, data, options, userId) => {
+const arrivals = new Map();
+/**
+ * Things arriving on a character (bought, looted, dropped on the sheet) aren't refused, but warned
+ * about: once per burst, when it settles. Cyberware is created loose and installed by a later update
+ * (a Full Body Conversion brings dozens), so any change to the character meanwhile restarts the wait.
+ */
+function queueArrivalCheck(actor, item = null) {
+  const waiting = arrivals.get(actor.uuid);
+  if (!item && !waiting) return;
+  clearTimeout(waiting?.timer);
+  const ids = [...(waiting?.ids ?? []), ...(item ? [item.id] : [])];
+  const timer = setTimeout(() => {
+    arrivals.delete(actor.uuid);
+    const { worse, after, items } = HomeOps.arrivedCheck(actor, ids);
+    if (!worse) return;
+    const last = items.at(-1);
+    HomeOps.carryPopup(actor, { name: last.name, id: last.id }, after, { arriving: true, count: items.length });
+  }, 500);
+  arrivals.set(actor.uuid, { ids, timer });
+}
+Hooks.on("createItem", (item, options, userId) => {
   if (options?.[MODULE_ID]?.[CHECKED] || userId !== game.user.id) return;
   const actor = item.parent;
   if (!(actor instanceof Actor) || actor.type !== "character" || Settings.get("enforceCarry") === "off") return;
-  const change = item.toObject();
-  change._id ??= "arriving000000a";
-  const { worse, after } = HomeOps.carryCheck(actor, change);
-  if (worse) HomeOps.carryPopup(actor, { name: item.name, id: change._id }, after, { arriving: true });
+  queueArrivalCheck(actor, item);
 });
+Hooks.on("updateItem", (item) => {
+  if (item.parent instanceof Actor) queueArrivalCheck(item.parent);
+});
+Hooks.on("updateActor", (actor) => queueArrivalCheck(actor));
 
 /**
  * A Relic 2.0 that has woken: no Humanity Loss, and EMP stays what its bearer started with. The numbers are put

@@ -38,9 +38,9 @@ export const HomeOps = {
   /*  Rules                                   */
   /* ---------------------------------------- */
 
-  /** Carry slots and weight for an actor, optionally with one item changed or added. */
-  measure(actor, change = null) {
-    const items = actor.items.map((i) => i.toObject());
+  /** Carry slots and weight for an actor, optionally with one item changed or added, or some left out. */
+  measure(actor, change = null, without = []) {
+    const items = actor.items.map((i) => i.toObject()).filter((i) => !without.includes(i._id));
     if (change) {
       const idx = items.findIndex((i) => i._id === change._id);
       if (idx >= 0) items[idx] = change;
@@ -60,24 +60,43 @@ export const HomeOps = {
   carryCheck(actor, change) {
     const before = this.measure(actor);
     const after = this.measure(actor, change);
+    return { worse: this._worse(before, after), before, after };
+  },
+
+  /** Is the character further over their carry slots (or a bonus pool's) after than before? */
+  _worse(before, after) {
     const overPools = (c) => c.pools.reduce((n, p) => n + Math.max(0, p.used - p.slots), 0);
     const over = (c) => Math.max(0, c.used - c.capacity) + overPools(c);
-    const worse = Settings.carry.enabled && over(after.carry) > over(before.carry);
-    return { worse, before, after };
+    return Settings.carry.enabled && over(after.carry) > over(before.carry);
+  },
+
+  /**
+   * Did the items that just arrived put the character (further) over their carry slots? Only those
+   * that take slots where they ended up count: not installed cyberware, skills, injuries...
+   * @param {string[]} ids - the new items, in the order they came
+   * @returns {{worse: boolean, after, items: object[]}} items: the ones that take slots
+   */
+  arrivedCheck(actor, ids) {
+    const after = this.measure(actor);
+    const counted = new Set(after.carry.items.filter((d) => d.counts).map((d) => d.id));
+    const taking = ids.filter((id) => counted.has(id));
+    const worse = taking.length > 0 && this._worse(this.measure(actor, null, taking), after);
+    return { worse, after, items: taking.map((id) => actor.items.get(id)) };
   },
 
   /**
    * The carry-slot pop-up: what doesn't fit and why. The GM can carry it anyway. For things that
-   * arrived on the character (bought, looted) it only tells them they're over.
+   * arrived on the character (bought, looted) it only tells them they're over, once for all of
+   * them (`count`, with `item` the last).
    * @returns {Promise<boolean>} true when the GM chose to go over
    */
-  async carryPopup(actor, item, after, { arriving = false } = {}) {
+  async carryPopup(actor, item, after, { arriving = false, count = 1 } = {}) {
     const c = after.carry;
     const pool = c.pools.find((p) => p.used > p.slots);
     // Bonus slots with room that only take other things (a Gear bag for a pistol): say so.
     const closed = poolsThatWontTake(c, item.id);
-    const body = arriving ? "NEONHOME.Loadout.Blocked.Arrived" : "NEONHOME.Loadout.Blocked.Body";
-    const content = `<p>${L(body, { name: esc(actor.name), item: esc(item.name), used: c.used, capacity: c.capacity })}</p>`
+    const body = arriving ? (count > 1 ? "NEONHOME.Loadout.Blocked.ArrivedMany" : "NEONHOME.Loadout.Blocked.Arrived") : "NEONHOME.Loadout.Blocked.Body";
+    const content = `<p>${L(body, { name: esc(actor.name), item: esc(item.name), count, used: c.used, capacity: c.capacity })}</p>`
       + (pool ? `<p>${L("NEONHOME.Loadout.Blocked.Pool", { pool: esc(pool.name), used: pool.used, slots: pool.slots })}</p>` : "")
       + closed.map((p) => `<p>${L("NEONHOME.Loadout.Blocked.WrongPool", { pool: esc(p.name), free: p.free, accepts: L(`NEONHOME.Accepts.${p.accepts}`) })}</p>`).join("")
       + `<p class="hint">${L("NEONHOME.Loadout.Blocked.Hint")}</p>`;
