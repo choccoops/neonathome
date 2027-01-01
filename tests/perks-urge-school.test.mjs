@@ -78,7 +78,9 @@ test("the urge's DV and first dose, by drug; never Immunoblockers", () => {
   assert.deepEqual(["Blue Glass", "Boost", "Smash", "Synthcoke", "White Lace", "Red Lace", "Black Lace", "Smokestack"].map((drug) => U.urgeDv({ drug })), [15, 17, 15, 15, 15, 17, 17, 13]);
   assert.equal(U.urgeDv({ drug: null }), null);
   assert.equal(U.urgeDrug("Immunoblockers"), null);
-  assert.equal(U.URGE_DRUGS.length, 21);
+  assert.equal(U.urgeDrug("Brainfog"), null);
+  assert.equal(U.urgeDrug("Dark Mirror"), null);
+  assert.equal(U.URGE_DRUGS.length, 19);
   for (const name of Object.keys(U.FIRST_DOSE)) assert.ok(U.urgeDrug(name), name);
   assert.equal(U.firstDoseOf("Boost"), "INT +3 instead of +2.");
   assert.equal(U.firstDoseOf("Black Lace"), U.FIRST_DOSE_OTHER);

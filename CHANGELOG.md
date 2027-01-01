@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.35.1
+
+- **Dark Urge can't be for Brainfog or Dark Mirror**, as well as Immunoblockers: their Secondary Effects are lost memories
+  and a second self, which the perk was never meant to wave away. A character who already picked one keeps the perk and
+  picks again on it (no weekly roll until then). Checked with unit tests; untested at a live table.
+
 ## 1.35.0
 
 The Perks chapter's new and changed perks (Chapter 17). Checked with unit tests; untested at a live table.

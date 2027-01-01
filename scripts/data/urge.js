@@ -24,11 +24,11 @@ export const FIRST_DOSE_OTHER = "Its Primary Effect lasts twice as long, or the 
 export const firstDoseOf = (drug) => FIRST_DOSE[drug] ?? FIRST_DOSE_OTHER;
 
 /**
- * The drugs an urge can be for: every street and mixed drug but Immunoblockers. Chapter 08 heads both
+ * The drugs an urge can be for: every street and mixed drug but Immunoblockers, Brainfog and Dark Mirror. Chapter 08 heads both
  * tables' last column "Secondary (addiction)", so none of them can be ruled out from the data.
  */
 export const URGE_DRUGS = [...STREET_DRUGS, ...MIXED_DRUGS]
-  .filter(([name]) => !/immunoblocker/i.test(name))
+  .filter(([name]) => !/immunoblocker|brainfog|dark mirror/i.test(name))
   .map(([name, , lasts, primary, dv]) => ({ name, lasts, primary, dv }));
 
 export const urgeDrug = (name) => URGE_DRUGS.find((d) => d.name.toLowerCase() === String(name ?? "").toLowerCase()) ?? null;

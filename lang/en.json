@@ -4018,7 +4018,7 @@
         "Habit": "The habit",
         "Drug": "The drug, or what the habit feels like",
         "DrugOption": "{name} (DV{dv}, {lasts})",
-        "Hint": "Agree it with the GM: the drug's Secondary Effect should be an addiction. Never Immunoblockers. The DV is the weekly itch roll's."
+        "Hint": "Agree it with the GM: the drug's Secondary Effect should be an addiction. Never Immunoblockers, Brainfog or Dark Mirror. The DV is the weekly itch roll's."
       },
       "Primary": "Primary Effect ({lasts}): {primary}",
       "Bonus": "First dose each week: {bonus}",
