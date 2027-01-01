@@ -85,6 +85,22 @@ export function rankMakers(roles = {}, rooms = {}, kind = null, points = {}) {
 }
 
 /* ------------------------------------------ */
+/*  Street drugs                              */
+/* ------------------------------------------ */
+
+/** The street drugs (Chapter 08): [name, eb a dose, lasts, primary, secondary DV, secondary], as MIXED_DRUGS. */
+export const STREET_DRUGS = [
+  ["Black Lace", 50, "24 hours", "2d6 HL (returned if you resist). Ignore Seriously Wounded.", 17, "HL kept. REF −2 unless dosed."],
+  ["Blue Glass", 20, "4 hours", "Random \"flash-outs\": lose your Action that Turn.", 15, "Flash out about once an hour; dosing now stops flash-outs."],
+  ["Boost", 50, "24 hours", "INT +2 (can exceed 8).", 17, "INT −2."],
+  ["Smash", 10, "4 hours", "+2 Dance, Contortionist, Conversation, Human Perception, Persuasion, Acting.", 15, "−2 to those Skills; cravings."],
+  ["Synthcoke", 20, "4 hours", "REF +1 (can exceed 8). Paranoia.", 15, "REF −2 unless dosed; cravings."],
+  ["White Lace", 20, "12 hours", "1d6 HL (returned if resisted). Ignore Seriously Wounded (non-Black Lace users); Lace addicts lose their penalties.", 15, "HL kept; addicted to Black Lace."],
+  ["Red Lace", 110, "24 hours", "Non-addicts 1d6 HL. Melee crits on 5s and 6s. Black Lace addicts lose the REF penalty.", 17, "DEX −2 unless dosed."],
+  ["Immunoblockers", 100, "1 month", "Restore 2d6 Humanity (up to your therapy maximum).", 21, "Gains lost; −2 for 20 Rounds; 4d6 HL unless you take 2 more doses as an Action."]
+];
+
+/* ------------------------------------------ */
 /*  The Mixed Drugs                           */
 /* ------------------------------------------ */
 

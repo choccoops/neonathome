@@ -8,6 +8,7 @@ import {
   skillPricing, costOf, tally, canMulticlass, abilityOf, roleKey, familyName, describe, iconOf,
   scanReveals, scanDepth, scanOrder, placeIcon
 } from "../data/ip.js";
+import { FOUNDED_FLAG } from "../data/perks.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -65,7 +66,9 @@ export const IPOps = {
       const item = actor.items.get(id);
       if (!item || !["skill", "role"].includes(item.type)) continue;
       const p = this.price(item);
-      if (mode === "up" ? p.max : p.level < 1) continue;
+      // a Form founded with School of One came at Level 1 with the perk: no IP to give back for it
+      const floor = item.getFlag?.(MODULE_ID, FOUNDED_FLAG) ? 1 : 0;
+      if (mode === "up" ? p.max : p.level <= floor) continue;
       lines.push({ item, ...p, to: mode === "up" ? p.next : p.level - 1, ip: mode === "up" ? p.cost : p.refund });
     }
     return { lines, total: lines.reduce((n, l) => n + l.ip, 0) };

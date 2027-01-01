@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.35.0
+
+The Perks chapter's new and changed perks (Chapter 17). Checked with unit tests; untested at a live table.
+
+- **Dark Urge** (General, 2 points) takes Dark Appetite's place. Pick a street drug, or a habit and the drug it feels like.
+  Each week you get a card: roll the itch, or give in. Mark the urge fed, or the week ends in Humanity Loss: 1d6, then 2d6
+  for each unfed week in a row. The perk shows the week, your first-dose bonus and whether it's used, and rolls a habit's
+  1d10 over EMP. What a dose does is written out for the table to apply.
+- **If a character had Dark Appetite**, they now have Dark Urge as a habit. It costs them nothing more, nothing is refunded,
+  and Rimbo still counts. Their players get a card: agree the habit and its drug with the GM and set it on the perk. No
+  weekly roll until then.
+- **Rimbo** needs Dark Urge with a habit, and has its new text.
+- **School of One** (Dexterity, 2 points, can be bought again). Found your own Martial Arts Form at Level 1 with two Special
+  Moves, or add a third to a Form you have at 4+. The moves go on the perk and in the Skill's description, and the window
+  has the GM's guide to writing one. You can self-study a Form you founded; nobody else can, and nobody teaches it to you
+  but a crewmate who learned it.
+- **For the GM:** change what an urge is for, start its week by hand when you don't keep a calendar, and refund each School
+  of One on its own. A founded Form stays on the sheet if its perk is taken away.
+- **Fixed:** Karate, Judo, Aikido and Taekwondo from Cyberpunk RED's compendium now count as Martial Arts for perks that
+  ask for one (Hidden Dragon, and now School of One).
+
 ## 1.34.1
 
 Chapter numbers only; nothing plays differently.

@@ -1340,6 +1340,20 @@
 .neon-home .nah-perk-badge.state-dormant { border-color: var(--nah-orange); color: var(--nah-orange); }
 .neon-home .nah-perk-cost { margin: 0; color: var(--nah-yellow); font-size: 12px; }
 .neon-home .nah-perk-text { margin: 4px 0; line-height: 1.45; }
+.neon-home .nah-perk-own { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--nah-line-2); background: rgba(5, 217, 232, 0.06); }
+.neon-home .nah-perk-own p { margin: 0; line-height: 1.4; white-space: pre-line; }
+.neon-home .nah-perk-own > b { color: #fff; }
+.neon-home .nah-perk-own em { color: var(--nah-cyan); font-style: normal; }
+.neon-home .nah-urge-state.is-on { color: var(--nah-pink); }
+.neon-home .nah-perk-own-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.neon-home .nah-perk-own-actions button { width: auto; height: 26px; font-size: 11px; }
+.neon-home .nah-perk-table { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
+.neon-home .nah-perk-table dt { color: #fff; }
+.neon-home .nah-perk-table dd { margin: 0; }
+.neon-home-dialog [data-for][hidden] { display: none; }
+.neon-home-dialog .nah-move-guide { color: var(--nah-dim); font-size: 12px; }
+.neon-home-dialog .nah-move-guide summary { cursor: pointer; color: var(--nah-cyan); }
+.neon-home-dialog fieldset textarea { width: 100%; margin-top: 4px; }
 .neon-home .nah-perk-detail h4 { margin: 8px 0 2px; font-family: var(--nah-display); font-weight: 400; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--nah-dim); }
 .neon-home .nah-perk-reqs, .neon-home .nah-perk-fx { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 .neon-home .nah-perk-reqs li { display: flex; gap: 6px; align-items: baseline; padding: 3px 8px; border: 1px solid var(--nah-line); }

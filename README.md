@@ -833,6 +833,19 @@ Specialty and Free City.
   Lifepath entry) wait for the GM to confirm them. Creation-only perks can be bought while the GM
   keeps creation open. One Cyber and one Weapon specialty at a time; drop one for 1 Perk Point.
   **Perk Fiend** flips its coin by itself.
+- **Dark Urge** asks what for when it's bought: a street drug, or a habit and the drug it feels like.
+  Each week (seven days on the character's Neon Hub calendar, or the world clock) its player and the
+  GM get a card: roll the itch against the drug's Secondary DV, or give in. The same buttons are on
+  the perk, where the GM can also start a week by hand. If last week's urge was on and unfed, its
+  Humanity Loss is rolled and taken then: 1d6, or 2d6 for each unfed week in a row after the first.
+  **Took a dose** or **Fed the habit** marks it fed and says what it does; **A chance** rolls a
+  habit's 1d10 over EMP. Doses, Primary Effects and first-dose bonuses are text for the table to
+  apply, and using up the dose is done on the sheet.
+- **School of One** asks which of its two. *Found a Form* puts a new Martial Arts Skill (×2) on the
+  sheet at Level 1, and its founder can self-study it (to 4, as with any Self-study). *Add a Move*
+  writes a third Special Move for a Form at 4+. The moves are on the perk and in the Skill's
+  description, and can be written later. It can be bought again, and refunded one at a time; a
+  founded Form stays on the sheet if its perk goes.
 - **On the sheet.** Each perk the character has is an Active Effect named *Perk: (name)*, switched
   on and off with Cyberpunk RED's own toggle in the sheet's Effects (or from the tree). Its
   description is the perk's text, then what it puts on the sheet, then a note that the rest is
@@ -1163,6 +1176,10 @@ home.downtimeAction(actor, "train", { skill: skillId, teacher: "professional" })
 home.perkTree(actor);               // open the Perk Tree
 home.perks(actor);                  // { owned, awards, points: { total, spent, available } }
 home.buyPerk(actor, "decentShape"); // buy a perk (GM: { force, free })
+home.buyPerk(actor, "darkUrge", { pick: { kind: "habit", habit: "gambling", drug: "Boost" } }); // or { kind: "drug", drug }
+home.buyPerk(actor, "schoolOfOne", { pick: { kind: "form", form: "Gutter Waltz", moves: [{ name, text }] } }); // or { kind: "move", form, moves }
+home.urge.state(actor);             // null without Dark Urge, else { on, fed, dosed, unfed, due, drug, dv, ... }
+home.urge.week(actor, { giveIn });  // end the week and roll the itch (or give in); also feed(actor), impulse(actor), set(actor, pick)
 home.awardPerkPoints(actor, 1, "Avenged the family"); // GM
 home.spendIp(actor);                // open Spend IP
 home.ipSummary(actor);              // { ip, spent, level, rank, bought, best, experts, special, threat, ... }
@@ -1213,7 +1230,8 @@ New sub-features plug into the same window: see `scripts/apps/features.js`.
   for maintenance).
 - Stashes are Cyberpunk RED container actors flagged `cpr-neon-at-home.stashOf`.
 - Actor flag `cpr-neon-at-home.perks` (perks owned, awards, confirmations, starting Role ranks,
-  kill count). Perk effects are Active Effects flagged `cpr-neon-at-home.perk`.
+  kill count). Perk effects are Active Effects flagged `cpr-neon-at-home.perk`. Actor flag
+  `cpr-neon-at-home.urge` is where a Dark Urge's week stands.
 - World settings `cpr-neon-at-home.social` (all of Patchwork: accounts, posts, feeds, subscriptions,
   friends; written by the GM's client only) and `socialRules` (its numbers).
 - Cyberpunk RED data it reads: equip state, armor locations, SP and penalty, installed items,

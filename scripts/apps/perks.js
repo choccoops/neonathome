@@ -3,9 +3,10 @@ import { Settings } from "../settings.js";
 import { CPR } from "../cpr.js";
 import { Compat } from "../compat.js";
 import { PerkOps, BRANCH_ICONS } from "../home/perk-ops.js";
+import { UrgeOps } from "../home/urge-ops.js";
 import { LIFESTYLES } from "../data/maintenance.js";
 import {
-  PERKS, PERK_BY_ID, BRANCHES, treeOf, crossPrereqs, checkPerk, dormant, blockers, perkChanges, hasDeed
+  PERKS, PERK_BY_ID, BRANCHES, treeOf, crossPrereqs, checkPerk, dormant, blockers, perkChanges, hasDeed, pickDone, pointsPaid
 } from "../data/perks.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
@@ -22,7 +23,7 @@ function reqLabel(r) {
     case "allSkills": return L("NEONHOME.Perks.Req.allSkills", { kind: L(`NEONHOME.Perks.Kind.${r.kind}`), n: r.min });
     case "role": return L("NEONHOME.Perks.Req.atLeast", { what: L(`NEONHOME.Downtime.Role.${r.role}`), n: r.min });
     case "anyRole": return L("NEONHOME.Perks.Req.anyRole", { n: r.min });
-    case "perk": return L("NEONHOME.Perks.Req.perk", { perk: perkName(r.perk) });
+    case "perk": return L("NEONHOME.Perks.Req.perk", { perk: perkName(r.perk) + (r.pick ? ` (${L(`NEONHOME.Perks.Req.pick.${r.pick}`)})` : "") });
     case "anyPerk": return L("NEONHOME.Perks.Req.perk", { perk: r.perks.map(perkName).join(L("NEONHOME.Perks.Req.or")) });
     case "noPerk": return L("NEONHOME.Perks.Req.noPerk", { perk: r.perks.map(perkName).join(L("NEONHOME.Perks.Req.or")) });
     case "perkCount": return L("NEONHOME.Perks.Req.perkCount", { n: r.n });
@@ -125,6 +126,39 @@ function tree(branch, ctx) {
   });
 }
 
+/** Dark Urge, owned: what it's for, where the week stands, and what can be done about it now. */
+function urgeOf(actor, owned, isGM) {
+  const st = UrgeOps.state(actor);
+  const week = !st.itched || st.due ? "open" : st.on ? (st.fed ? "fed" : "on") : "off";
+  return {
+    label: PerkOps.pickLabel(actor, "darkUrge", owned.pick),
+    ready: st.ready,
+    drug: st.kind === "drug",
+    primary: st.drug ? L("NEONHOME.Urge.Primary", { primary: st.drug.primary, lasts: st.drug.lasts }) : "",
+    bonus: st.kind === "drug" && st.drug ? L("NEONHOME.Urge.Bonus", { bonus: st.bonus }) : "",
+    dosed: st.dosed,
+    stateKey: st.on && !st.fed ? "on" : "off",
+    state: L(`NEONHOME.Urge.State.${!st.itched ? "open" : week === "open" ? "over" : week}`, { n: st.due }),
+    owed: st.cost ? L("NEONHOME.Urge.Owed", { dice: st.cost }) : "",
+    dv: st.dv,
+    canWeek: st.ready && (week === "open" || isGM),
+    early: week !== "open",
+    canFeed: st.ready,
+    canImpulse: st.ready && st.kind === "habit" && st.on && !st.fed && (!st.actedToday || isGM),
+    again: st.actedToday,
+    canSet: isGM || !pickDone("darkUrge", owned.pick)
+  };
+}
+
+/** Each School of One owned: its Form and Special Moves. */
+function schoolsOf(actor, record) {
+  return record.owned.filter((o) => o.id === "schoolOfOne" && o.pick).map((o) => ({
+    uid: o.uid,
+    label: PerkOps.pickLabel(actor, "schoolOfOne", o.pick),
+    moves: o.pick.moves.map((m) => (m.name || m.text ? { name: m.name || L("NEONHOME.School.Unnamed"), text: m.text } : { name: L("NEONHOME.School.Unwritten"), text: "" }))
+  }));
+}
+
 function detail(perk, ctx) {
   const owned = ctx.record.owned.find((o) => o.id === perk.id);
   const state = stateOf(perk, ctx);
@@ -142,7 +176,13 @@ function detail(perk, ctx) {
     text: perk.text,
     state,
     stateLabel: L(`NEONHOME.Perks.State.${state}`),
+    table: perk.table?.map(([name, text]) => ({ name, text })) ?? null,
+    urge: owned && perk.ask === "urge" ? urgeOf(ctx.actor, owned, ctx.isGM) : null,
+    schools: owned && perk.ask === "school" ? schoolsOf(ctx.actor, ctx.record) : null,
+    paid: owned && !owned.free && pointsPaid(owned) !== perk.cost ? L("NEONHOME.Perks.Paid", { n: pointsPaid(owned) }) : "",
     owned: !!owned,
+    repeat: !!perk.repeat,
+    canUnlock: !owned || !!perk.repeat,
     on: state === "on",
     free: !!owned?.free,
     chosen: owned?.stat ? L(`NEONHOME.Perks.Stat.${owned.stat}`) : "",
@@ -155,9 +195,9 @@ function detail(perk, ctx) {
     noFx: !perk.fx?.length,
     slot: perk.slot ? L(`NEONHOME.Perks.Slot.${perk.slot}`) : "",
     refund: !!perk.refund,
-    canBuy: !owned && !why.length,
-    block: !owned && why.length ? L(`NEONHOME.Perks.Block.${why[0]}`, { name: ctx.actor.name, perk: perk.name }) : "",
-    canForce: ctx.isGM && !owned,
+    canBuy: (!owned || perk.repeat) && !why.length,
+    block: (!owned || perk.repeat) && why.length ? L(`NEONHOME.Perks.Block.${why[0]}`, { name: ctx.actor.name, perk: perk.name }) : "",
+    canForce: ctx.isGM && (!owned || !!perk.repeat),
     canDrop: !!owned && !!perk.slot,
     canToggle: !!owned && state !== "dormant"
   };
@@ -184,7 +224,8 @@ export const Perks = {
     if (!PERK_BY_ID.get(ui.focus)) ui.focus = inBranch[0]?.id ?? null;
     ctx.focus = ui.focus;
     const ownedIds = record.owned.map((o) => o.id);
-    const active = record.owned.map((o) => {
+    // a perk bought more than once shows once
+    const active = record.owned.filter((o, i) => ownedIds.indexOf(o.id) === i).map((o) => {
       const perk = PERK_BY_ID.get(o.id);
       const state = stateOf(perk, ctx);
       return { id: o.id, name: perk.name, icon: BRANCH_ICONS[perk.branch], state, stateLabel: L(`NEONHOME.Perks.State.${state}`), branch: perk.branch };
@@ -252,6 +293,7 @@ export const Perks = {
     },
     perkRemove(event, target) {
       const id = target.closest("[data-perk]")?.dataset.perk;
+      const uid = target.dataset.uid ?? null;
       const how = target.dataset.how;
       return this.act(async () => {
         const ok = await Compat.DialogV2.confirm({
@@ -260,12 +302,36 @@ export const Perks = {
           classes: ["neon-home-dialog"],
           rejectClose: false
         });
-        if (ok) await PerkOps.remove(this.actor, id, how);
+        if (ok) await PerkOps.remove(this.actor, id, how, uid);
       });
     },
     perkConfirm(event, target) {
       const id = target.closest("[data-perk]")?.dataset.perk;
       return this.act(() => PerkOps.confirm(this.actor, id, target.dataset.on === "1"));
+    },
+    urgeWeek(event, target) {
+      const giveIn = target.dataset.how === "giveIn";
+      return this.act(async () => {
+        if (target.dataset.early === "1" && !await Compat.DialogV2.confirm({
+          window: { title: L("NEONHOME.Urge.NewWeek"), icon: "fa-solid fa-calendar-week" },
+          content: `<p>${L("NEONHOME.Urge.EarlyAsk")}</p>`,
+          classes: ["neon-home-dialog"],
+          rejectClose: false
+        })) return;
+        await UrgeOps.week(this.actor, { giveIn, event });
+      });
+    },
+    urgeFeed() {
+      return this.act(() => UrgeOps.feed(this.actor));
+    },
+    urgeImpulse(event, target) {
+      return this.act(() => UrgeOps.impulse(this.actor, { force: target.dataset.again === "1" }));
+    },
+    urgeSet() {
+      return this.act(() => PerkOps.setUrge(this.actor));
+    },
+    schoolMoves(event, target) {
+      return this.act(() => PerkOps.setMoves(this.actor, target.dataset.uid));
     },
     perkAward(event, target) {
       const root = target.closest(".nah-perk-gm");

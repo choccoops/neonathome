@@ -6,6 +6,7 @@ import { DowntimeOps } from "./downtime-ops.js";
 import { PerkOps } from "./perk-ops.js";
 import { MaintOps } from "./maint-ops.js";
 import { MIN } from "../data/downtime.js";
+import { isFounder } from "../data/perks.js";
 import { countsAs } from "../data/util.js";
 import { PRICE_CATEGORIES, priceCategory } from "../data/maintenance.js";
 import {
@@ -78,7 +79,8 @@ export const LifeOps = {
     const mate = t.crew ? game.actors.get(crewmate) : null;
     if (mate === actor) throw new RuleBlock(L("NEONHOME.Train.NotYourself"));
     const elementary = !!focus && PerkOps.record(actor).owned.some((o) => o.id === "elementary") && ACADEMIC.includes(s.category);
-    const check = trainingWeek(t, { level: s.level, double: s.double, academic: ACADEMIC.includes(s.category), chip, elementary });
+    const founder = isFounder(PerkOps.record(actor), skill);
+    const check = trainingWeek(t, { level: s.level, double: s.double, academic: ACADEMIC.includes(s.category), chip, elementary, founder });
     if (!check.ok) throw new RuleBlock(L(`NEONHOME.Train.Why.${check.why}`, { skill: s.name, max: t.max }));
     // NCU: enrolled, and a term's fee every four weeks
     const ncu = this.ncu(actor);
@@ -103,7 +105,7 @@ export const LifeOps = {
       html = res.html;
       pushed = res.critFail ? "implode" : res.total >= PUSH_DV ? "ok" : "fail";
     }
-    const week = trainingWeek(t, { level: s.level, double: s.double, academic: true, chip, elementary, push: pushed });
+    const week = trainingWeek(t, { level: s.level, double: s.double, academic: true, chip, elementary, push: pushed, founder });
     const label = L("NEONHOME.Train.Label", { skill: s.name });
     if (minutes) await Downtime.spend(actor, minutes, { label, data: { action: "train", skill: s.name } });
     if (mate) await Downtime.spend(mate, MIN.week, { label: L("NEONHOME.Train.Teaching", { name: actor.name, skill: s.name }), data: { action: "teach" } });

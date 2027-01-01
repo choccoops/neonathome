@@ -217,9 +217,9 @@ test("Perk Fiend: each perk after it flips a coin", async () => {
   asUser(true);
   const fiend = character("Fiend", { stats: { body: 10 } });
   await PerkOps.award(fiend, 10, "x");
-  for (const id of ["decentShape", "darkAppetite", "festive", "shapedByGods"]) {
+  for (const id of ["decentShape", "witchy", "festive", "shapedByGods"]) {
     await PerkOps.confirm(fiend, id);
-    await PerkOps.buy(fiend, id);
+    await PerkOps.buy(fiend, id, { force: true });
   }
   await PerkOps.buy(fiend, "perkFiend");
   const before = PerkOps.points(fiend).available;

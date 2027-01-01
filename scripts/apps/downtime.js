@@ -17,7 +17,7 @@ import {
 } from "../data/downtime.js";
 import { SALVAGE_MINUTES, CATEGORIES, worthTable, locationsOf, locationOf, haulLeft, WHO_TURNS_UP } from "../data/salvage.js";
 import { TIERS, TIER_NAMES, tierEb, fabricationNeeds, upgradeNeeds, stripPlan, unitsFor, stripMinutes, STRIP_FREE, STRIP_MINUTES } from "../data/materials.js";
-import { TRAINING, PERKS } from "../data/perks.js";
+import { TRAINING, PERKS, isFounder } from "../data/perks.js";
 import { PerkOps } from "../home/perk-ops.js";
 import { DnD } from "./home-app.js";
 import { MakerOps, makerDomains, roomExpertise } from "../home/maker-ops.js";
@@ -481,7 +481,7 @@ function panel(actor, id, p, { roles, state }) {
       const t = TRAINING[level];
       fields.push(field("level", "NEONHOME.Downtime.Field.training", { select: true, options: opt(Object.keys(TRAINING), level, (k) => L(`NEONHOME.Downtime.Training.${k}`)) }));
       const owned = PerkOps.record(actor).owned.map((o) => o.id);
-      const aims = PERKS.filter((x) => !owned.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
+      const aims = PERKS.filter((x) => x.repeat || !owned.includes(x.id)).sort((a, b) => a.name.localeCompare(b.name));
       fields.push(field("aim", "NEONHOME.Downtime.Field.aim", { select: true, options: [{ value: "", label: "—", selected: !p.aim }, ...aims.map((x) => ({ value: x.id, label: x.name, selected: x.id === p.aim }))] }));
       time = MIN.week;
       fact("NEONHOME.Downtime.Fact.materials", eb(t.eb));
@@ -519,7 +519,7 @@ function panel(actor, id, p, { roles, state }) {
       const hasElementary = PerkOps.record(actor).owned.some((o) => o.id === "elementary");
       if (hasElementary && academic) fields.push(field("focus", "NEONHOME.Train.Field.focus", { select: true, options: opt(["0", "1"], p.focus ? "1" : "0", (v) => L(v === "1" ? "NEONHOME.Train.Focus" : "NEONHOME.Train.NoFocus")) }));
       const chip = p.chip === "1" || p.chip === true;
-      const week = trainingWeek(t, { level: lvl, double, academic, chip, elementary: hasElementary && academic && (p.focus === "1" || p.focus === true) });
+      const week = trainingWeek(t, { level: lvl, double, academic, chip, elementary: hasElementary && academic && (p.focus === "1" || p.focus === true), founder: isFounder(PerkOps.record(actor), skill) });
       const banked = LifeOps.progress(actor)[skill.name] ?? 0;
       const ncu = LifeOps.ncu(actor);
       time = t.side ? null : MIN.week;
