@@ -93,6 +93,7 @@ export const RelicOps = {
 
   /** GM: take the record off (the chip is still in their head; it's as if it never woke). */
   async sleep(actor) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     if (!this.state(actor)) return;
     await actor.unsetFlag(MODULE_ID, RELIC_FLAG);
     await this.syncEffect(actor);
@@ -111,13 +112,14 @@ export const RelicOps = {
     const now = this.today(actor);
     const at = st.at && st.at.cal === now.cal && weeksDue(st, now) > 0 ? { cal: st.at.cal, day: st.at.day + WEEK } : now;
     await actor.setFlag(MODULE_ID, RELIC_FLAG, { ...res.relic, at });
-    // More weeks behind them than this one: the GM is asked for the next.
+    // More weeks behind them than this one: the GM is asked for the next (a player's roll: their client sees the record change).
     await this.weeksCheck();
     return res;
   },
 
   /** GM: a dramatic moment (from STAB 8 down): 1d6 more, and two Actions lost to it. */
   async moment(actor) {
+    if (!game.user.isGM) throw new RuleBlock(L("NEONHOME.Cyber.GMOnly"));
     const st = this.state(actor);
     if (!st?.awake) throw new RuleBlock(L("NEONHOME.Relic.NotAwake", { name: actor?.name ?? "" }));
     if (st.stab > MOMENT_STAB) throw new RuleBlock(L("NEONHOME.Relic.NoMoment", { name: actor.name, stab: MOMENT_STAB }));

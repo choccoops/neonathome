@@ -1,7 +1,7 @@
 /** The Deep Dive (Unification Era, Chapter 10, Part 2): the architecture generator, and a runner under against mock documents. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys } from "./helpers/foundry.mjs";
+import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys, withGM, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -1075,15 +1075,6 @@ const { BoardOps, BOARD_HIT, BOARD_DAMAGE } = await import("../scripts/home/boar
 BoardOps.init();
 CacheOps.init();
 const NCM = "night-city-messenger";
-/** A player's request reaches the GM's client: here the same one (the socket runs the GM's handler). */
-async function withGM(fn) {
-  game.users.activeGM.isSelf = true;
-  try {
-    return await fn();
-  } finally {
-    delete game.users.activeGM.isSelf;
-  }
-}
 const CACHE = {
   name: "Dead drop", difficulty: "uncommon", demon: null, virus: "a2",
   floors: [

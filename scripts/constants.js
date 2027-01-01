@@ -16,6 +16,8 @@ export const PSYCHE_FLAG = "psyche";
 export const ITEM_FLAG = "item";
 /** Actor flag on a container actor: the character whose home stash it is. */
 export const STASH_FLAG = "stashOf";
+/** On a vehicle: the characters whose garage a GM put it in. */
+export const GARAGE_FLAG = "garageOf";
 /** ActiveEffect flag marking the effect Neon At Home keeps in step with worn armor upgrades. */
 export const EFFECT_FLAG = "loadoutEffect";
 

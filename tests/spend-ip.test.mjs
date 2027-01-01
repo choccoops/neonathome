@@ -16,7 +16,7 @@ loadTemplates();
 
 const skill = (name, level, category, extra = {}) => ({ name, type: "skill", system: { level, category, difficulty: "typical", stat: "int", ...extra } });
 
-function character(name, items = [], points = 1000, ownership = { default: 0 }) {
+function character(name, items = [], points = 1000, ownership = { default: 0, p1: 3 }) {
   const a = makeActor({ name, type: "character", system: { stats: { int: { value: 6 } }, improvementPoints: { value: points, transactions: [] } } }, items);
   a.ownership = ownership;
   return a;

@@ -12,7 +12,6 @@ const { replacing, setFlagWhole, flagKey } = await import("../scripts/flags.js")
 const { CPR } = await import("../scripts/cpr.js");
 const { HomeOps } = await import("../scripts/home/ops.js");
 const { PerkOps } = await import("../scripts/home/perk-ops.js");
-const { DowntimeOps } = await import("../scripts/home/downtime-ops.js");
 const { LifeOps } = await import("../scripts/home/life-ops.js");
 const { DiveOps } = await import("../scripts/home/dive-ops.js");
 const { HomeSocket } = await import("../scripts/socket.js");
@@ -151,17 +150,6 @@ test("a player's own stash still works through the GM", async () => {
   await HomeOps._gmTransfer({ actor: mine.uuid, from: stash.uuid, to: mine.uuid, item: item.id, amount: 1 }, player);
   assert.equal(stash.items.size, 0);
   assert.equal(mine.items.size, 1);
-});
-
-test("treating a patient takes away a Critical Injury, never anything else", async () => {
-  const doc = owners(character("Doc"), "p1");
-  const patient = owners(character("Nix", [gear(), { name: "Broken Ribs", type: "criticalInjury" }]), "p2");
-  const [light, ribs] = patient.items.contents;
-  const ask = (injury) => DowntimeOps._gmPatient({ doctor: doc.uuid, patient: patient.uuid, change: { op: "deleteInjury", injury } }, player);
-  await ask(light.id);
-  assert.equal(patient.items.size, 2);
-  await ask(ribs.id);
-  assert.deepEqual(patient.items.map((i) => i.name), ["Flashlight"]);
 });
 
 test("who sent a request is who the server says, and an answer counts only from the GM who was asked", async () => {

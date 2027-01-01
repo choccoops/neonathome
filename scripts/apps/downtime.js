@@ -106,6 +106,8 @@ function projectRow(p, state, picked) {
   const steps = [];
   if (st === "build") steps.push({ minutes: "check", label: L("NEONHOME.Project.ToCheck", { time: formatMinutes(needed(p)) }) });
   if (st === "build" || st === "finish") steps.push({ minutes: "all", label: L("NEONHOME.Project.AllOfIt", { time: formatMinutes(remaining(p)) }) });
+  // all the time's in, and whoever owns what was repaired hasn't said yes (or couldn't be asked)
+  if (st === "done") steps.push({ minutes: "all", label: L("NEONHOME.Project.Finish") });
   for (const [n, key] of [[MIN.hour, "hour"], [MIN.day, "day"], [MIN.week, "week"]]) if (n < needed(p)) steps.push({ minutes: n, label: L(`NEONHOME.Project.One.${key}`) });
   return {
     id: p.id,
@@ -126,8 +128,8 @@ function projectRow(p, state, picked) {
     help: !!p.data?.help,
     canHelp: st === "build" || st === "check",
     passed: p.check === "passed",
-    steps: left === 0 ? [] : steps,
-    noTime: left === 0,
+    steps: left === 0 && st !== "done" ? [] : steps,
+    noTime: left === 0 && st !== "done",
     // any amount: up to all it still needs, or the downtime left
     pick: left === 0 || st === "check" || st === "done" ? null : timePick(Math.min(remaining(p), left ?? Infinity), picked ?? Math.min(needed(p), left ?? Infinity), "", left !== null && left < remaining(p))
   };
@@ -505,7 +507,7 @@ function panel(actor, id, p, { roles, state }) {
       fields.push(field("teacher", "NEONHOME.Train.Field.teacher", { select: true, options: opt(Object.keys(TEACHERS), teacher, (k) => L(`NEONHOME.Train.Teacher.${k}`)) }));
       let t = TEACHERS[teacher];
       if (teacher === "crewmate") {
-        const mates = game.actors.filter((a) => a.type === "character" && a !== actor && (Number(CPR.skill(a, skill.name)?.system?.level) || 0) >= 6);
+        const mates = game.actors.filter((a) => a.type === "character" && a !== actor && a.isOwner && (Number(CPR.skill(a, skill.name)?.system?.level) || 0) >= 6);
         const mate = mates.find((a) => a.id === p.crewmate) ?? mates[0];
         if (!mate) {
           blocked = L("NEONHOME.Train.NoCrewmate", { skill: skill.name });

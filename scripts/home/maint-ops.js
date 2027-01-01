@@ -172,6 +172,8 @@ export const MaintOps = {
     const e = await this.entry(actor, itemId, cycle);
     if (!item || !e) return null;
     const who = mechanic ?? actor;
+    // (before the time's spent and the roll made, not after)
+    if (!item.isOwner) throw new RuleBlock(L("NEONHOME.Maint.NotYours", { item: item.name }));
     const flag = itemFlag(item.toObject(), MODULE_ID);
     let rig = 0;
     if (mode === "rig") {

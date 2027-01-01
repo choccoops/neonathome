@@ -1,7 +1,7 @@
 /** The Cyberdeck tab (Unification Era, Chapter 10): the gear as data, deck slots, and slotting against mock documents. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, loadTemplates, render } from "./helpers/foundry.mjs";
+import { makeActor, asUser, loadTemplates, render, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -140,9 +140,9 @@ test("out of combat only; a Cybersuite's deck changes at a clinic (an hour of do
     game.combat = null;
   }
   asUser(false);
-  await game.settings.set(M, "downtimeOn", false);
+  await asGM(() => game.settings.set(M, "downtimeOn", false));
   await assert.rejects(DeckOps.setDeck(a, "d2"), /Clinic job/);
-  await game.settings.set(M, "downtimeOn", true);
+  await asGM(() => game.settings.set(M, "downtimeOn", true));
   await DeckOps.setDeck(a, "d2");
   assert.equal(a.items.get("d2").system.equipped, "equipped");
   assert.equal(a.items.get("d1").system.equipped, "carried");

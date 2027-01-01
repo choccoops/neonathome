@@ -8,7 +8,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys } from "./helpers/foundry.mjs";
+import { makeActor, asUser, dice, chat, loadTemplates, render, missingKeys, withGM, asGM } from "./helpers/foundry.mjs";
 
 const { Settings } = await import("../scripts/settings.js");
 const { RulesConfig } = await import("../scripts/apps/rules-config.js");
@@ -68,15 +68,6 @@ async function chain(...layouts) {
   return items;
 }
 
-/** A player's request reaches the GM's client: here the same one. */
-async function withGM(fn) {
-  game.users.activeGM.isSelf = true;
-  try {
-    return await fn();
-  } finally {
-    delete game.users.activeGM.isSelf;
-  }
-}
 
 /** Move down to a floor of the architecture the runner is in. */
 async function to(a, key) {

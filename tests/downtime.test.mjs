@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeActor, asUser } from "./helpers/foundry.mjs";
+import { makeActor, asUser, asGM } from "./helpers/foundry.mjs";
 
 const M = "cpr-neon-at-home";
 const { Settings } = await import("../scripts/settings.js");
@@ -91,9 +91,9 @@ test("players reach the stash, the bench and the bay only in downtime; the GM al
   await assert.rejects(HomeOps.attach(actor, "rifle", "scope"), /Workbench/);
   await assert.rejects(HomeOps.park(actor, "Actor.car", 0), /vehicles/);
   // the GM can turn a gate off
-  await game.settings.set(M, "downtimeBay", false);
+  await asGM(() => game.settings.set(M, "downtimeBay", false));
   assert.equal(Downtime.allows(actor, "bay"), true);
-  await game.settings.set(M, "downtimeBay", true);
+  await asGM(() => game.settings.set(M, "downtimeBay", true));
   asUser(true);
   assert.equal(Downtime.allows(actor, "stash"), true, "the GM isn't held back");
 });

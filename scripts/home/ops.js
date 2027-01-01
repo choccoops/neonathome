@@ -1,4 +1,4 @@
-import { MODULE_ID, NEON_HUB_ID, HOME_FLAG, PSYCHE_FLAG, STASH_FLAG, EFFECT_FLAG, ENCUMBRANCE_FLAG, ENCUMBRANCE_STATUS, CLT_ID, NCM_ID, SYSTEM_ID, CHECKED } from "../constants.js";
+import { MODULE_ID, NEON_HUB_ID, HOME_FLAG, PSYCHE_FLAG, STASH_FLAG, GARAGE_FLAG, EFFECT_FLAG, ENCUMBRANCE_FLAG, ENCUMBRANCE_STATUS, CLT_ID, NCM_ID, SYSTEM_ID, CHECKED } from "../constants.js";
 import { setFlagWhole } from "../flags.js";
 import { Compat } from "../compat.js";
 import { HomeSocket } from "../socket.js";
@@ -14,7 +14,6 @@ import { cyberwareMap } from "../data/cyberware.js";
 import { traumaMap } from "../data/injuries.js";
 import { itemStates } from "../data/condition.js";
 import { itemFlag } from "../data/item-flag.js";
-import { isVehicleActor } from "../data/vehicles.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -295,11 +294,35 @@ export const HomeOps = {
       const doc = docFrom(uuid);
       if (uuid === actor.uuid || theirs(doc)) return true;
       if (uuid === home.stash) return doc?.getFlag?.(MODULE_ID, STASH_FLAG) === actor.uuid;
-      // (never another player's character)
-      return home.vehicles.some((v) => v.uuid === uuid) && (isVehicleActor(doc) || !doc?.hasPlayerOwner);
+      // a vehicle the player doesn't own: only one the GM put in this garage (the garage itself is the player's to write)
+      return home.vehicles.some((v) => v.uuid === uuid) && this.garages(doc).includes(actor.uuid);
     };
     if (!allowed(payload.from) || !allowed(payload.to)) throw new Error(L("NEONHOME.Error.NotYours"));
     return this._doTransfer(payload);
+  },
+
+  /** The characters a GM has given this vehicle to (kept on the vehicle, which its GM alone may write). */
+  garages(doc) {
+    const list = doc?.getFlag?.(MODULE_ID, GARAGE_FLAG);
+    return Array.isArray(list) ? list : [];
+  },
+
+  /** A card with a button is its author's (or a GM's) to mark as used: say so before anything's rolled. */
+  ownCard(message) {
+    if (!game.user.isGM && !message.isOwner) throw new RuleBlock(L("NEONHOME.Error.NotYourCard", { user: message.author?.name ?? "GM" }));
+  },
+
+  /**
+   * The lead GM: a stash belongs to everyone who plays its character, whoever that was when it was
+   * made or linked. Only ever gives; what the GM shared by hand stays shared.
+   */
+  async syncStashOwners(actor) {
+    if (!this.isLeadGM || actor?.type !== "character") return;
+    const stash = HomeStore.stash(actor);
+    if (stash?.getFlag?.(MODULE_ID, STASH_FLAG) !== actor.uuid) return;
+    const add = {};
+    for (const [id, level] of Object.entries(actor.ownership ?? {})) if (level >= 3 && (stash.ownership?.[id] ?? 0) < 3) add[id] = 3;
+    if (Object.keys(add).length) await stash.update({ ownership: { ...stash.ownership, ...add } });
   },
 
   /** GM: create a character's stash, a CPR container actor owned by the character's players. */
@@ -333,6 +356,7 @@ export const HomeOps = {
     if (!game.user.isGM) return;
     await stash.setFlag(MODULE_ID, STASH_FLAG, actor.uuid);
     await this.updateHome(actor, { stash: stash.uuid });
+    await this.syncStashOwners(actor);
   },
 
   async updateHome(actor, patch) {
@@ -861,10 +885,13 @@ export const HomeOps = {
     home.vehicles = all.map(({ uuid: u, bay, active }) => ({ uuid: u, bay, active }));
     home.vehicles.push({ uuid, bay: freeBay(all, slots), active: false });
     await this.updateHome(actor, home);
+    if (game.user.isGM && doc.documentName === "Actor") await doc.setFlag(MODULE_ID, GARAGE_FLAG, [...this.garages(doc).filter((u) => u !== actor.uuid), actor.uuid]);
   },
 
   async removeVehicle(actor, uuid) {
     Downtime.check(actor, "bay");
+    const doc = docFrom(uuid);
+    if (game.user.isGM && this.garages(doc).includes(actor.uuid)) await doc.setFlag(MODULE_ID, GARAGE_FLAG, this.garages(doc).filter((u) => u !== actor.uuid));
     const home = HomeStore.home(actor);
     home.vehicles = home.vehicles.filter((v) => v.uuid !== uuid);
     await this.updateHome(actor, home);

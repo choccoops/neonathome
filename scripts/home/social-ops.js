@@ -17,6 +17,8 @@ const now = () => Number(game.time?.worldTime) || 0;
 
 export const SOCIAL_PUSH = "socialPush";
 export const ICON = "fa-solid fa-seedling";
+/** What a modifier typed into Cyberpunk RED's roll window may add before a player's total is refused. */
+const TYPED_MOD = 10;
 
 /**
  * Patchwork: accounts, Patches, traction, Screamsheet feeds, news and friends.
@@ -618,6 +620,10 @@ export const SocialOps = {
     if (counted && used >= limit) throw new RuleBlock(L("NEONHOME.Social.Error.NoPush", { n: limit }));
 
     const sum = Math.floor(Number(total) || 0);
+    if (!user?.isGM) {
+      const mods = this.modsFor(actor, account, post, state, rules).reduce((n, m) => n + m.value, 0);
+      this._possible(actor, sum, (this.pushKit(actor).role?.rank ?? 0) + mods + Math.max(...EVIDENCE) + 1);
+    }
     const tier = tierFor(sum, rules);
     const need = pushDice(tier, { critFail: !!critFail }, rules);
     const rolls = [];
@@ -643,22 +649,23 @@ export const SocialOps = {
     if (reward.eb) lines.push(L("NEONHOME.Social.Push.Eb", { eb: reward.eb }));
     if (reward.fans) lines.push(L(reward.fans > 1 ? "NEONHOME.Social.Push.Crowd" : "NEONHOME.Social.Push.Fans"));
     const button = reward.reputation ? `<button type="button" data-nah-social="rep"><i class="fa-solid fa-star"></i> ${esc(L("NEONHOME.Social.Push.Rep"))}</button>` : "";
-    // One card, read two ways: the poster gets Patchwork's notice to them, the GM gets the roll against the
-    // DVs and the Reputation button (main.js takes out whichever part isn't this user's).
+    // Two messages: everyone's, with Patchwork's notice to the poster (main.js shows it to their players only),
+    // and the GM's whisper with the roll against the DVs and the Reputation button.
     const next = TIERS[TIERS.indexOf(tier) + 1] ?? null;
     const you = `<p class="nah-social-you" data-nah-social-you><i class="fa-solid fa-bell"></i> ${L(`NEONHOME.Social.Notice.${tier || (reward.followers < 0 ? "ratio" : "sink")}`)}</p>`;
-    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(fiat ? L("NEONHOME.Social.Push.GmSet")
+    const forGm = `${esc(fiat ? L("NEONHOME.Social.Push.GmSet")
       : next
       ? L("NEONHOME.Social.Push.GmNext", { total: sum, tier: L(`NEONHOME.Social.Tier.${next}`), dv: rules.dv[next] })
-      : L("NEONHOME.Social.Push.GmTop", { total: sum }))}${button ? ` ${button}` : ""}</p>`;
+      : L("NEONHOME.Social.Push.GmTop", { total: sum }))}${button ? ` ${button}` : ""}`;
     // an alt's card is signed with the handle, never the character behind it
     const data = {
-      content: this._card(`${lines.join("<br>")}</p>${you}${forGm}<p class="nah-none">`),
+      content: this._card(`${lines.join("<br>")}</p>${you}<p class="nah-none">`),
       speaker: account.alt || !actor ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls,
-      flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { actor: actor?.uuid ?? "", post: post.id, tier, rep: reward.reputation, given: false } } }
+      flags: { [MODULE_ID]: { [SOCIAL_PUSH]: { account: account.id, post: post.id, tier } } }
     };
     await ChatMessage.create(data);
+    await this._toGm(account, forGm, { [SOCIAL_PUSH]: { actor: actor?.uuid ?? "", post: post.id, tier, rep: reward.reputation, given: false } });
 
     if (post.faction && actor) {
       const standing = this._standing(actor, post.faction);
@@ -679,7 +686,9 @@ export const SocialOps = {
   },
 
   /** The Publishing roll (the news desk's own _publish is the one that puts a story on a feed). */
-  async _believe(state, rules, { post: postId, actor: actorUuid, evidence = 0 }, user) {
+  async _believe(state, rules, { post: postId, actor: actorUuid, evidence: proof = 0 }, user) {
+    // none, one piece or more than four: nothing else in a request counts
+    const evidence = Object.hasOwn(EVIDENCE, Math.floor(Number(proof) || 0)) ? Math.floor(Number(proof) || 0) : 0;
     const post = state.posts.find((p) => p.id === postId && p.kind === "patch");
     const account = state.accounts[post?.account];
     const actor = actorUuid ? await Promise.resolve(fromUuid(actorUuid)).catch(() => null) : null;
@@ -701,14 +710,35 @@ export const SocialOps = {
     const line = L(believed ? "NEONHOME.Social.Publish.Believed" : "NEONHOME.Social.Publish.Doubted", {
       handle: esc(account.handle), roll: d10, target, audience: esc(L(`NEONHOME.Social.Publish.Audience.${band}`)) });
     // the GM's part: how the number was reached and, for a story that's believed, what the book says it can change
-    const forGm = `<p class="nah-social-gm" data-nah-social-gm>${esc(L("NEONHOME.Social.Publish.Gm", { parts: parts.join(", "), target }))}${
-      believed ? ` ${esc(L("NEONHOME.Social.Publish.ImpactLine", { impact: L(`NEONHOME.Social.Publish.Impact.${band}`) }))}` : ""}</p>`;
+    const forGm = `${esc(L("NEONHOME.Social.Publish.Gm", { parts: parts.join(", "), target }))}${
+      believed ? ` ${esc(L("NEONHOME.Social.Publish.ImpactLine", { impact: L(`NEONHOME.Social.Publish.Impact.${band}`) }))}` : ""}`;
     await ChatMessage.create({
-      content: this._card(`${line}</p>${forGm}<p class="nah-none">`, "fa-solid fa-newspaper"),
+      content: this._card(line, "fa-solid fa-newspaper"),
       speaker: account.alt ? { alias: `@${account.handle}` } : ChatMessage.getSpeaker({ actor }),
       rolls: [roll]
     });
+    await this._toGm(account, forGm, {}, "fa-solid fa-newspaper");
     return { ok: true, believed, roll: d10, target };
+  },
+
+  /** The GM's own line on a card, whispered to them. No dice in it: a whisper with dice is announced to everyone. */
+  _toGm(account, html, flags = {}, icon = ICON) {
+    return ChatMessage.create({
+      content: this._card(`<b>@${esc(account.handle)}</b></p><p class="nah-social-gm" data-nah-social-gm>${html}`, icon),
+      whisper: game.users.filter((u) => u.isGM).map((u) => u.id),
+      speaker: { alias: L("NEONHOME.Social.Title") },
+      flags: { [MODULE_ID]: flags }
+    });
+  },
+
+  /**
+   * A player's roll is made on their client, so the GM's only has their word for it: one higher than
+   * they could have rolled is refused. Two 10s, what the character adds, all their LUCK, and room for
+   * the modifier Cyberpunk RED's roll window lets anyone type in.
+   */
+  _possible(actor, total, bonus) {
+    const luck = Number(foundry.utils.getProperty(actor, "system.stats.luck.max")) || Number(foundry.utils.getProperty(actor, "system.stats.luck.value")) || 0;
+    if (total > 20 + bonus + luck + TYPED_MOD) throw new RuleBlock(L("NEONHOME.Social.Error.TooHigh", { total, name: actor.name }));
   },
 
   _factionName(id) {
@@ -749,6 +779,8 @@ export const SocialOps = {
     if (!feed || feedId === WIRE) throw new RuleBlock(L("NEONHOME.Social.Error.NoFeed"));
     if (state.subs[actor.uuid]?.[feedId]) return { ok: true, already: true };
     if (feed.dv > 0 && !user?.isGM) {
+      const skill = CPR.skill(actor, "Library Search");
+      this._possible(actor, Number(total) || 0, (Number(foundry.utils.getProperty(actor, "system.stats.int.value")) || 0) + (Number(skill?.system?.level) || 0));
       const ok = Number(total) >= feed.dv;
       await ChatMessage.create({
         content: `${this._card(`${esc(L("NEONHOME.Maint.VsDV", { total: Number(total) || 0, dv: feed.dv }))}<br>${L(ok ? "NEONHOME.Social.Feed.Found" : "NEONHOME.Social.Feed.NotFound", { name: esc(actor.name), feed: esc(feed.name) })}`, "fa-solid fa-newspaper")}`,

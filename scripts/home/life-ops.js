@@ -5,6 +5,7 @@ import { HomeOps, RuleBlock } from "./ops.js";
 import { Downtime } from "./downtime.js";
 import { DowntimeOps } from "./downtime-ops.js";
 import { PerkOps } from "./perk-ops.js";
+import { PatientOps } from "./patient-ops.js";
 import { MaintOps } from "./maint-ops.js";
 import { MIN } from "../data/downtime.js";
 import { isFounder } from "../data/perks.js";
@@ -292,20 +293,17 @@ export const LifeOps = {
     if (!CPR.abilityRank(actor, "Surgery Skill")) throw new RuleBlock(L("NEONHOME.Downtime.NeedsSurgery", { name: actor.name }));
     Downtime.require(actor, BODYSCULPT_MINUTES);
     DowntimeOps._canAfford(actor, b.materials);
+    const sculpt = BODYSCULPT[kind] ? kind : "standard";
+    await PatientOps.agree(actor, who, "sculpt", sculpt);
     const res = await DowntimeOps._abilityCheck(actor, "Surgery Skill", L("NEONHOME.Downtime.Surgery"), event);
     if (!res) return null;
     const ok = res.total >= b.dv;
-    const label = L(`NEONHOME.Sculpt.Label.${kind}`, { patient: who.name });
+    const label = L(`NEONHOME.Sculpt.Label.${sculpt}`, { patient: who.name });
+    // (first: if it can't be done after all, nothing's been spent)
+    const done = ok ? await PatientOps.apply(actor, who, "sculpt", sculpt, { total: res.total }) : null;
+    const lost = done?.n ?? 0;
     await Downtime.spend(actor, ok ? BODYSCULPT_MINUTES : BODYSCULPT_FAIL_MINUTES, { label, data: { action: "bodysculpt", patient: who.uuid } });
     await DowntimeOps._pay(actor, b.materials, label);
-    let lost = 0;
-    const rolls = [];
-    if (ok && b.hl) {
-      const hl = await new Roll(b.hl).evaluate();
-      rolls.push(hl);
-      lost = hl.total;
-      await DowntimeOps._patient(actor, who, { op: "humanityLoss", amount: lost, reason: label });
-    }
     await DowntimeOps._post(actor, res.html, {
       icon: "fa-solid fa-user-pen", title: label, dv: b.dv, total: res.total, ok,
       verdict: L(`NEONHOME.Sculpt.${ok ? "ok" : "fail"}`, { name: esc(actor.name), patient: esc(who.name), look: esc(look || L("NEONHOME.Sculpt.NewLook")), n: lost })

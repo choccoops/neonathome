@@ -2,6 +2,7 @@ import { MODULE_ID, SYSTEM_ID, NEON_HUB_ID } from "../constants.js";
 import { flagKey, replacing, setFlagWhole } from "../flags.js";
 import { CPR } from "../cpr.js";
 import { HomeOps, RuleBlock } from "./ops.js";
+import { Compat } from "../compat.js";
 import { HQ } from "./hq.js";
 import { Downtime, formatMinutes } from "./downtime.js";
 import {
@@ -1214,6 +1215,7 @@ export const DiveOps = {
     if (action === "control" && ok) {
       const over = await HeldOps.takeOver(actor, dive.arch, here.key).catch((err) => {
         console.warn(`${MODULE_ID} | a held Control Node couldn't be taken over in the record`, err);
+        ui.notifications.warn(L("NEONHOME.Dive.Held.notTaken", { why: err.message }));
         return null;
       });
       if (over?.from) verdict += ` ${L("NEONHOME.Dive.Held.tookOver", { from: esc(over.from) })}`;
@@ -1860,6 +1862,7 @@ export const DiveOps = {
     if (!hit || hit.done) return null;
     const actor = await fromUuid(hit.attacker);
     if (!actor || !(game.user.isGM || actor.isOwner)) throw new RuleBlock(L("NEONHOME.Dive.Board.Fight.NotYours"));
+    HomeOps.ownCard(message);
     const p = hit.program ? actor.items.get(hit.program) : null;
     const { deck, role } = CPR.netrunning(actor);
     const rolls = [];
@@ -2061,6 +2064,16 @@ export const DiveOps = {
     if (!unsafe && !dive.ghost) {
       if (!game.user.isGM && dive.turn.used + 1 > dive.turn.total) throw new RuleBlock(L("NEONHOME.Dive.NoActionsOut"));
     }
+    // the GM's client records the Control Nodes a Virus of theirs keeps: with no GM on they'd be lost, so that's theirs to choose
+    if (!unsafe && !await HeldOps.canKeep(actor, dive)) {
+      const go = await Compat.DialogV2.confirm({
+        window: { title: L("NEONHOME.Dive.Held.NoGMTitle"), icon: "fa-solid fa-plug-circle-xmark" },
+        content: `<p>${L("NEONHOME.Dive.Held.NoGMAsk")}</p>`,
+        classes: ["neon-home-dialog"],
+        rejectClose: false
+      });
+      if (!go) return;
+    }
     const { deck } = CPR.netrunning(actor);
     const cushioned = unsafe && SAFE_EXIT.test(deck?.name ?? "");
     if (unsafe && !cushioned) {
@@ -2094,6 +2107,7 @@ export const DiveOps = {
     // a Virus of theirs in a root node they held: the nodes they hold where it reaches stay theirs (recorded before the dive is gone)
     const kept = await HeldOps.keep(actor, left).catch((err) => {
       console.warn(`${MODULE_ID} | the Control Nodes held at Jack Out couldn't be recorded`, err);
+      ui.notifications.warn(L("NEONHOME.Dive.Held.notKept", { why: err.message }));
       return null;
     });
     await actor.unsetFlag(MODULE_ID, DIVE_FLAG);
@@ -2528,9 +2542,10 @@ export const DiveOps = {
     const verdict = L(`NEONHOME.Dive.Result.track.${ok ? (rig.track ? "kept" : "ok") : "fail"}`, { name: esc(actor.name), target: esc(target.name) });
     this._log(dive, verdict);
     await this._save(actor, dive);
+    // (no dice in the message: a whisper with dice tells everyone that someone rolled, and the target doesn't know)
     await ChatMessage.create({
       content: `${me.html}${HomeOps._card("fa-solid fa-crosshairs", this._check(L("NEONHOME.Dive.Act.track"), me.total, L("NEONHOME.Dive.Check.their", { who: esc(target.name), total: them.result ? shown(them) : them.total }), ok) + verdict)}`,
-      speaker: ChatMessage.getSpeaker({ actor }), whisper: this._private(actor), rolls: them.result ? [them] : []
+      speaker: ChatMessage.getSpeaker({ actor }), whisper: this._private(actor)
     });
     return { ok, total: me.total };
   },
