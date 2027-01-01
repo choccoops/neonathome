@@ -4,6 +4,12 @@
  * Neon At Home can put on the character sheet as an Active Effect. Pure: no Foundry calls.
  */
 import { int } from "./util.js";
+import { urgeDrug, FIRST_DOSE, FIRST_DOSE_OTHER } from "./urge.js";
+
+/** Actor flag: the character's perk record (normalizeRecord). */
+export const PERKS_FLAG = "perks";
+/** Item flag: a Martial Arts Form its character founded with School of One. */
+export const FOUNDED_FLAG = "foundedForm";
 
 /* ------------------------------------------ */
 /*  Points (p.88)                             */
@@ -30,7 +36,8 @@ const KA = (kind, min, match = "") => ({ t: "anySkill", kind, min, match });
 const KALL = (kind, min) => ({ t: "allSkills", kind, min });
 const R = (role, min) => ({ t: "role", role, min });
 const RA = (min) => ({ t: "anyRole", min });
-const P = (perk) => ({ t: "perk", perk });
+/** Another perk owned; pick: with that kind of choice (Dark Urge: a habit). */
+const P = (perk, pick = "") => ({ t: "perk", perk, ...(pick ? { pick } : {}) });
 const PA = (perks) => ({ t: "anyPerk", perks });
 const NP = (perks) => ({ t: "noPerk", perks });
 const PN = (n) => ({ t: "perkCount", n });
@@ -53,7 +60,8 @@ export const SKILL_KINDS = {
   ranged: { category: "rangedweaponSkills" },
   language: { type: "language" },
   science: { type: "science" },
-  martial: { type: "martialArt" },
+  // Cyberpunk RED's own Forms (Karate, Judo...) are "generic" in its compendium: told by their name
+  martial: { type: "martialArt", prefix: "Martial Arts" },
   art: { names: ["Paint/Draw/Sculpt", "Photography/Film", "Forgery", "Acting"], type: "playInstrument" },
   vehicleTech: { names: ["Air Vehicle Tech", "Land Vehicle Tech", "Sea Vehicle Tech"] },
   control: { names: ["Drive Land Vehicle", "Pilot Air Vehicle", "Pilot Sea Vehicle"] }
@@ -88,12 +96,15 @@ export const BRANCHES = ["general", "int", "will", "cool", "emp", "tech", "ref",
 /**
  * Every perk: id, name, branch, cost, req (all must be met), text (what it does), and optional
  * group (a role, a specialty slot or a Free City section), slot ("cyber"|"weapon": one of each at
- * a time), fx (sheet effects), notes (refunds and other rules the GM applies).
+ * a time), fx (sheet effects), notes (refunds and other rules the GM applies), ask (a choice made
+ * when it's bought: "urge" or "school", kept as the owned perk's pick), repeat (can be bought again),
+ * table (rows shown under its text).
  */
 export const PERKS = [
   // ---------------- General (pp.88-90) ----------------
-  { id: "darkAppetite", name: "Dark Appetite", branch: "general", cost: 1, req: [],
-    text: "You have a bad habit (agree it with the GM). Each time you indulge it, choose: Invigorating (regain 1 LUCK, take 1d6/2 Humanity Loss) or Satisfying (regain 1d6/2 Humanity, lose 1 LUCK). Go a week without it and make a DV17 Concentration Check: fail, and you must indulge or lose 2 LUCK and 1d6 Humanity. Each week in a row you resist, the DV drops by 1; at 0 the habit is gone. Stacks with Syndromes, but can't remove a permanent one." },
+  { id: "darkUrge", name: "Dark Urge", branch: "general", cost: 2, req: [], ask: "urge",
+    text: "Pick one street drug whose Secondary Effect is an addiction (never Immunoblockers), or agree a habit with the GM and the street drug it feels like. No Secondary: you never roll for, or suffer, that drug's Secondary Effect. The itch: at the start of each week roll WILL + Resist Torture/Drugs + 1d10 against the drug's Secondary DV. Pass and the week is yours. Fail, or choose to give in, and the urge is on. Feed it or pay: if the urge is on and you haven't fed it by the end of the week, take 1d6 Humanity Loss. Each unfed week in a row after the first costs 2d6. Feeding it, or passing the roll, ends the run. The good stuff: your first dose each week is better than anyone else's (see the table), whether or not the urge was on. Habits: while the urge is on, indulging the habit gives you its drug's Primary Effect for its usual time. While it's on and unfed, when a chance presents itself the GM may have you roll 1d10: over your current EMP, and you act on it before you've decided to. Once a day at most. It counts as feeding the urge.",
+    table: [...Object.entries(FIRST_DOSE), ["Any other", FIRST_DOSE_OTHER]] },
   { id: "bestFirearm", name: "Best Firearm Forever", branch: "general", cost: 1, req: [D("10+ kills with one weapon, or a weapon as your most valued possession")],
     text: "That weapon is your signature weapon: +1 to attack with it, −2 with any other. You know it by touch. Only one at a time. Lose or destroy it and take 2d6 Humanity Loss; this perk is refunded, and you can buy it again for a new weapon.",
     fx: [B("bonuses.universalAttack", 1)], refund: true },
@@ -198,8 +209,8 @@ export const PERKS = [
     fx: [B("bonuses.allActions", 3)] },
 
   // ---------------- Cool (pp.91-92) ----------------
-  { id: "rimbo", name: "Rimbo", branch: "cool", cost: 1, req: [S("cool", 6), P("darkAppetite")],
-    text: "Your bad habit becomes intimate encounters. For 12 hours after, you and your partner both get +1 to COOL and EMP Checks, and both take the indulgence benefit.",
+  { id: "rimbo", name: "Rimbo", branch: "cool", cost: 1, req: [S("cool", 6), P("darkUrge", "habit")],
+    text: "Your Dark Urge's habit is intimate encounters. For 12 hours after you feed it, you and your partner both get +1 to COOL and EMP Checks, and your partner shares its Primary Effect.",
     fx: [KB({ stats: ["cool", "emp"] }, 1)] },
   { id: "whoLovesYa", name: "Who Loves Ya, Baby", branch: "cool", cost: 1, req: [S("cool", 6), ANY(D("A catchphrase used naturally 25 times"), KA("language", 6))],
     text: "Once an hour, drop your catchphrase in a conversation: Charming (+1 to your next opposed social Check against someone listening) or Annoying (−1 to everyone else's next social Check). Lasts a minute.",
@@ -292,6 +303,8 @@ export const PERKS = [
   { id: "hiddenDragon", name: "Hidden Dragon", branch: "dex", cost: 2, req: [S("dex", 8), KA("martial", 6)],
     text: "Each Martial Arts or Brawling hit earns a flow point; miss or get hit and they're gone. Spend 2 for +1 to a Brawling or Martial Arts attack, 4 to automatically succeed at a Martial Arts technique's resolution, or 6 for one extra Brawling attack at the end of your next attack.",
     fx: [KB({ names: ["Brawling"], type: "martialArt", prefix: "Martial Arts" }, 1)] },
+  { id: "schoolOfOne", name: "School of One", branch: "dex", cost: 2, req: [ANY(KA("martial", 4), K("Brawling", 6))], ask: "school", repeat: true,
+    text: "You stopped copying your teachers. Choose one when you buy this perk. Found a Form: name a new Martial Arts Form. You gain it at Level 1, and you and the GM write its two Special Moves. It shares Recovery like any Form (Chapter 07). Nobody else teaches it, so you alone may raise it by Self-study; you can teach it to others. Add a Move: pick a Form you have at 4+. You and the GM write a third Special Move for it. Only you know it, unless you teach it. You can buy this perk again for the other choice or for another Form. No Form ever has more than three Special Moves." },
   { id: "meleeMaster", name: "Melee Master", branch: "dex", cost: 2, req: [S("dex", 8), K("Melee Weapon", 6)],
     text: "Melee crits add the BODY difference between you and a smaller target as bonus damage. With a melee weapon in hand you can parry at −4 instead of dodging: roll Melee Weapon, and a successful parry deals your BODY in damage to the attacker. Parrying a bullet needs REF 8+ and is at −8 against the range DV. Area attacks can't be parried." },
   { id: "necksnapper", name: "Necksnapper", branch: "dex", cost: 3, req: [S("dex", 8), D("Choke 10 targets")],
@@ -455,28 +468,65 @@ export const STATS = ["int", "ref", "dex", "tech", "cool", "will", "luck", "move
 /*  A character's perks                       */
 /* ------------------------------------------ */
 
+/** Perks that became another: what an old record's entry turns into. */
+const RENAMED = {
+  // 1.35.0: Dark Appetite (1 point) became Dark Urge (2): theirs as a habit, for the point they paid
+  darkAppetite: (o) => ({ ...o, id: "darkUrge", paid: 1, pick: { kind: "habit", habit: o.habit ?? o.pick?.habit ?? "", drug: null } })
+};
+const renamed = (o) => (Object.hasOwn(RENAMED, o?.id) ? RENAMED[o.id](o) : o);
+/** The perk an old id stands for now, or null. */
+export const renamedPerk = (id) => (Object.hasOwn(RENAMED, id) ? RENAMED[id]({}).id : null);
+/** Does a stored record still name a perk that became another? */
+export const isOldRecord = (raw) => [...(Array.isArray(raw?.owned) ? raw.owned.map((o) => o?.id) : []), ...(Array.isArray(raw?.gone) ? raw.gone : [])].some((id) => Object.hasOwn(RENAMED, id));
+
+const line = (v, n) => String(v ?? "").trim().slice(0, n);
+
+/** The choice made when a perk that asks for one was bought, or null. */
+export function normalizePick(id, raw) {
+  const ask = PERK_BY_ID.get(id)?.ask;
+  if (!ask || !raw || typeof raw !== "object") return null;
+  if (ask === "urge") {
+    const kind = raw.kind === "drug" ? "drug" : "habit";
+    return { kind, habit: kind === "habit" ? line(raw.habit, 80) : "", drug: urgeDrug(raw.drug)?.name ?? null };
+  }
+  const kind = raw.kind === "move" ? "move" : "form";
+  const moves = Array.from({ length: kind === "form" ? FORM_MOVES : 1 }, (_, i) => ({ name: line(raw.moves?.[i]?.name, 80), text: line(raw.moves?.[i]?.text, 1000) }));
+  return { kind, form: line(raw.form, 100), skill: String(raw.skill ?? ""), moves };
+}
+
+/** Is a choice all there (a migrated habit has no drug yet)? */
+export function pickDone(id, pick) {
+  const ask = PERK_BY_ID.get(id)?.ask;
+  if (!ask) return true;
+  if (!pick) return false;
+  return ask === "urge" ? !!pick.drug && (pick.kind === "drug" || !!pick.habit) : !!pick.form;
+}
+
 /**
- * The perk record kept on a character: owned perks (with any choice made when bought, and whether
- * the player switched it off), awards (Perk Points from big moments, training, the GM), points
+ * The perk record kept on a character: owned perks (with any choice made when bought: stat, pick;
+ * uid tells two of a repeatable perk apart; paid: the points it cost, when not the perk's own cost), awards (Perk Points from big moments, training, the GM), points
  * forfeited (lost perks, dropped specialties), deeds the GM confirmed, the role ranks the
  * character started with (ranks raised past them earn points), the kill count, and whether
  * character creation is still open (creation-only perks).
  */
 export function normalizeRecord(raw = {}) {
   const r = raw && typeof raw === "object" ? raw : {};
-  const owned = (Array.isArray(r.owned) ? r.owned : [])
+  const owned = (Array.isArray(r.owned) ? r.owned : []).map(renamed)
     .filter((o) => PERK_BY_ID.has(o?.id))
-    .map((o) => ({ id: o.id, at: Number(o.at) || 0, stat: STATS.includes(o.stat) ? o.stat : null, free: !!o.free }));
+    .map((o) => ({
+      id: o.id, at: Number(o.at) || 0, stat: STATS.includes(o.stat) ? o.stat : null, free: !!o.free,
+      uid: String(o.uid ?? `${o.id}${Number(o.at) || 0}`), paid: Number.isFinite(o.paid) ? int(o.paid) : null, pick: normalizePick(o.id, o.pick)
+    }));
   const awards = (Array.isArray(r.awards) ? r.awards : []).map((a) => ({ n: Math.trunc(Number(a?.n) || 0), reason: String(a?.reason ?? "").slice(0, 200), at: Number(a?.at) || 0 })).filter((a) => a.n);
   const deeds = {};
   for (const [id, v] of Object.entries(r.deeds ?? {})) if (PERK_BY_ID.has(id) && v) deeds[id] = true;
   const baseline = {};
   for (const [role, rank] of Object.entries(r.baseline ?? {})) baseline[String(role).toLowerCase()] = int(rank, 0, 10);
   return {
-    owned: owned.filter((o, i) => owned.findIndex((x) => x.id === o.id) === i),
+    owned: owned.filter((o, i) => owned.findIndex((x) => x.id === o.id && (!PERK_BY_ID.get(o.id).repeat || x.uid === o.uid)) === i),
     awards,
     forfeit: int(r.forfeit),
-    gone: (Array.isArray(r.gone) ? r.gone : []).filter((id) => PERK_BY_ID.has(id)),
+    gone: (Array.isArray(r.gone) ? r.gone : []).map((id) => renamedPerk(id) ?? id).filter((id) => PERK_BY_ID.has(id)),
     deeds,
     baseline,
     kills: int(r.kills),
@@ -495,10 +545,13 @@ export function rankPoints(roles, baseline) {
   return n;
 }
 
+/** The points an owned perk took (none when granted free; a perk that replaced a cheaper one, what that one cost). */
+export const pointsPaid = (o) => (o.free ? 0 : o.paid ?? PERK_BY_ID.get(o.id)?.cost ?? 0);
+
 /** Points: total earned, spent on owned perks (free ones cost nothing), forfeited, and what's left. */
 export function points(record, roles) {
   const total = START_POINTS + rankPoints(roles, record.baseline) + record.awards.reduce((n, a) => n + a.n, 0);
-  const spent = record.owned.reduce((n, o) => n + (o.free ? 0 : PERK_BY_ID.get(o.id)?.cost ?? 0), 0);
+  const spent = record.owned.reduce((n, o) => n + pointsPaid(o), 0);
   return { total, spent, forfeit: record.forfeit, available: total - spent - record.forfeit };
 }
 
@@ -515,6 +568,7 @@ function skillsOfKind(sheet, kind, match = "") {
   const k = SKILL_KINDS[kind] ?? {};
   return sheet.skills.filter((s) => (k.category && s.category === k.category)
     || (k.type && s.type === k.type)
+    || (k.prefix && lower(s.name).startsWith(lower(k.prefix)))
     || (k.names && k.names.some((n) => lower(n) === lower(s.name))))
     .filter((s) => !match || lower(s.name).includes(lower(match)));
 }
@@ -540,10 +594,10 @@ export function checkReq(req, sheet, ctx) {
     }
     case "role": return { ok: int(sheet.roles?.[req.role]) >= req.min, auto: false };
     case "anyRole": return { ok: Object.values(sheet.roles ?? {}).some((r) => int(r) >= req.min), auto: false };
-    case "perk": return { ok: ctx.owned.includes(req.perk), auto: false };
+    case "perk": return { ok: ctx.owned.includes(req.perk) && (!req.pick || ctx.picks?.[req.perk] === req.pick), auto: false };
     case "anyPerk": return { ok: req.perks.some((p) => ctx.owned.includes(p)), auto: false };
     case "noPerk": return { ok: !req.perks.some((p) => ctx.owned.includes(p) && p !== ctx.self), auto: false };
-    case "perkCount": return { ok: ctx.owned.filter((p) => p !== ctx.self).length >= req.n, auto: false };
+    case "perkCount": return { ok: new Set(ctx.owned.filter((p) => p !== ctx.self)).size >= req.n, auto: false };
     case "lifestyle": return { ok: int(sheet.lifestyle) >= req.tier, auto: true };
     case "deed": return { ok: !!ctx.confirmed, auto: false };
     case "creation": return { ok: !!ctx.creation, auto: false };
@@ -569,7 +623,7 @@ export function checkReq(req, sheet, ctx) {
 
 /** Every requirement of a perk, checked: [{ req, ok, auto }]. */
 export function checkPerk(perk, sheet, record, { self = perk.id } = {}) {
-  const ctx = { owned: record.owned.map((o) => o.id), self, confirmed: !!record.deeds[perk.id], creation: record.creation };
+  const ctx = { owned: record.owned.map((o) => o.id), picks: Object.fromEntries(record.owned.map((o) => [o.id, o.pick?.kind])), self, confirmed: !!record.deeds[perk.id], creation: record.creation };
   return perk.req.map((req) => ({ req, ...checkReq(req, sheet, ctx) }));
 }
 
@@ -590,7 +644,7 @@ export function dormant(perk, sheet, record) {
  */
 export function blockers(perk, sheet, record, roles, { inCombat = false } = {}) {
   const out = [];
-  if (record.owned.some((o) => o.id === perk.id)) out.push("owned");
+  if (!perk.repeat && record.owned.some((o) => o.id === perk.id)) out.push("owned");
   if (record.gone.includes(perk.id)) out.push("gone");
   if (points(record, roles).available < perk.cost) out.push("points");
   if (checkPerk(perk, sheet, record).some((c) => !c.ok)) out.push("reqs");
@@ -689,4 +743,52 @@ export function crossPrereqs(perk) {
   };
   perk.req.forEach(walk);
   return out.filter((id) => PERK_BY_ID.get(id)?.branch !== perk.branch);
+}
+
+/* ------------------------------------------ */
+/*  School of One                             */
+/* ------------------------------------------ */
+
+/** Every Form has two Special Moves, and never more than three. */
+export const FORM_MOVES = 2;
+export const MAX_MOVES = 3;
+/** Adding a Move takes the Form at this level. */
+export const ADD_MOVE_LEVEL = 4;
+
+const schools = (record) => record.owned.filter((o) => o.id === "schoolOfOne" && o.pick);
+/** Is this School of One entry about this Skill (by its item, or its name if the item was replaced)? */
+const about = (pick, skill) => (!!pick.skill && pick.skill === skill?.id) || lower(pick.form) === lower(skill?.name);
+
+/** A character's Martial Arts Forms among their Skills [{ id, name, level, type }]. */
+export const formsOf = (skills) => skillsOfKind({ skills }, "martial");
+
+/** Did this character found this Form? They alone may raise it by Self-study. */
+export const isFounder = (record, skill) => schools(record).some((o) => o.pick.kind === "form" && about(o.pick, skill));
+
+/** How many Special Moves a character knows of a Form: its two, and any added. */
+export const movesOf = (record, skill) => FORM_MOVES + schools(record).filter((o) => o.pick.kind === "move" && about(o.pick, skill)).length;
+
+/** A new Form's Skill name, from what was typed: "Gutter Waltz" → "Martial Arts (Gutter Waltz)". No dots: Skill names are data paths. */
+export function formName(typed) {
+  const own = String(typed ?? "").replace(/^\s*martial arts\b/i, "").replace(/[().]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  return own ? `Martial Arts (${own})` : "";
+}
+
+/**
+ * Whether a School of One choice stands, and the choice with its Form filled in.
+ * @param {object} o - { skills: the character's Skills, known: names of Forms that already exist, force: the GM waives the level }
+ * @returns {{ why: string, pick: object }} why: "", name, have, known, form, level, full
+ */
+export function checkSchool(record, raw, { skills = [], known = [], force = false } = {}) {
+  const pick = normalizePick("schoolOfOne", raw ?? {});
+  if (pick.kind === "form") {
+    const form = formName(pick.form);
+    const taken = (names) => names.some((n) => lower(n) === lower(form));
+    const why = !form ? "name" : taken(skills.map((s) => s.name)) ? "have" : taken(known) ? "known" : "";
+    return { why, pick: { ...pick, form, skill: "" } };
+  }
+  const skill = formsOf(skills).find((s) => about(pick, s));
+  if (!skill) return { why: "form", pick };
+  const why = movesOf(record, skill) >= MAX_MOVES ? "full" : int(skill.level) < ADD_MOVE_LEVEL && !force ? "level" : "";
+  return { why, pick: { ...pick, form: skill.name, skill: skill.id } };
 }

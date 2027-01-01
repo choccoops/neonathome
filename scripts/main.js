@@ -46,6 +46,8 @@ import { psycheState } from "./data/syndromes.js";
 import { encumberedMove } from "./data/weight.js";
 import { REBUILDS } from "./data/rebuilds.js";
 import { RelicOps } from "./home/relic-ops.js";
+import { UrgeOps } from "./home/urge-ops.js";
+import { URGE_FLAG } from "./data/urge.js";
 import { SocialApp } from "./apps/social-app.js";
 import { SocialOps, SOCIAL_PUSH } from "./home/social-ops.js";
 import { SocialNews } from "./home/social-news.js";
@@ -220,10 +222,27 @@ Hooks.once("init", () => {
     blueprintCyberware: (actor, itemId) => MakerOps.blueprintPiece(actor, itemId),
     /** Open a character's Perk Tree on this client (an Actor or uuid; default: your own character). */
     perkTree: (actor = null) => PerksApp.open(actor),
-    /** A character's perks: { owned: [{ id, stat, free }], awards, points: { total, spent, available } }. */
+    /** A character's perks: { owned: [{ id, uid, stat, pick, free }], awards, points: { total, spent, available } }. */
     perks: (actor) => ({ ...PerkOps.record(actor), points: PerkOps.points(actor) }),
-    /** Buy a perk for a character by id (GM: { force, free } skip the requirements / the points). */
+    /**
+     * Buy a perk for a character by id (GM: { force, free } skip the requirements / the points). Dark Urge takes
+     * { pick: { kind: "drug", drug: "Boost" } } or { kind: "habit", habit: "gambling", drug: "Boost" }; School of One
+     * { pick: { kind: "form", form: "Gutter Waltz", moves: [{ name, text }, ...] } } or { kind: "move", form: "Martial Arts (Karate)", moves }.
+     * Without a pick, they ask.
+     */
     buyPerk: (actor, id, opts = {}) => PerkOps.buy(actor, id, opts),
+    /**
+     * Dark Urge: urge.state(actor) is null without the perk, else { on, itched, fed, dosed, unfed, due, kind, habit, drug, dv, bonus, ... }.
+     * urge.week(actor, { giveIn }): end the week (Humanity Loss if it was on and unfed) and roll the new week's itch, or give in;
+     * urge.feed(actor): they fed it (a drug: a dose, the week's first with its bonus); urge.impulse(actor): a habit's 1d10 over EMP.
+     */
+    urge: {
+      state: (actor) => UrgeOps.state(actor),
+      week: (actor, opts = {}) => guarded(() => UrgeOps.week(actor, opts)),
+      feed: (actor) => guarded(() => UrgeOps.feed(actor)),
+      impulse: (actor, opts = {}) => guarded(() => UrgeOps.impulse(actor, opts)),
+      set: (actor, pick = null) => guarded(() => PerkOps.setUrge(actor, pick))
+    },
     /** GM: award (or with a negative number, take back) Perk Points. */
     awardPerkPoints: (actor, n, reason = "") => PerkOps.award(actor, n, reason),
     /** Open Spend IP for a character on this client (an Actor or uuid; default: the selected token's, else your own character). */
@@ -791,6 +810,44 @@ const watchRelic = () => {
 Hooks.on(`${NEON_HUB_ID}.calendarChanged`, watchRelic);
 Hooks.on("updateWorldTime", watchRelic);
 Hooks.once("ready", watchRelic);
+/** The buttons on a Dark Urge's weekly card: roll the itch, or give in. They work until that week is settled. */
+function bindUrgeCard(message, html) {
+  const buttons = html.querySelectorAll("[data-nah-urge]");
+  if (!buttons.length || html.dataset.nahUrge) return;
+  html.dataset.nahUrge = "1";
+  for (const button of buttons) {
+    const actor = fromUuidSync(button.dataset.actor);
+    const mark = Number(button.dataset.mark);
+    if (!actor?.isOwner || UrgeOps.state(actor)?.at?.day !== mark) {
+      button.disabled = true;
+      continue;
+    }
+    button.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      for (const b of buttons) b.disabled = true;
+      await HomeOps.run(() => UrgeOps.week(actor, { giveIn: button.dataset.nahUrge === "giveIn", mark, event: ev }));
+      // the roll was cancelled, or the week's still open: the card still works
+      const open = UrgeOps.state(actor)?.at?.day === mark;
+      for (const b of buttons) b.disabled = !open;
+    });
+  }
+}
+Hooks.on("renderChatMessageHTML", bindUrgeCard);
+
+// A week on the calendar (or the clock) for a Dark Urge: the lead GM's client posts the card. Checked again
+// when one is settled, for whoever has more than one week behind them.
+let urgeWatch = null;
+const watchUrge = () => {
+  if (!HomeOps.isLeadGM) return;
+  clearTimeout(urgeWatch);
+  urgeWatch = setTimeout(() => UrgeOps.weeksCheck().catch((err) => console.warn(`${MODULE_ID} | Dark Urge weeks failed`, err)), 900);
+};
+Hooks.on(`${NEON_HUB_ID}.calendarChanged`, watchUrge);
+Hooks.on("updateWorldTime", watchUrge);
+Hooks.once("ready", watchUrge);
+Hooks.on("updateActor", (actor, changes) => {
+  if (foundry.utils.hasProperty(changes, `flags.${MODULE_ID}.${URGE_FLAG}`)) watchUrge();
+});
 // The chip comes out, or goes in: what Stability took from the body follows.
 for (const hook of ["updateItem", "deleteItem"]) {
   Hooks.on(hook, (item, a, b, userId) => {

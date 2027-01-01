@@ -103,8 +103,45 @@
         </div>
         <span class="nah-perk-badge state-{{state}}">{{stateLabel}}</span>
       </header>
-      <p class="nah-perk-cost"><span class="nah-perk-pips">{{#each pips}}<i></i>{{/each}}</span> {{localize "NEONHOME.Perks.CostTip" n=cost}}{{#if free}} &middot; {{localize "NEONHOME.Perks.Granted"}}{{/if}}{{#if chosen}} &middot; {{localize "NEONHOME.Perks.Raised" stat=chosen}}{{/if}}</p>
+      <p class="nah-perk-cost"><span class="nah-perk-pips">{{#each pips}}<i></i>{{/each}}</span> {{localize "NEONHOME.Perks.CostTip" n=cost}}{{#if free}} &middot; {{localize "NEONHOME.Perks.Granted"}}{{/if}}{{#if chosen}} &middot; {{localize "NEONHOME.Perks.Raised" stat=chosen}}{{/if}}{{#if paid}} &middot; {{paid}}{{/if}}</p>
+      {{#with urge}}
+      <section class="nah-perk-own">
+        <b>{{label}}</b>
+        {{#if ready}}
+        <p class="nah-urge-state is-{{stateKey}}"><i class="fa-solid fa-calendar-week"></i> {{state}}</p>
+        {{#if owed}}<p class="nah-hint">{{owed}}</p>{{/if}}
+        <p class="nah-hint">{{primary}}</p>
+        {{#if bonus}}<p class="nah-hint"><i class="fa-solid {{#if dosed}}fa-check{{else}}fa-star{{/if}}"></i> {{bonus}} {{#if dosed}}{{localize "NEONHOME.Urge.Used"}}{{/if}}</p>{{/if}}
+        {{#if @root.perks.owner}}
+        <div class="nah-perk-own-actions">
+          {{#if canWeek}}
+          <button type="button" data-action="urgeWeek" data-how="roll" data-early="{{#if early}}1{{else}}0{{/if}}" data-tooltip="{{localize 'NEONHOME.Urge.WeekTip'}}"><i class="fa-solid fa-dice"></i> {{localize "NEONHOME.Urge.Roll" dv=dv}}</button>
+          <button type="button" data-action="urgeWeek" data-how="giveIn" data-early="{{#if early}}1{{else}}0{{/if}}" data-tooltip="{{localize 'NEONHOME.Urge.WeekTip'}}"><i class="fa-solid fa-face-grin-tongue"></i> {{localize "NEONHOME.Urge.GiveIn"}}</button>
+          {{/if}}
+          <button type="button" data-action="urgeFeed"><i class="fa-solid fa-hand-holding-droplet"></i> {{#if drug}}{{localize "NEONHOME.Urge.Dose"}}{{else}}{{localize "NEONHOME.Urge.Indulge"}}{{/if}}</button>
+          {{#if canImpulse}}<button type="button" data-action="urgeImpulse" data-again="{{#if again}}1{{else}}0{{/if}}" data-tooltip="{{localize 'NEONHOME.Urge.ImpulseTip'}}"><i class="fa-solid fa-bolt"></i> {{localize "NEONHOME.Urge.Impulse"}}</button>{{/if}}
+        </div>
+        {{/if}}
+        {{else}}<p class="nah-hint">{{localize "NEONHOME.Urge.SetFirst"}}</p>{{/if}}
+        {{#if @root.perks.owner}}{{#if canSet}}<button type="button" class="nah-link" data-action="urgeSet">{{localize "NEONHOME.Urge.Set"}}</button>{{/if}}{{/if}}
+      </section>
+      {{/with}}
+      {{#each schools}}
+      <section class="nah-perk-own">
+        <b>{{label}}</b>
+        {{#each moves}}<p><em>{{name}}</em> {{text}}</p>{{/each}}
+        <div class="nah-perk-own-actions">
+          {{#if @root.perks.owner}}<button type="button" data-action="schoolMoves" data-uid="{{uid}}"><i class="fa-solid fa-pen"></i> {{localize "NEONHOME.School.Write"}}</button>{{/if}}
+          {{#if @root.perks.isGM}}
+          <button type="button" data-action="perkRemove" data-how="refund" data-uid="{{uid}}"><i class="fa-solid fa-rotate-left"></i> {{localize "NEONHOME.Perks.Refund"}}</button>
+          <button type="button" class="is-danger" data-action="perkRemove" data-how="lose" data-uid="{{uid}}"><i class="fa-solid fa-skull"></i> {{localize "NEONHOME.Perks.Lose"}}</button>
+          {{/if}}
+        </div>
+      </section>
+      {{/each}}
       <p class="nah-perk-text">{{text}}</p>
+      {{#if table}}<h4>{{localize "NEONHOME.Urge.TableTitle"}}</h4>
+      <dl class="nah-perk-table">{{#each table}}<dt>{{name}}</dt><dd>{{text}}</dd>{{/each}}</dl>{{/if}}
 
       <h4>{{localize "NEONHOME.Perks.Requires"}}</h4>
       <ul class="nah-perk-reqs">
@@ -131,13 +168,14 @@
         {{#if owned}}
           {{#if canToggle}}<button type="button" data-action="perkToggle" data-on="{{#if on}}0{{else}}1{{/if}}"><i class="fa-solid fa-power-off"></i> {{#if on}}{{localize "NEONHOME.Perks.SwitchOff"}}{{else}}{{localize "NEONHOME.Perks.SwitchOn"}}{{/if}}</button>{{/if}}
           {{#if canDrop}}<button type="button" data-action="perkRemove" data-how="drop"><i class="fa-solid fa-right-from-bracket"></i> {{localize "NEONHOME.Perks.Drop"}}</button>{{/if}}
-          {{#if @root.perks.isGM}}
+          {{#if @root.perks.isGM}}{{#unless repeat}}
           <button type="button" data-action="perkRemove" data-how="refund"><i class="fa-solid fa-rotate-left"></i> {{localize "NEONHOME.Perks.Refund"}}</button>
           <button type="button" data-action="perkRemove" data-how="gone"><i class="fa-solid fa-ban"></i> {{localize "NEONHOME.Perks.Gone"}}</button>
           <button type="button" class="is-danger" data-action="perkRemove" data-how="lose"><i class="fa-solid fa-skull"></i> {{localize "NEONHOME.Perks.Lose"}}</button>
-          {{/if}}
-        {{else}}
-          <button type="button" class="nah-cta" data-action="perkBuy" {{#unless canBuy}}disabled{{/unless}}><i class="fa-solid fa-angles-up"></i> {{localize "NEONHOME.Perks.UnlockFor" n=cost}}</button>
+          {{/unless}}{{/if}}
+        {{/if}}
+        {{#if canUnlock}}
+          <button type="button" class="nah-cta" data-action="perkBuy" {{#unless canBuy}}disabled{{/unless}}><i class="fa-solid fa-angles-up"></i> {{#if owned}}{{localize "NEONHOME.Perks.UnlockAgain" n=cost}}{{else}}{{localize "NEONHOME.Perks.UnlockFor" n=cost}}{{/if}}</button>
           {{#if canForce}}
           <button type="button" data-action="perkBuy" data-mode="force" data-tooltip="{{localize 'NEONHOME.Perks.ForceTip'}}"><i class="fa-solid fa-user-shield"></i> {{localize "NEONHOME.Perks.Force"}}</button>
           <button type="button" data-action="perkBuy" data-mode="free" data-tooltip="{{localize 'NEONHOME.Perks.FreeTip'}}"><i class="fa-solid fa-gift"></i> {{localize "NEONHOME.Perks.Free"}}</button>

@@ -64,14 +64,17 @@ export function crewTeacher(level) {
 /**
  * Whether a week with a teacher can go ahead, and what it earns.
  * @param {object} t - a teacher's terms (TEACHERS, crewTeacher)
- * @param {object} s - { level, double, academic, chip, elementary, push: "ok"|"fail"|"implode"|null }
- * @returns {{ok: boolean, why: string, progress: number, target: number}} why: zero, double, max, academic
+ * @param {object} s - { level, double, academic, chip, elementary, push: "ok"|"fail"|"implode"|null,
+ *   founder: a Martial Arts Form this character founded (School of One, Chapter 17): they may self-study
+ *   it though it's a Skill (×2), and nobody teaches it but a crewmate who learned it }
+ * @returns {{ok: boolean, why: string, progress: number, target: number}} why: zero, double, max, academic, founded
  */
-export function trainingWeek(t, { level = 0, double = false, academic = true, chip = false, elementary = false, push = null } = {}) {
+export function trainingWeek(t, { level = 0, double = false, academic = true, chip = false, elementary = false, push = null, founder = false } = {}) {
   const lvl = int(level, 0, 10);
   const target = lvl + 1;
   if (lvl === 0 && !t.zero && !chip) return { ok: false, why: "zero", progress: 0, target };
-  if (double && !t.double && !chip) return { ok: false, why: "double", progress: 0, target };
+  if (founder && t.double && !t.crew) return { ok: false, why: "founded", progress: 0, target };
+  if (double && !t.double && !chip && !founder) return { ok: false, why: "double", progress: 0, target };
   if (t.academic && !academic) return { ok: false, why: "academic", progress: 0, target };
   if (target > t.max) return { ok: false, why: "max", progress: 0, target };
   let progress = t.progress;

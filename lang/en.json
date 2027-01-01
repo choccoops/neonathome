@@ -1844,7 +1844,10 @@
         "cyberOptions": "{n}+ installed {types} options",
         "anyCyber": "cyberware",
         "or": " or ",
-        "and": " and "
+        "and": " and ",
+        "pick": {
+          "habit": "a habit"
+        }
       },
       "Fx": {
         "on": "{key} {value}",
@@ -1881,7 +1884,10 @@
         "upgradeExpertise": "Upgrade Expertise"
       },
       "FxRest": "Everything else in it is played at the table.",
-      "FxNone": "Nothing in it is a number the sheet can hold: it's played at the table."
+      "FxNone": "Nothing in it is a number the sheet can hold: it's played at the table.",
+      "SaveChoice": "Save",
+      "Paid": "{n} paid (it was Dark Appetite)",
+      "UnlockAgain": "Unlock another: {n} Perk Point(s)"
     },
     "Deck": {
       "Title": "Cyberdeck",
@@ -2939,7 +2945,8 @@
         "zero": "Self-study can't open {skill} from zero: a Training BD, a teacher or a Skill Chip can.",
         "double": "{skill} is a Skill (×2): it can't be self-studied (a Skill Chip lets you).",
         "max": "This teacher only takes you to {max}.",
-        "academic": "Night City University teaches Education, Technique and Performance Skills, not {skill}."
+        "academic": "Night City University teaches Education, Technique and Performance Skills, not {skill}.",
+        "founded": "Nobody else teaches {skill}: you founded it. Raise it by Self-study (to 4) or with IP, or learn from a crewmate you taught it to."
       },
       "PickSkill": "Pick a Skill.",
       "NoTeacher": "Pick a teacher.",
@@ -3981,6 +3988,114 @@
         "NeedName": "Give the terminal a name.",
         "Failed": "Messenger didn't make the terminal: {error}",
         "Made": "Made terminal <b>{name}</b> with a {grade} lock."
+      }
+    },
+    "Urge": {
+      "Intimate": "intimate encounters",
+      "NoPerk": "{name} doesn't have Dark Urge.",
+      "NotSet": "Set what {name}'s Dark Urge is for first: in the Perk Tree, under Dark Urge.",
+      "SetFirst": "Agree the habit with the GM and pick the street drug it feels like. The weekly itch starts once it's set.",
+      "Set": "Set what it's for",
+      "Incomplete": "Pick a street drug. A habit needs a name too.",
+      "Settled": "That week is already settled.",
+      "TooSoon": "This week's itch is settled. The next comes with the next week, or when the GM starts it.",
+      "HabitOnly": "Only a habit makes you act before you've decided to.",
+      "NotHungry": "{name}'s urge isn't on, or it's already fed this week.",
+      "OnceADay": "Once a day at most, and that was today's.",
+      "Reason": "Dark Urge: an unfed week",
+      "Migrated": "<b>{name}</b>'s Dark Appetite is now <b>Dark Urge</b>, as a habit. It costs nothing more and their points don't change. Open the Perk Tree, pick Dark Urge, and set the habit and the street drug it feels like: the weekly itch starts then.",
+      "Label": {
+        "drug": "Street drug: {drug} (DV{dv})",
+        "habit": "Habit: {habit}, feels like {drug} (DV{dv})",
+        "habitOnly": "Habit: {habit}, no street drug picked yet",
+        "noHabit": "not named yet",
+        "unset": "Not set yet"
+      },
+      "Dialog": {
+        "Kind": "The urge",
+        "drug": "A street drug",
+        "habit": "A habit",
+        "Habit": "The habit",
+        "Drug": "The drug, or what the habit feels like",
+        "DrugOption": "{name} (DV{dv}, {lasts})",
+        "Hint": "Agree it with the GM: the drug's Secondary Effect should be an addiction. Never Immunoblockers. The DV is the weekly itch roll's."
+      },
+      "Primary": "Primary Effect ({lasts}): {primary}",
+      "Bonus": "First dose each week: {bonus}",
+      "Used": "(used this week)",
+      "TableTitle": "Your first dose each week",
+      "State": {
+        "open": "This week's itch hasn't been rolled.",
+        "over": "The week is over ({n} gone by). If you fed the urge before it ended, mark that first; then start the new week.",
+        "on": "The urge is on. Feed it before the week ends.",
+        "fed": "The urge is on, and fed this week.",
+        "off": "You passed: the week is yours."
+      },
+      "Owed": "If the week ends unfed: {dice}d6 Humanity Loss.",
+      "WeekTip": "Ends the week (Humanity Loss if the urge was on and unfed) and starts a new one.",
+      "NewWeek": "Start a new week",
+      "EarlyAsk": "The calendar doesn't say a new week has begun. End this one now? An unfed urge costs its Humanity Loss.",
+      "Roll": "New week: roll the itch (DV{dv})",
+      "GiveIn": "New week: give in",
+      "Dose": "Took a dose",
+      "Indulge": "Fed the habit",
+      "Impulse": "A chance: 1d10 over EMP",
+      "ImpulseTip": "When a chance presents itself, the GM may call for this: over your current EMP, you act on it before you've decided to. Once a day at most.",
+      "Ask": {
+        "week": "A new week begins for <b>{name}</b>, and the itch is back: <b>{what}</b>.",
+        "more": "{n} weeks have gone by: settle them one at a time.",
+        "owed": "Last week's urge went unfed: <b>{dice}d6 Humanity Loss</b> with either button. If they fed it in time, mark that in the Perk Tree first.",
+        "roll": "Roll the itch (DV{dv})",
+        "giveIn": "Give in"
+      },
+      "Card": {
+        "unfed": "<b>{name}</b> went the week without <b>{what}</b>: <b>{n} Humanity Loss</b> ({dice}d6).",
+        "pass": "<b>{name}</b> shakes the itch for <b>{what}</b> ({total} vs DV{dv}). The week is theirs.",
+        "fail": "<b>{name}</b> can't shake the itch for <b>{what}</b> ({total} vs DV{dv}). The urge is <b>on</b>: feed it before the week ends.",
+        "giveIn": "<b>{name}</b> gives in to the itch for <b>{what}</b>. The urge is <b>on</b>: feed it before the week ends.",
+        "first": "<b>{name}</b> takes the week's first dose of <b>{drug}</b>, and it's better than anyone else's: <b>{bonus}</b><br>Primary Effect ({lasts}): {primary}<br>No Secondary Effect, and no roll for it. The urge is fed.",
+        "dose": "<b>{name}</b> takes another dose of <b>{drug}</b>. Primary Effect ({lasts}): {primary}<br>No Secondary Effect, and no roll for it. The urge is fed.",
+        "habit": "<b>{name}</b> feeds the urge: <b>{what}</b>. It hits like {drug} ({lasts}): {primary}",
+        "habitOff": "<b>{name}</b> indulges: <b>{what}</b>. The urge isn't on, so there's no Primary Effect.",
+        "rimbo": "For 12 hours, {name} and their partner both get <b>+1</b> to COOL and EMP Checks, and the partner shares any Primary Effect.",
+        "acts": "A chance presents itself, and <b>{name}</b> acts on it before they've decided to: <b>{what}</b> (1d10: {roll}, over EMP {emp}).",
+        "holds": "A chance presents itself, and <b>{name}</b> holds off <b>{what}</b> (1d10: {roll}, not over EMP {emp})."
+      }
+    },
+    "School": {
+      "Label": {
+        "form": "Founded {form}",
+        "move": "A third Special Move for {form}"
+      },
+      "Moves": "Special Moves (School of One)",
+      "Unnamed": "Unnamed move",
+      "Unwritten": "A Special Move, not written yet",
+      "Write": "Write the Special Moves",
+      "Why": {
+        "name": "Name the new Form.",
+        "have": "You already have {form}.",
+        "known": "{form} already exists: name a new Form.",
+        "form": "Pick a Form you have.",
+        "level": "{form} has to be at {n} or more.",
+        "full": "{form} already has {max} Special Moves. No Form has more."
+      },
+      "Dialog": {
+        "Kind": "Choose one",
+        "form": "Found a Form (Level 1, two Special Moves)",
+        "move": "Add a third Special Move to a Form you have",
+        "Name": "The new Form's name",
+        "Form": "The Form",
+        "Move": "Special Move",
+        "MoveName": "Name",
+        "MoveText": "Trigger, roll and effect",
+        "Later": "You can leave the moves empty and write them with the GM later, from the Perk Tree."
+      },
+      "Guide": {
+        "Title": "Writing a Special Move",
+        "trigger": "<b>A trigger:</b> you hit one target twice this Turn, you dodged every attack since your last Turn, you moved 4m or more, or you give up both of your attacks.",
+        "roll": "<b>A roll:</b> DV15, or DEX + the Form + 1d10 against DEX + Evasion + 1d10.",
+        "effect": "<b>One effect,</b> no stronger than the moves in the Forms table: a free Brawling attack, a Throw, a disarm, Prone, 2 more ablation, an escape.",
+        "crit": "<b>A Critical Injury</b> is the ceiling. A move that adds one costs both attacks and needs a STAT of 8+, as Bone Breaking Strike does."
       }
     }
   }
