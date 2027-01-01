@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.2
+
+- **Dark Urge and the Lace drugs.** A drug that gives back its Humanity Loss when you resist (White Lace, Black Lace) gives
+  nothing back to a character with Dark Urge, who never rolls. The first dose of the week still costs no Humanity Loss, but
+  not when it is taken because the urge was on. The perk's text and its first-dose line say so; the loss itself is applied
+  by hand, as before. Checked with unit tests; untested at a live table.
+
 ## 1.35.1
 
 - **Dark Urge can't be for Brainfog or Dark Mirror**, as well as Immunoblockers: their Secondary Effects are lost memories
