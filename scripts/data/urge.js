@@ -17,8 +17,8 @@ export const FIRST_DOSE = {
   Boost: "INT +3 instead of +2.",
   Smash: "+3 instead of +2 to its Skills.",
   Synthcoke: "No paranoia, and +2 to Initiative.",
-  "White Lace": "No Humanity Loss from the dose.",
-  "Red Lace": "No Humanity Loss from the dose."
+  "White Lace": "No Humanity Loss from the dose, unless the urge is on.",
+  "Red Lace": "No Humanity Loss from the dose, unless the urge is on."
 };
 export const FIRST_DOSE_OTHER = "Its Primary Effect lasts twice as long, or the GM picks something of that size.";
 export const firstDoseOf = (drug) => FIRST_DOSE[drug] ?? FIRST_DOSE_OTHER;
