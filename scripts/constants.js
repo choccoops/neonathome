@@ -7,6 +7,8 @@ export const TEMPLATE_PATH = `modules/${MODULE_ID}/templates`;
 export const NEON_HUB_ID = "cpr-neon-hub";
 export const MMUTON_WEIGHT_ID = "mmutons-cyberpunk-red-weight-system";
 export const ITEM_PILES_ID = "item-piles";
+export const MARKET_ID = "cpr-neon-market";
+export const FULL_BORG_ID = "cpr-neon-full-borg";
 
 /** Actor flag: the character's home (stash, vehicles, bay override). */
 export const HOME_FLAG = "home";

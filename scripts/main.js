@@ -58,7 +58,8 @@ import { HeatApp } from "./apps/heat-app.js";
 import { HeatOps } from "./home/heat-ops.js";
 import { MessengerBridge } from "./home/messenger-ops.js";
 import { ProgramOps } from "./home/program-ops.js";
-import { registerItemPiles } from "./home/item-piles.js";
+import { registerItemPiles, migratePiles } from "./home/item-piles.js";
+import { PilesOps } from "./home/piles-ops.js";
 
 const L = (k, d) => (d ? game.i18n.format(k, d) : game.i18n.localize(k));
 const esc = (s) => Handlebars.escapeExpression(String(s ?? ""));
@@ -77,7 +78,12 @@ registerFeature(Dive);
 // Item Piles makes its pile actors with Actor.create; see CPR.fixActorCreate.
 Hooks.once("ready", () => CPR.fixActorCreate());
 // Item Piles knows nothing of Cyberpunk RED by itself on Foundry v13.
-Hooks.once("item-piles-ready", registerItemPiles);
+Hooks.once("item-piles-ready", () => {
+  if (!registerItemPiles()) return;
+  // (after Item Piles has written its own settings into a new world)
+  setTimeout(() => migratePiles(), 3000)?.unref?.();
+});
+PilesOps.hooks({ grew: (actor, item, before) => queueArrivalCheck(actor, item, before) });
 
 // With Neon Combat Manager, Encumbered and Overloaded are Neon Conditions too (the same status
 // ids): in its Condition Lab and token HUD, and applied through it (see HomeOps.syncEncumbrance).
@@ -405,6 +411,7 @@ Hooks.once("ready", () => {
   HomeSocket.init();
   HomeOps.init();
   PatientOps.init();
+  PilesOps.init();
   BoardOps.init();
   CacheOps.init();
   HeldOps.init();
@@ -583,19 +590,22 @@ const arrivals = new Map();
  * about: once per burst, when it settles. Cyberware is created loose and installed by a later update
  * (a Full Body Conversion brings dozens), so any change to the character meanwhile restarts the wait.
  */
-function queueArrivalCheck(actor, item = null) {
+function queueArrivalCheck(actor, item = null, before = null) {
   const waiting = arrivals.get(actor.uuid);
   if (!item && !waiting) return;
   clearTimeout(waiting?.timer);
-  const ids = [...(waiting?.ids ?? []), ...(item ? [item.id] : [])];
+  const ids = [...(waiting?.ids ?? []), ...(item && before === null ? [item.id] : [])];
+  // a stack that took in more of the same: how many it had
+  const grown = new Map(waiting?.grown ?? []);
+  if (item && before !== null && !grown.has(item.id)) grown.set(item.id, before);
   const timer = setTimeout(() => {
     arrivals.delete(actor.uuid);
-    const { worse, after, items } = HomeOps.arrivedCheck(actor, ids);
+    const { worse, after, items } = HomeOps.arrivedCheck(actor, ids, grown);
     if (!worse) return;
     const last = items.at(-1);
     HomeOps.carryPopup(actor, { name: last.name, id: last.id }, after, { arriving: true, count: items.length });
   }, 500);
-  arrivals.set(actor.uuid, { ids, timer });
+  arrivals.set(actor.uuid, { ids, grown, timer });
 }
 Hooks.on("createItem", (item, options, userId) => {
   if (options?.[MODULE_ID]?.[CHECKED] || userId !== game.user.id) return;

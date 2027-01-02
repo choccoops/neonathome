@@ -891,6 +891,39 @@
         "exotic": "an exotic look, at 4d6 Humanity Loss"
       }
     },
+    "Piles": {
+      "Ledger": {
+        "Trade": "Trade with {name}",
+        "To": "To {name}",
+        "From": "From {name}",
+        "Sold": "Sold to {name}",
+        "Bought": "Bought from {name}",
+        "Alone": "Item Piles"
+      },
+      "Refuse": {
+        "Kind": "{item} is part of who the character is, not a thing to give.",
+        "Core": "{item} is part of the character and can't be given.",
+        "Borg": "{item} belongs to a Full Body Conversion and can't be given.",
+        "Perk": "{item} is a perk that comes with a job or a home and can't be given.",
+        "Home": "{item} is an arrangement in the character's own name and can't be given.",
+        "BuiltIn": "{item} is built into cyberware and can't be given.",
+        "HoldsBuiltIn": "{item} holds something built into the character's cyberware. Take that out first.",
+        "Installed": "{item} is installed. Take it out first, then give it."
+      },
+      "Ask": {
+        "Title": "{target}: take it?",
+        "Body": "<b>{source}</b> wants to give <b>{target}</b>: {n} x <b>{item}</b>, with everything installed in it.",
+        "Yes": "Take it"
+      },
+      "Given": "{target} has {item} now.",
+      "Received": "{actor} got {item} from {source}.",
+      "Refused": "{target} didn't take {item}.",
+      "NoAnswer": "{target}: nobody answered in time. {item} stays where it is.",
+      "Unloaded": "{item} was loaded: the gun is unloaded, and its {n} rounds stay with you.",
+      "GoesWithout": "What's installed in {item} stays with you: Item Piles trades it without. Drop it on the character's token to give it whole.",
+      "NotHere": "Item Piles can't trade {item}: it only trades things with an amount. Drop it on the other character's token to give it.",
+      "NotHereMarket": "Item Piles can't trade {item}: it only trades things with an amount. Use Neon Market's character trade: type /trade in chat."
+    },
     "Maint": {
       "NotYours": "{item} isn't yours to work on.",
       "Title": "Maintenance",
