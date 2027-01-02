@@ -47,7 +47,7 @@ the workbench, the garage, maintenance) can wait for **downtime**.
 | [Neon Hub](https://github.com/choccoops/neonredlanding) | optional: vehicle bays from the character's home or household |
 | Neon Vehicles | optional: crew seats, mounted weapons and upgrades on vehicle actors. Its sheet shows a vehicle's cargo weight by Neon At Home's rules. Vehicles made with the older [MMuton's CPR Vehicle Actor Sheet](https://github.com/MMuton/MMutons-Cyberpunk-Vehicle-Actor-Sheet) show in the Vehicle Bay too, with either module on or off |
 | [MMuton's CPR Weight System](https://github.com/MMuton/MMutons-Cyberpunk-Red-Weight-System) | optional: item weights set there are used here |
-| [Item Piles](https://foundryvtt.com/packages/item-piles) | optional (3.2.33+): what a lost hand (or a malfunction) drops lands in a pile beside the token |
+| [Item Piles](https://foundryvtt.com/packages/item-piles) | optional (3.2.33+): what a lost hand (or a malfunction) drops lands in a pile beside the token, and trades and gifts follow Cyberpunk RED ([more](#item-piles-and-trading)) |
 | [Night City Messenger](https://github.com/christinophrappuccino/night-city-messenger) | optional (2.6.0+): Patchwork's stories arrive in a character's Agent, and friends swap contact cards |
 
 ![The Loadout tab](docs/loadout.jpg)
@@ -427,6 +427,35 @@ cyberlimb, the injury notes that Cybertech can Quick Fix or Treat it (p.223).
 **Holding things with a lost hand.** With an arm or hand gone, a character has one hand left:
 equipping a two-handed weapon, or another weapon or shield when that hand is full, is stopped with
 a pop-up (the GM can equip it anyway). With both gone, nothing can be held.
+
+### Item Piles and trading
+
+With **Item Piles** on, Neon At Home fits it to Cyberpunk RED through its settings and hooks. (Nothing here applies with
+another module that registers the system, except the ledger, giving and trades.)
+
+**What works**
+
+- **Eurobucks:** every trade, transfer, merchant sale or split adds a line to both characters' ledgers, naming the other side.
+  Whole eurobucks only.
+- **Giving an item** (drop it on another character's token): weapons, armor, cyberdecks, loose cyberware and upgraded clothing
+  or gear arrive whole, with upgrades installed, rounds in the magazine and Programs in the deck. The spare rounds stay with the
+  giver. It takes a GM online, and the other character's player (or the GM) is asked first. A plain stack goes through Item
+  Piles' own window.
+- **Item Piles' trade window:** eurobucks, ammo, drugs, clothing and gear. What's installed in a traded item stays with the
+  giver. Trading a whole stack of ammo that's loaded unloads the gun, and the magazine's rounds stay.
+- **Stacks** merge only when name, type, condition and Neon data match. A piece with Night City Style data never merges.
+- **Carry slots:** a stack that grows past them raises the same pop-up as a new item. More of what already has a slot takes none.
+
+**What's refused** when given: anything installed (take it out first), core cyberware, roles, skills, critical injuries, housing,
+loans, memberships and other arrangements, perks, Full Borg bodies and their parts, and what's built into cyberware. Item Piles'
+trade window has no way to refuse an item, so housing and perks can still be offered there.
+
+**What's left to Neon Market's character trade** (`/trade`): weapons, armor, cyberware, cyberdecks, Programs and upgrades. They have no
+amount in Cyberpunk RED, and Item Piles' trade window ignores them for players; a notification says so.
+
+**Item Piles' settings.** Neon At Home writes *currency decimal digits* (1), *item similarities* and *unstackable item types*. A
+world set up by an older version is updated once, three seconds after the GM loads it, and only where the value is still the old one or
+empty. An edited setting stays, and the browser console names it.
 
 ## Downtime
 

@@ -249,16 +249,21 @@ export const CPR = {
     if (!d || !hasProperty(actor, "system.wealth.value")) return 0;
     const next = this.wealth(actor) + d;
     const update = { "system.wealth.value": next };
-    const ledger = getProperty(actor, "system.wealth.transactions");
-    if (Array.isArray(ledger)) {
-      const key = d > 0 ? "CPR.ledger.increaseSentence" : "CPR.ledger.decreaseSentence";
-      const sentence = game.i18n.has(key)
-        ? game.i18n.format(key, { property: "wealth", amount: Math.abs(d), total: next })
-        : `wealth ${d > 0 ? "increased" : "decreased"} by ${Math.abs(d)} to ${next}`;
-      update["system.wealth.transactions"] = [...deepClone(ledger), [sentence, `${reason} - ${game.user.name}`]];
-    }
+    const ledger = this.wealthLedger(actor, d, next, `${reason} - ${game.user.name}`);
+    if (ledger) update["system.wealth.transactions"] = ledger;
     await actor.update(update);
     return d;
+  },
+
+  /** The wealth ledger with one more line, for the update that changes the eurobucks. Null for an actor without one. */
+  wealthLedger(actor, delta, total, reason) {
+    const ledger = getProperty(actor, "system.wealth.transactions");
+    if (!Array.isArray(ledger)) return null;
+    const key = delta > 0 ? "CPR.ledger.increaseSentence" : "CPR.ledger.decreaseSentence";
+    const sentence = game.i18n.has(key)
+      ? game.i18n.format(key, { property: "wealth", amount: Math.abs(delta), total })
+      : `wealth ${delta > 0 ? "increased" : "decreased"} by ${Math.abs(delta)} to ${total}`;
+    return [...deepClone(ledger), [sentence, reason]];
   },
 
   /* ---------------------------------------- */

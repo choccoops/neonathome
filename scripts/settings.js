@@ -292,6 +292,8 @@ export const Settings = {
       changed();
       Hooks.callAll(`${MODULE_ID}.downtimeSwitched`, on);
     } });
+    // which version of our Item Piles settings this world has (home/item-piles.js)
+    reg("pilesRegistration", { scope: "world", config: false, type: Number, default: 0 });
     // the GM's own maintenance counter: { n }
     reg("maintCycle", { scope: "world", config: false, type: Object, default: { n: 1 }, onChange: changed });
     // Patchwork (the social feed): its switch, the whole record (written by the GM's client only), and the GM's numbers

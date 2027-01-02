@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.36.0
+
+Item Piles and Cyberpunk RED. Checked with unit tests and against Item Piles 3.4.0's source; untested at a live table.
+
+- **Eurobucks moved by Item Piles are in the ledger.** Trades, transfers, merchants, split piles and single changes each
+  add a line on both characters, naming the other side, in the same update as the money.
+- **Giving an item whole.** Dropped on another character's token, a weapon, armor, cyberdeck or upgraded piece of
+  clothing or gear arrives with everything in it: upgrades on, rounds loaded, Programs in place. The GM's client moves it
+  once the other player agrees. Installed cyberware, housing, perks, Full Borg bodies, roles, skills and injuries are refused,
+  with the reason.
+- **Trades leave nothing broken.** What's installed in a traded item stays with the giver instead of leaving dead slots on
+  the other side, and a whole stack of ammo traded away while loaded leaves the gun unloaded and its rounds with its owner.
+  Item Piles ignored a weapon dropped in its trade window without a word: now there's a notification.
+- **Item Piles' settings for Cyberpunk RED corrected:** whole eurobucks, and stacks that only merge when they're the same
+  thing (not across different fashion, style, condition or datashards). Worlds that still have the old values are
+  updated once; settings the GM edited stay.
+- **Ammo landing on an empty stack counts for carry slots:** it raises the same pop-up as a new item.
+
 ## 1.35.6
 
 Found live testing every module on a GM and a player client.

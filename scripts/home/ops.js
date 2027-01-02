@@ -39,8 +39,9 @@ export const HomeOps = {
   /* ---------------------------------------- */
 
   /** Carry slots and weight for an actor, optionally with one item changed or added, or some left out. */
-  measure(actor, change = null, without = []) {
+  measure(actor, change = null, without = [], amounts = null) {
     const items = actor.items.map((i) => i.toObject()).filter((i) => !without.includes(i._id));
+    for (const i of items) if (amounts?.has(i._id)) i.system.amount = amounts.get(i._id);
     if (change) {
       const idx = items.findIndex((i) => i._id === change._id);
       if (idx >= 0) items[idx] = change;
@@ -76,12 +77,14 @@ export const HomeOps = {
    * @param {string[]} ids - the new items, in the order they came
    * @returns {{worse: boolean, after, items: object[]}} items: the ones that take slots
    */
-  arrivedCheck(actor, ids) {
+  arrivedCheck(actor, ids, grown = new Map()) {
     const after = this.measure(actor);
     const counted = new Set(after.carry.items.filter((d) => d.counts).map((d) => d.id));
     const taking = ids.filter((id) => counted.has(id));
-    const worse = taking.length > 0 && this._worse(this.measure(actor, null, taking), after);
-    return { worse, after, items: taking.map((id) => actor.items.get(id)) };
+    // (an item that arrived and then grew is only an arrival)
+    const more = new Map([...grown].filter(([id]) => counted.has(id) && !taking.includes(id)));
+    const worse = taking.length + more.size > 0 && this._worse(this.measure(actor, null, taking, more), after);
+    return { worse, after, items: [...taking, ...more.keys()].map((id) => actor.items.get(id)) };
   },
 
   /**
